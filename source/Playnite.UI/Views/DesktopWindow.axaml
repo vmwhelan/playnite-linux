@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Playnite.UI.ViewModels"
         xmlns:views="using:Playnite.UI.Views"
+        xmlns:sdkm="using:Playnite.SDK.Models"
         x:Class="Playnite.UI.Views.DesktopWindow"
         x:DataType="vm:DesktopViewModel"
         Title="Playnite"
@@ -137,6 +138,8 @@
                 <MenuItem Header="Library">
                   <MenuItem Header="Download Metadata…" Command="{Binding Library.DownloadMetadataCommand}"
                             ToolTip.Tip="Fill in empty fields of games without metadata, from the sources in Settings › Metadata" />
+                  <MenuItem Header="Library Manager…" Click="OnLibraryManager"
+                            ToolTip.Tip="Rename, merge or remove genres, companies, platforms, tags and the other lists" />
                   <MenuItem Header="Configure Emulators…" Click="OnConfigureEmulators"
                             ToolTip.Tip="Emulators, their profiles, and the folders scanned for emulated games" />
                 </MenuItem>
@@ -331,11 +334,30 @@
             <Binding Path="IsLibraryVisible" />
           </MultiBinding>
         </Border.IsVisible>
+        <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="16,12,12,8">
+          <Button DockPanel.Dock="Right" Content="Clear" Padding="10,3" Command="{Binding Library.Filters.ClearCommand}" IsEnabled="{Binding Library.Filters.IsActive}" />
+          <TextBlock Text="Filters" Classes="section" VerticalAlignment="Center" />
+        </DockPanel>
+        <!-- Filter presets, as upstream: pick one, or save, rename or delete -->
+        <DockPanel DockPanel.Dock="Top" Margin="12,0,12,8" DataContext="{Binding Presets}" x:DataType="vm:FilterPresets">
+          <Button DockPanel.Dock="Right" Classes="small" Click="OnSavePreset" ToolTip.Tip="Save the current filters as a preset" x:Name="SavePresetButton">
+            <TextBlock Classes="ico" Text="&#xee00;" />
+          </Button>
+          <Button DockPanel.Dock="Right" Classes="small" Click="OnRenamePreset" IsEnabled="{Binding HasActive}" ToolTip.Tip="Rename preset">
+            <TextBlock Classes="ico" Text="&#xec55;" />
+          </Button>
+          <Button DockPanel.Dock="Right" Classes="small" Click="OnRemovePreset" IsEnabled="{Binding HasActive}" ToolTip.Tip="Delete preset">
+            <TextBlock Classes="ico" Text="&#xec53;" />
+          </Button>
+          <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding Active}" PlaceholderText="Filter presets"
+                    HorizontalAlignment="Stretch" Margin="0,0,6,0" x:Name="PresetCombo">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="sdkm:FilterPreset"><TextBlock Text="{Binding Name}" /></DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </DockPanel>
         <DockPanel DataContext="{Binding Library.Filters}" x:DataType="vm:LibraryFilters">
-          <DockPanel DockPanel.Dock="Top" Margin="16,12,12,8">
-            <Button DockPanel.Dock="Right" Content="Clear" Padding="10,3" Command="{Binding ClearCommand}" IsEnabled="{Binding IsActive}" />
-            <TextBlock Text="Filters" Classes="section" VerticalAlignment="Center" />
-          </DockPanel>
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="16,0,12,16" Spacing="2">
               <CheckBox Content="Installed" IsChecked="{Binding Installed}" />
@@ -371,6 +393,7 @@
             </StackPanel>
           </ScrollViewer>
         </DockPanel>
+        </DockPanel>
       </Border>
 
       <Panel>
@@ -402,7 +425,7 @@
         <Grid IsVisible="{Binding IsDetailsView}" x:Name="DetailsGrid" ColumnDefinitions="300,Auto,*">
           <Border BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0"
                   Background="#550A0E1E" IsVisible="{Binding !Library.IsEmpty}">
-            <ListBox x:Name="DetailsList" Classes="games" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}">
+            <ListBox x:Name="DetailsList" Classes="games" SelectionMode="Multiple" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}">
               <ListBox.Styles>
                 <Style Selector="ListBoxItem">
                   <Setter Property="Padding" Value="10,4" />
@@ -442,7 +465,7 @@
                   IsVisible="{Binding Library.SelectedGame, Converter={x:Static ObjectConverters.IsNotNull}}">
             <views:GameOverview DataContext="{Binding Library.SelectedGame}" Compact="True" />
           </Border>
-          <ListBox x:Name="GameGrid" Classes="games" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}" Padding="12">
+          <ListBox x:Name="GameGrid" Classes="games" SelectionMode="Multiple" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}" Padding="12">
             <ListBox.ItemsPanel>
               <ItemsPanelTemplate>
                 <WrapPanel Orientation="Horizontal" />
@@ -513,7 +536,7 @@
               <views:GameTableHeader x:Name="TableHeader" HorizontalAlignment="Left" Margin="14,0,0,0"
                                      Columns="{Binding ListColumns}" Library="{Binding Library}" />
             </Border>
-            <ListBox x:Name="GameTable" Classes="games" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}">
+            <ListBox x:Name="GameTable" Classes="games" SelectionMode="Multiple" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}">
               <ListBox.Styles>
                 <Style Selector="ListBoxItem">
                   <Setter Property="Padding" Value="14,0" />

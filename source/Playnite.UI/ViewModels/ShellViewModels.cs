@@ -31,6 +31,9 @@ namespace Playnite.UI.ViewModels
 
         public LibraryViewModel Library { get; }
 
+        /// <summary>Filter presets (filter panel).</summary>
+        public FilterPresets Presets { get; }
+
         /// <summary>The list view's columns (shown, order, widths), kept in the settings.</summary>
         public ListColumns ListColumns { get; }
 
@@ -153,6 +156,7 @@ namespace Playnite.UI.ViewModels
             this.settings = settings;
             viewType = settings?.ViewSettings.GamesViewType ?? DesktopView.Details;
             ListColumns = new ListColumns(settings?.ViewSettings);
+            Presets = new FilterPresets(library.Database, library, settings);
             isFilterPanelVisible = settings?.FilterPanelVisible ?? false;
             isExplorerVisible = settings?.ExplorerPanelVisible ?? false;
             explorerGroup = library.Filters.Groups.FirstOrDefault();
@@ -214,6 +218,8 @@ namespace Playnite.UI.ViewModels
 
         partial void OnViewTypeChanged(DesktopView value)
         {
+            // Another view's list: a multiple selection doesn't carry over.
+            Library.SelectedGames = Library.SelectedGame == null ? Array.Empty<GameViewModel>() : new[] { Library.SelectedGame };
             OnPropertyChanged(nameof(ShowBackdrop));
             if (settings != null)
             {

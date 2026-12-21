@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -183,6 +184,9 @@ namespace Playnite.UI.Snapshots
             ok &= ListColumnsTest(desktopModel, desktop, outDir);
             ok &= StatisticsTest(desktopModel, desktop, outDir);
             ok &= GroupingTest(desktopModel, desktop, outDir);
+            ok &= MultiSelectTest(session, desktopModel, desktop, outDir);
+            ok &= FilterPresetsTest(session, desktopModel, desktop, outDir);
+            ok &= LibraryManagerTest(session, outDir);
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
             var fullscreen = new FullscreenWindow { DataContext = fullscreenModel, Width = 1600, Height = 900 };
@@ -400,6 +404,199 @@ namespace Playnite.UI.Snapshots
             }
 
             model.ViewType = SDK.DesktopView.Details;
+            return ok;
+        }
+
+        /// <summary>Ctrl-click selects several games; right-click keeps them; bulk edit changes only what's touched.</summary>
+        private static bool MultiSelectTest(PlayniteSession session, DesktopViewModel model, DesktopWindow window, string outDir)
+        {
+            var library = model.Library;
+            model.ViewType = SDK.DesktopView.Details;
+            library.GroupBy = SDK.Models.GroupableField.None;
+            library.SelectedGame = library.Games[0];
+            Pump(500);
+
+            Point RowCenter(GameViewModel game)
+            {
+                var item = window.GetVisualDescendants().OfType<ListBoxItem>().First(a => a.IsEffectivelyVisible && a.DataContext == game);
+                return item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window).Value;
+            }
+
+            void Click(GameViewModel game, Avalonia.Input.MouseButton button = Avalonia.Input.MouseButton.Left,
+                Avalonia.Input.RawInputModifiers modifiers = Avalonia.Input.RawInputModifiers.None)
+            {
+                var at = RowCenter(game);
+                window.MouseMove(at, modifiers);
+                window.MouseDown(at, button, modifiers);
+                window.MouseUp(at, button, modifiers);
+                Pump(200);
+            }
+
+            var first = library.Games[0];
+            var second = library.Games[1];
+            var third = library.Games[2];
+            Click(first);
+            Click(second, modifiers: Avalonia.Input.RawInputModifiers.Control);
+            var ok = Check(library.SelectedGames.Count == 2 && library.SelectedGames.Contains(first) && library.SelectedGames.Contains(second),
+                $"Ctrl-click adds a game to the selection ({library.SelectedGames.Count} selected)");
+            Click(third, modifiers: Avalonia.Input.RawInputModifiers.Shift);
+            ok &= Check(library.SelectedGames.Count >= 2 && library.SelectedGames.Contains(third), "Shift-click extends it");
+            Click(first);
+            Click(second, modifiers: Avalonia.Input.RawInputModifiers.Control);
+            Click(second, Avalonia.Input.MouseButton.Right);
+            ok &= Check(library.SelectedGames.Count == 2, "right-clicking inside the selection keeps it (the menu acts on both)");
+            ok &= Check(library.ActionGames(second).Count == 2 && library.ActionGames(third).Count == 1, "actions take the selection, or just the game clicked outside it");
+
+            // Bulk edit: Action on one of the two, Puzzle added, Favorite for both.
+            var db = session.Database;
+            var actionId = db.Genres.Add("Action").Id;
+            void SetGenres(GameViewModel g, params Guid[] ids)
+            {
+                var game = db.Games[g.Id];
+                game.GenreIds = ids.ToList();
+                db.Games.Update(game);
+            }
+
+            var racing = db.Genres.Add("Racing").Id;
+            SetGenres(first, actionId, racing);
+            SetGenres(second, racing);
+            Pump(200);
+            var bulk = new BulkEditViewModel(new[] { db.Games[first.Id], db.Games[second.Id] }, db);
+            var actionItem = bulk.Genres.Items.Single(a => a.Name == "Action");
+            ok &= Check(actionItem.IsChecked == null && bulk.Genres.Items.Single(a => a.Name == "Racing").IsChecked == true,
+                "a genre only one game has is partly checked, a shared one checked");
+            bulk.Genres.Add("Co-op");
+            bulk.Favorite.IsChecked = true;
+            var bulkWindow = new BulkEditWindow { DataContext = bulk, Width = 900, Height = 640 };
+            Snapshot(bulkWindow, Path.Combine(outDir, "bulk-edit.png"));
+            ok &= Check(bulk.Save(), "bulk edit saves");
+            bulkWindow.Close();
+            Pump(200);
+            string Genres(GameViewModel g) => string.Join(",", db.Games[g.Id].GenreIds.Select(id => db.Genres[id].Name).OrderBy(a => a));
+            ok &= Check(Genres(first) == "Action,Co-op,Racing" && Genres(second) == "Co-op,Racing",
+                $"a new genre goes to both, the partly checked one stays as it was ({Genres(first)} | {Genres(second)})");
+            ok &= Check(db.Games[first.Id].Favorite && db.Games[second.Id].Favorite && db.Games[first.Id].Name == first.Name,
+                "Favorite set for both, untouched fields left alone");
+
+            library.ChangeCategories(new[] { first, second }, new[] { db.Categories.Add("Shelf").Id }, Array.Empty<Guid>());
+            ok &= Check(new[] { first, second }.All(g => db.Games[g.Id].CategoryIds.Contains(db.Categories.First(c => c.Name == "Shelf").Id)),
+                "Set Category… for several games adds the category to each");
+            library.SetFavorite(new[] { first, second }, false);
+            Pump(200);
+            library.SelectedGame = library.Games.First(a => a.Name == "Nebula Drift");
+            Pump(200);
+            return ok;
+        }
+
+        /// <summary>Save filters as a preset, leave it by changing a filter, pick it again, rename, delete.</summary>
+        private static bool FilterPresetsTest(PlayniteSession session, DesktopViewModel model, DesktopWindow window, string outDir)
+        {
+            var library = model.Library;
+            var presets = model.Presets;
+            var db = session.Database;
+            library.Filters.Clear();
+            model.IsFilterPanelVisible = true;
+            var genre = library.Filters.Groups.First(a => a.Title == "Genre");
+            var puzzle = genre.Options.First(a => a.Name == "Puzzle");
+            puzzle.IsChecked = true;
+            library.Sort = LibrarySort.Playtime;
+            library.GroupBy = SDK.Models.GroupableField.Platform;
+            var count = library.Games.Count;
+            var saved = presets.Save("Puzzles", withView: true, showInFullscreen: false);
+            Pump(300);
+            var ok = Check(saved != null && db.FilterPresets.Count(a => a.Name == "Puzzles") == 1 && presets.Active?.Id == saved.Id,
+                "Save stores the preset in the library database and makes it active");
+            var withSettings = new FilterPresets(db, library, session.AppSettings) { Active = saved };
+            var remembered = session.AppSettings.SelectedFilterPreset == saved.Id;
+            var afterRestart = new FilterPresets(db, library, session.AppSettings);
+            ok &= Check(remembered && afterRestart.Active?.Id == saved.Id,
+                "the active preset is remembered in the settings and comes back after a restart");
+            withSettings.Active = null;
+            afterRestart.Active = null;
+            presets.Active = saved;
+            Snapshot(window, Path.Combine(outDir, "filter-presets.png"));
+
+            library.Filters.Favorites = true;
+            ok &= Check(presets.Active == null, "changing a filter by hand leaves the preset");
+            library.Filters.Clear();
+            library.Sort = LibrarySort.Name;
+            library.GroupBy = SDK.Models.GroupableField.None;
+            presets.Active = presets.Presets.First(a => a.Name == "Puzzles");
+            Pump(200);
+            ok &= Check(genre.Options.First(a => a.Name == "Puzzle").IsChecked && library.Games.Count == count
+                    && library.Sort == LibrarySort.Playtime && library.GroupBy == SDK.Models.GroupableField.Platform,
+                $"picking it again brings back the filter, sort and grouping ({library.Games.Count} games)");
+
+            ok &= Check(presets.Save("puzzles", withView: false, showInFullscreen: true)?.Id == saved.Id && db.FilterPresets.Count(a => a.Name.ToLower() == "puzzles") == 1,
+                "saving under the same name replaces the preset");
+            presets.Rename(presets.Active, "Brain Teasers", true);
+            ok &= Check(db.FilterPresets[saved.Id].Name == "Brain Teasers" && presets.Presets.Any(a => a.Name == "Brain Teasers"), "Rename");
+            presets.Remove(presets.Active);
+            ok &= Check(db.FilterPresets[saved.Id] == null && presets.Active == null && !presets.Presets.Any(a => a.Id == saved.Id), "Delete");
+
+            library.Filters.Clear();
+            library.Sort = LibrarySort.Name;
+            library.GroupBy = SDK.Models.GroupableField.None;
+            model.IsFilterPanelVisible = false;
+            Pump(200);
+            return ok;
+        }
+
+        /// <summary>Library Manager: rename, merge (games follow), remove (taken off games), remove unused (emulators count).</summary>
+        private static bool LibraryManagerTest(PlayniteSession session, string outDir)
+        {
+            var db = session.Database;
+            var genres = db.Genres.Where(a => a.Name == "Racing" || a.Name == "Puzzle").ToList();
+            var racing = db.Genres.First(a => a.Name == "Racing");
+            var dupe = db.Genres.Add("Racing Game");
+            var withDupe = db.Games.First(g => g.GenreIds?.Contains(racing.Id) != true);
+            withDupe.GenreIds = (withDupe.GenreIds ?? new List<Guid>()).Append(dupe.Id).ToList();
+            db.Games.Update(withDupe);
+            var racingGames = db.Games.Count(g => g.GenreIds?.Contains(racing.Id) == true);
+
+            var model = new LibraryManagerViewModel(db);
+            var field = model.Fields.First(a => a.Title == "Genres");
+            var window = new LibraryManagerWindow { DataContext = model, Width = 820, Height = 600 };
+            Snapshot(window, Path.Combine(outDir, "library-manager.png"));
+            var racingItem = field.Items.First(a => a.Id == racing.Id);
+            var ok = Check(racingItem.Count == racingGames && field.Items.Any(a => a.Name == "Racing Game" && a.Count == 1), "genres list their game counts");
+
+            ok &= Check(!field.Rename(field.Items.First(a => a.Id == dupe.Id), "racing"), "renaming to a name that's taken is refused (the window offers a merge)");
+            var changed = field.Merge(field.Items.Where(a => a.Id == dupe.Id || a.Id == racing.Id).ToList(), field.Items.First(a => a.Id == racing.Id));
+            ok &= Check(changed == 1 && db.Genres[dupe.Id] == null && db.Games[withDupe.Id].GenreIds.Contains(racing.Id) && !db.Games[withDupe.Id].GenreIds.Contains(dupe.Id),
+                "merging moves the games to the kept value and removes the other");
+            ok &= Check(field.Items.First(a => a.Id == racing.Id).Count == racingGames + 1, "the count follows");
+
+            ok &= Check(field.Rename(field.Items.First(a => a.Id == racing.Id), "Racing Sim") && db.Genres[racing.Id].Name == "Racing Sim", "Rename");
+            var tagField = model.Fields.First(a => a.Title == "Tags");
+            var tag = db.Tags.Add("Temporary");
+            var tagged = db.Games.First();
+            tagged.TagIds = new List<Guid> { tag.Id };
+            db.Games.Update(tagged);
+            tagField.Refresh();
+            ok &= Check(tagField.Remove(tagField.Items.Where(a => a.Id == tag.Id).ToList()) == 1 && db.Games[tagged.Id].TagIds == null && db.Tags[tag.Id] == null,
+                "removing a tag takes it off its games");
+
+            // An unused platform an emulator profile needs isn't "unused".
+            var platformField = model.Fields.First(a => a.Title == "Platforms");
+            var lonely = db.Platforms.Add("Lonely Platform");
+            var needed = db.Platforms.Add("Emulated Only");
+            var emulator = new SDK.Models.Emulator("Test Emulator")
+            {
+                CustomProfiles = new System.Collections.ObjectModel.ObservableCollection<SDK.Models.CustomEmulatorProfile>
+                {
+                    new SDK.Models.CustomEmulatorProfile { Name = "Default", Platforms = new List<Guid> { needed.Id } }
+                }
+            };
+            db.Emulators.Add(emulator);
+            var unused = platformField.Unused();
+            ok &= Check(unused.Any(a => a.Id == lonely.Id) && unused.All(a => a.Id != needed.Id), "Remove Unused keeps platforms an emulator profile uses");
+            platformField.Remove(unused.Where(a => a.Id == lonely.Id));
+            ok &= Check(db.Platforms[lonely.Id] == null, "unused platform removed");
+            db.Emulators.Remove(emulator);
+            db.Platforms.Remove(needed);
+            window.Close();
+            Pump(100);
             return ok;
         }
 

@@ -185,6 +185,22 @@ namespace Playnite.UI.ViewModels
                 new("Recently Played", l => { Reset(l, LibrarySort.LastPlayed); l.Filters.Installed = true; }),
             };
 
+            // Desktop presets marked "show in fullscreen mode's quick selection", as upstream.
+            foreach (var preset in Library.Database.GetSortedFilterPresets().Where(a => a.ShowInFullscreeQuickSelection))
+            {
+                ((List<FullscreenPreset>)Presets).Add(new(preset.Name, l =>
+                {
+                    Reset(l, preset.SortingOrder is Playnite.SDK.Models.SortOrder order && FilterPresets.ToLibrarySort(order) is LibrarySort sort ? sort : LibrarySort.Name);
+                    if (preset.SortingOrderDirection is Playnite.SDK.Models.SortOrderDirection direction)
+                    {
+                        l.SortDescending = direction == Playnite.SDK.Models.SortOrderDirection.Descending;
+                    }
+
+                    l.SearchText = preset.Settings?.Name ?? string.Empty;
+                    l.Filters.Apply(preset.Settings);
+                }));
+            }
+
             selectedPreset = Presets[0];
             Presets[0].Apply(Library);
             Keyboard.TextChanged += text => Library.SearchText = text;

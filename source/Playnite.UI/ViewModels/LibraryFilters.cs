@@ -110,6 +110,19 @@ namespace Playnite.UI.ViewModels
             Changed?.Invoke();
         }
 
+        /// <summary>The checked ids, for a filter preset.</summary>
+        public List<Guid> CheckedIds => Options.Where(a => a.IsChecked).Select(a => a.Id).ToList();
+
+        /// <summary>Checks exactly these values (a filter preset); ids not in the library are ignored.</summary>
+        public void Select(IEnumerable<Guid> ids)
+        {
+            var wanted = (ids ?? Enumerable.Empty<Guid>()).ToHashSet();
+            foreach (var option in Options)
+            {
+                option.IsChecked = wanted.Contains(option.Id);
+            }
+        }
+
         public void Clear()
         {
             foreach (var option in Options.Where(a => a.IsChecked))
@@ -217,6 +230,64 @@ namespace Playnite.UI.ViewModels
             {
                 group.Rebuild(list);
             }
+        }
+
+        /// <summary>Upstream's preset fields for each list here.</summary>
+        private static readonly Dictionary<string, (Func<FilterPresetSettings, Playnite.SDK.Models.IdItemFilterItemProperties> Get, Action<FilterPresetSettings, Playnite.SDK.Models.IdItemFilterItemProperties> Set)> presetFields = new()
+        {
+            ["Library"] = (a => a.Source, (a, v) => a.Source = v),
+            ["Platform"] = (a => a.Platform, (a, v) => a.Platform = v),
+            ["Genre"] = (a => a.Genre, (a, v) => a.Genre = v),
+            ["Developer"] = (a => a.Developer, (a, v) => a.Developer = v),
+            ["Publisher"] = (a => a.Publisher, (a, v) => a.Publisher = v),
+            ["Category"] = (a => a.Category, (a, v) => a.Category = v),
+            ["Features"] = (a => a.Feature, (a, v) => a.Feature = v),
+            ["Tags"] = (a => a.Tag, (a, v) => a.Tag = v),
+            ["Completion"] = (a => a.CompletionStatuses, (a, v) => a.CompletionStatuses = v),
+        };
+
+        /// <summary>The filters as upstream stores them in a preset.</summary>
+        public FilterPresetSettings ToPresetSettings(string searchText)
+        {
+            var settings = new FilterPresetSettings
+            {
+                UseAndFilteringStyle = MatchAll,
+                IsInstalled = Installed,
+                IsUnInstalled = NotInstalled,
+                Favorite = Favorites,
+                Hidden = Hidden,
+                Name = searchText.IsNullOrWhiteSpace() ? null : searchText
+            };
+
+            foreach (var group in Groups)
+            {
+                var ids = group.CheckedIds;
+                if (ids.Count > 0 && presetFields.TryGetValue(group.Title, out var field))
+                {
+                    field.Set(settings, new Playnite.SDK.Models.IdItemFilterItemProperties { Ids = ids });
+                }
+            }
+
+            return settings;
+        }
+
+        /// <summary>Applies a preset's filters (one refresh). Filters this panel doesn't have yet are ignored.</summary>
+        public void Apply(FilterPresetSettings settings)
+        {
+            settings ??= new FilterPresetSettings();
+            suspend = true;
+            MatchAll = settings.UseAndFilteringStyle;
+            Installed = settings.IsInstalled;
+            NotInstalled = settings.IsUnInstalled;
+            Favorites = settings.Favorite;
+            Hidden = settings.Hidden;
+            foreach (var group in Groups)
+            {
+                group.Select(presetFields.TryGetValue(group.Title, out var field) ? field.Get(settings)?.Ids : null);
+            }
+
+            suspend = false;
+            RaiseChanged();
         }
 
         [RelayCommand]

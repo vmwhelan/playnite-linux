@@ -77,6 +77,27 @@ Early. What works today:
   desktop's menu, Flatpak apps included); *Flatpak Application…* takes the
   place of upstream's Microsoft Store item. *Emulated Game…* scans folders of
   ROMs and disc images (see Emulation).
+  - **Several games at once**: Ctrl/Shift-click (or Ctrl+A) selects several
+    games, and the game menu then acts on all of them (favorites, hide, desktop
+    shortcuts, install size, Set Category, completion status, metadata,
+    remove); Delete removes them, F3 opens the bulk editor. The bulk editor has
+    the General fields plus Hidden, Favorite and Notes: only fields you change
+    are saved, and a list value only some of the games have is partly checked
+    and left alone unless you check or clear it.
+  - **Filter presets**, as upstream's, at the top of the filter panel: save the
+    current filters (and, optionally, sort and grouping), pick, rename and
+    delete them. They're kept in the library database, so presets from Windows
+    Playnite show up, and the active one is remembered. Presets marked for
+    fullscreen join fullscreen mode's preset list. Filters the panel doesn't
+    have yet (release year, series, scores...) are ignored when applying one.
+  - **Library Manager** (*Library › Library Manager…*): genres, companies,
+    tags, features, platforms, series, age ratings, regions, sources,
+    categories and completion statuses, with their game counts. Add, rename,
+    remove, remove unused (platforms an emulator profile uses count as used),
+    and, beyond upstream, *Merge* (or rename to a name that's taken): the games
+    get the kept value. Changes are saved right away rather than on Save, and
+    removing a value also takes it off its games. Platform icons and covers
+    aren't editable here yet.
 - **Emulation**, as upstream's, with Linux emulators:
   - *Library › Configure Emulators…* holds the emulators, their profiles
     (program, arguments, platforms, file types) and the auto-scan

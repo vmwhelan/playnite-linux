@@ -355,6 +355,12 @@ namespace Playnite.UI.ViewModels
         partial void OnSelectedGameChanged(GameViewModel value)
         {
             value?.EnsureBackground();
+            if (value != null && !SelectedGames.Contains(value))
+            {
+                // Selected from code (search, random game, after import): the selection is just that game.
+                SelectedGames = new[] { value };
+            }
+
             OnPropertyChanged(nameof(CanUninstallSelected));
             OnPropertyChanged(nameof(CanPlaySelected));
         }
@@ -899,6 +905,99 @@ namespace Playnite.UI.ViewModels
         {
             UpdateGame(game, g => g.Hidden = hidden);
             StatusMessage = hidden ? $"Hid {game.Name}. Check \"Hidden\" in the filter panel to see hidden games." : $"{game.Name} is visible again.";
+        }
+
+        /// <summary>The games selected in the list (Ctrl/Shift-click); the focused one is <see cref="SelectedGame"/>.</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasMultipleSelected))]
+        private IReadOnlyList<GameViewModel> selectedGames = Array.Empty<GameViewModel>();
+
+        public bool HasMultipleSelected => SelectedGames.Count > 1;
+
+        /// <summary>The games a menu or shortcut acts on: the selection, or the focused game alone.</summary>
+        public IReadOnlyList<GameViewModel> ActionGames(GameViewModel focused = null)
+        {
+            focused ??= SelectedGame;
+            return SelectedGames.Count > 1 && (focused == null || SelectedGames.Contains(focused))
+                ? SelectedGames
+                : focused == null ? Array.Empty<GameViewModel>() : new[] { focused };
+        }
+
+        public void SetFavorite(IEnumerable<GameViewModel> games, bool favorite) => UpdateGames(games, g => g.Favorite = favorite);
+
+        public void SetHidden(IEnumerable<GameViewModel> games, bool hidden)
+        {
+            var list = games.ToList();
+            UpdateGames(list, g => g.Hidden = hidden);
+            StatusMessage = hidden ? $"Hid {list.Count} games. Check \"Hidden\" in the filter panel to see hidden games." : $"{list.Count} games are visible again.";
+        }
+
+        public void SetCompletionStatus(IEnumerable<GameViewModel> games, Guid statusId) => UpdateGames(games, g => g.CompletionStatusId = statusId);
+
+        /// <summary>Set Category… for several games: adds and removes categories, leaving the others as they are.</summary>
+        public void ChangeCategories(IEnumerable<GameViewModel> games, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove) =>
+            UpdateGames(games, g =>
+            {
+                var ids = (g.CategoryIds ?? new List<Guid>()).Except(remove).Concat(add).Distinct().ToList();
+                g.CategoryIds = ids.Count > 0 ? ids : null;
+            });
+
+        public void RemoveGames(IEnumerable<GameViewModel> games, bool excludeFromImport)
+        {
+            var list = games.ToList();
+            using (library.Database.BufferedUpdate())
+            {
+                foreach (var game in list)
+                {
+                    RemoveGame(game, excludeFromImport);
+                }
+            }
+
+            StatusMessage = list.Count == 1 ? StatusMessage : $"Removed {list.Count} games.";
+        }
+
+        public void CreateDesktopShortcuts(IEnumerable<GameViewModel> games)
+        {
+            var list = games.ToList();
+            foreach (var game in list)
+            {
+                CreateDesktopShortcut(game);
+            }
+
+            if (list.Count > 1)
+            {
+                StatusMessage = $"Created {list.Count} desktop shortcuts.";
+            }
+        }
+
+        /// <summary>Upstream's Install Size › Calculate (all, or only games without a size).</summary>
+        public async Task CalculateInstallSizes(IEnumerable<GameViewModel> games, bool onlyMissing)
+        {
+            var list = games.Where(g => g.Game.IsInstalled && !g.Game.InstallDirectory.IsNullOrEmpty() && (!onlyMissing || g.Game.InstallSize == null)).ToList();
+            var done = 0;
+            foreach (var game in list)
+            {
+                StatusMessage = $"Calculating install sizes: {++done} of {list.Count}…";
+                var folder = game.Game.InstallDirectory;
+                var size = await Task.Run(() => Playnite.Linux.InstallSize.Calculate(folder));
+                if (size != null)
+                {
+                    UpdateGame(game, g => g.InstallSize = size);
+                }
+            }
+
+            StatusMessage = list.Count == 0 ? "No installed games without an install size." : $"Calculated the install size of {list.Count} games.";
+        }
+
+        private void UpdateGames(IEnumerable<GameViewModel> games, Action<Game> change)
+        {
+            using (library.Database.BufferedUpdate())
+            {
+                foreach (var game in games.ToList())
+                {
+                    UpdateGame(game, change);
+                }
+            }
         }
 
         private void UpdateGame(GameViewModel game, Action<Game> change)

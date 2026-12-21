@@ -1,0 +1,63 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        x:Class="Playnite.UI.Views.LibraryManagerWindow"
+        x:DataType="vm:LibraryManagerViewModel"
+        Title="Library Manager"
+        Width="820" Height="600" MinWidth="640" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PnPanel}">
+  <Window.Styles>
+    <Style Selector="TabControl > TabItem">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="Padding" Value="14,0" />
+    </Style>
+    <Style Selector="ListBox.manager">
+      <Setter Property="Background" Value="#66060A16" />
+      <Setter Property="BorderBrush" Value="{StaticResource PnSeparator}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Close" MinWidth="70" HorizontalContentAlignment="Center" Click="OnClose" IsCancel="True" />
+        <TextBlock Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="4,0,12,0"
+                   Text="Changes are saved right away. Removing or merging values updates every game that has them." />
+      </DockPanel>
+    </Border>
+
+    <TabControl ItemsSource="{Binding Fields}" SelectedItem="{Binding SelectedField}" TabStripPlacement="Left" Padding="0" Margin="0,8,0,0">
+      <TabControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ManagerField"><TextBlock Text="{Binding Title}" /></DataTemplate>
+      </TabControl.ItemTemplate>
+      <TabControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:ManagerField">
+          <DockPanel Classes="managertab" Margin="12">
+            <StackPanel DockPanel.Dock="Right" Spacing="6" Margin="12,0,0,0" Width="150">
+              <Button Content="Add…" HorizontalAlignment="Stretch" Click="OnAdd" />
+              <Button Content="Rename…" HorizontalAlignment="Stretch" Click="OnRename" />
+              <Button Content="Merge…" HorizontalAlignment="Stretch" Click="OnMerge"
+                      ToolTip.Tip="Select two or more values (Ctrl or Shift-click) to make them one" />
+              <Button Content="Remove" HorizontalAlignment="Stretch" Click="OnRemove" />
+              <Button Content="Remove Unused" HorizontalAlignment="Stretch" Click="OnRemoveUnused" Margin="0,12,0,0" />
+            </StackPanel>
+            <TextBox DockPanel.Dock="Top" PlaceholderText="Search" Text="{Binding Search}" Margin="0,0,0,8" />
+            <ListBox Classes="manager" ItemsSource="{Binding Items}" SelectionMode="Multiple" DoubleTapped="OnItemDoubleTapped">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ManagerItem">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Classes="dim" Margin="12,0,0,0" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </DataTemplate>
+      </TabControl.ContentTemplate>
+    </TabControl>
+  </DockPanel>
+</Window>

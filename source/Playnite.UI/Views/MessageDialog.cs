@@ -69,10 +69,22 @@ namespace Playnite.UI.Views
     {
         public static async Task<System.Collections.Generic.List<System.Guid>> Show(Window owner, Playnite.Database.GameDatabase database, System.Collections.Generic.IList<System.Guid> current)
         {
-            System.Collections.Generic.List<System.Guid> result = null;
+            var change = await ShowMany(owner, database, new[] { current });
+            return change == null ? null : change.Value.Add.ToList();
+        }
+
+        /// <summary>
+        /// Several games: a category some of them have starts partly checked and is left alone unless changed.
+        /// Returns the categories to add to every game and to remove from every game; null if cancelled.
+        /// </summary>
+        public static async Task<(System.Collections.Generic.List<System.Guid> Add, System.Collections.Generic.List<System.Guid> Remove)?> ShowMany(
+            Window owner, Playnite.Database.GameDatabase database, System.Collections.Generic.IReadOnlyCollection<System.Collections.Generic.IList<System.Guid>> currents)
+        {
+            (System.Collections.Generic.List<System.Guid>, System.Collections.Generic.List<System.Guid>)? result = null;
+            int Having(System.Guid id) => currents.Count(c => c?.Contains(id) == true);
             var dialog = new Window
             {
-                Title = "Set Category",
+                Title = currents.Count > 1 ? $"Set Category ({currents.Count} games)" : "Set Category",
                 Width = 380,
                 Height = 480,
                 CanResize = true,
@@ -81,16 +93,18 @@ namespace Playnite.UI.Views
             };
 
             var list = new StackPanel { Spacing = 2 };
-            CheckBox AddRow(Playnite.SDK.Models.Category category, bool isChecked)
+            CheckBox AddRow(Playnite.SDK.Models.Category category, bool? isChecked)
             {
-                var box = new CheckBox { Content = category.Name, IsChecked = isChecked, Tag = category.Id };
+                // Partly checked boxes cycle through "some" too, so they can be put back as they were.
+                var box = new CheckBox { Content = category.Name, IsChecked = isChecked, IsThreeState = isChecked == null, Tag = category.Id };
                 list.Children.Add(box);
                 return box;
             }
 
             foreach (var category in database.Categories.OrderBy(a => a.Name, System.StringComparer.CurrentCultureIgnoreCase))
             {
-                AddRow(category, current.Contains(category.Id));
+                var having = Having(category.Id);
+                AddRow(category, having == 0 ? false : having == currents.Count ? true : null);
             }
 
             var empty = new TextBlock { Text = "No categories yet. Add one below.", Opacity = 0.7, IsVisible = list.Children.Count == 0 };
@@ -132,7 +146,9 @@ namespace Playnite.UI.Views
             ok.Classes.Add("accent");
             ok.Click += (_, _) =>
             {
-                result = list.Children.OfType<CheckBox>().Where(a => a.IsChecked == true).Select(a => (System.Guid)a.Tag).ToList();
+                var boxes = list.Children.OfType<CheckBox>().ToList();
+                result = (boxes.Where(a => a.IsChecked == true).Select(a => (System.Guid)a.Tag).ToList(),
+                    boxes.Where(a => a.IsChecked == false).Select(a => (System.Guid)a.Tag).ToList());
                 dialog.Close();
             };
             var cancel = new Button { Content = "Cancel", MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
@@ -169,7 +185,20 @@ namespace Playnite.UI.Views
     /// <summary>Asks for one line of text; null if cancelled.</summary>
     public static class TextPrompt
     {
-        public static async Task<string> Show(Window owner, string title, string label, string initial = null)
+        /// <summary>A check box under the text box (upstream's MessageBoxToggle); read Value after.</summary>
+        public sealed class Toggle
+        {
+            public Toggle(string text, bool value)
+            {
+                Text = text;
+                Value = value;
+            }
+
+            public string Text { get; }
+            public bool Value { get; set; }
+        }
+
+        public static async Task<string> Show(Window owner, string title, string label, string initial = null, params Toggle[] toggles)
         {
             string result = null;
             var dialog = new Window
@@ -182,11 +211,17 @@ namespace Playnite.UI.Views
                 Background = (IBrush)owner.FindResource("PnPanel")
             };
             var box = new TextBox { Text = initial };
+            var checks = (toggles ?? System.Array.Empty<Toggle>()).Select(a => new CheckBox { Content = a.Text, IsChecked = a.Value, Tag = a }).ToList();
             var ok = new Button { Content = "OK", MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true };
             ok.Classes.Add("accent");
             ok.Click += (_, _) =>
             {
                 result = box.Text;
+                foreach (var check in checks)
+                {
+                    ((Toggle)check.Tag).Value = check.IsChecked == true;
+                }
+
                 dialog.Close();
             };
             var cancel = new Button { Content = "Cancel", MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center, IsCancel = true };
@@ -199,9 +234,11 @@ namespace Playnite.UI.Views
                 {
                     new TextBlock { Text = label },
                     box,
+                    new StackPanel { Spacing = 4, IsVisible = checks.Count > 0, Children = { } },
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } }
                 }
             };
+            ((StackPanel)((StackPanel)dialog.Content).Children[2]).Children.AddRange(checks);
             dialog.Opened += (_, _) =>
             {
                 box.Focus();

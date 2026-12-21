@@ -88,7 +88,19 @@ namespace Playnite.UI.Views
         /// <summary>Keyboard selection landing on a group header moves on to the nearest game.</summary>
         private void OnListSelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (sender is not ListBox list || list.SelectedItem is not GameGroupHeader || Model == null)
+            if (sender is not ListBox list || Model == null)
+            {
+                return;
+            }
+
+            // Ctrl/Shift-click selections; a Shift range can take in group headers, which aren't games.
+            var games = list.SelectedItems?.OfType<GameViewModel>().ToList() ?? new System.Collections.Generic.List<GameViewModel>();
+            if (list.IsEffectivelyVisible)
+            {
+                Model.Library.SelectedGames = games;
+            }
+
+            if (list.SelectedItem is not GameGroupHeader || games.Count > 1)
             {
                 return;
             }
@@ -142,12 +154,12 @@ namespace Playnite.UI.Views
                     e.Handled = true;
                     break;
                 case Key.Delete:
-                    Remove(Model?.Library.SelectedGame);
+                    RemoveGames(Model?.Library.ActionGames());
                     e.Handled = true;
                     break;
                 case Key.F2:
                 case Key.F3: // upstream's Edit key
-                    Edit(Model?.Library.SelectedGame);
+                    EditGames(Model?.Library.ActionGames());
                     e.Handled = true;
                     break;
             }
@@ -158,8 +170,18 @@ namespace Playnite.UI.Views
             var item = (e.Source as Control)?.FindAncestorOfType<ListBoxItem>(true);
             if (item?.DataContext is GameViewModel game)
             {
-                Model.Library.SelectedGame = game;
-                ShowGameMenu(game, item);
+                // Right-click inside a multiple selection acts on all of it, as upstream.
+                var games = Model.Library.ActionGames(game);
+                if (games.Count > 1)
+                {
+                    ShowGamesMenu(games, item);
+                }
+                else
+                {
+                    Model.Library.SelectedGame = game;
+                    ShowGameMenu(game, item);
+                }
+
                 e.Handled = true;
             }
         }
@@ -293,6 +315,218 @@ namespace Playnite.UI.Views
             }
 
             flyout.ShowAt(anchor);
+        }
+
+        /// <summary>Upstream's game menu for several selected games.</summary>
+        public void ShowGamesMenu(System.Collections.Generic.IReadOnlyList<GameViewModel> games, Control anchor)
+        {
+            var library = Model?.Library;
+            if (library == null || games.Count == 0)
+            {
+                return;
+            }
+
+            var items = new System.Collections.Generic.List<Control>();
+            MenuItem Item(string header, Action action, string glyph = null, string gesture = null, IBrush iconBrush = null)
+            {
+                var item = new MenuItem
+                {
+                    Header = header,
+                    Icon = glyph == null ? null : new TextBlock
+                    {
+                        Text = glyph,
+                        FontFamily = (FontFamily)this.FindResource("IcoFont"),
+                        FontSize = 15,
+                        Foreground = iconBrush,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    }
+                };
+                if (gesture != null)
+                {
+                    item.InputGesture = KeyGesture.Parse(gesture);
+                }
+
+                if (action != null)
+                {
+                    item.Click += (_, _) => action();
+                }
+
+                return item;
+            }
+
+            var title = new MenuItem { Header = $"{games.Count} games selected", IsEnabled = false };
+            items.Add(title);
+            items.Add(new Separator());
+            items.Add(Item("Create Desktop Shortcuts", () => library.CreateDesktopShortcuts(games), "\uef20"));
+            if (games.Any(g => !g.IsFavorite))
+            {
+                items.Add(Item("Add to Favorites", () => library.SetFavorite(games, true), "\uef25", iconBrush: Brushes.Yellow));
+            }
+
+            if (games.Any(g => g.IsFavorite))
+            {
+                items.Add(Item("Remove from Favorites", () => library.SetFavorite(games, false), "\uef25"));
+            }
+
+            if (games.Any(g => !g.IsHidden))
+            {
+                items.Add(Item("Hide", () => library.SetHidden(games, true), "\uef22"));
+            }
+
+            if (games.Any(g => g.IsHidden))
+            {
+                items.Add(Item("Unhide", () => library.SetHidden(games, false), "\uef21"));
+            }
+
+            var size = Item("Install Size", null, "\uef43");
+            size.Items.Add(Item("Calculate for All", () => _ = library.CalculateInstallSizes(games, onlyMissing: false)));
+            size.Items.Add(Item("Calculate Missing Only", () => _ = library.CalculateInstallSizes(games, onlyMissing: true)));
+            items.Add(size);
+            items.Add(Item("Edit…", () => EditGames(games), "\ueded", "F3"));
+            items.Add(Item("Set Category…", () => SetCategories(games)));
+            var statuses = Item("Set Completion Status", null);
+            statuses.Items.Add(Item("None", () => library.SetCompletionStatus(games, Guid.Empty)));
+            foreach (var status in library.Database.CompletionStatuses.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                var id = status.Id;
+                var item = Item(status.Name, () => library.SetCompletionStatus(games, id));
+                item.ToggleType = MenuItemToggleType.Radio;
+                item.IsChecked = games.All(g => g.Game.CompletionStatusId == id);
+                statuses.Items.Add(item);
+            }
+
+            items.Add(statuses);
+            if (library.Metadata != null)
+            {
+                var download = Item("Download Metadata", () => _ = library.DownloadMetadataFor(games.ToList()), "\uefd1");
+                download.IsEnabled = !library.IsDownloadingMetadata;
+                items.Add(download);
+            }
+
+            items.Add(new Separator());
+            items.Add(Item("Remove", () => RemoveGames(games), "\uec53", "Delete", Brushes.OrangeRed));
+
+            var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+            foreach (var item in items)
+            {
+                flyout.Items.Add(item);
+            }
+
+            flyout.ShowAt(anchor);
+        }
+
+        private async void SetCategories(System.Collections.Generic.IReadOnlyList<GameViewModel> games)
+        {
+            var library = Model?.Library;
+            if (library == null || games.Count == 0)
+            {
+                return;
+            }
+
+            var change = await CategoryDialog.ShowMany(this, library.Database,
+                games.Select(g => (System.Collections.Generic.IList<Guid>)(g.Game.CategoryIds ?? new System.Collections.Generic.List<Guid>())).ToList());
+            if (change != null)
+            {
+                library.ChangeCategories(games, change.Value.Add, change.Value.Remove);
+            }
+        }
+
+        private void EditGames(System.Collections.Generic.IReadOnlyList<GameViewModel> games)
+        {
+            if (games == null || games.Count == 0)
+            {
+                return;
+            }
+
+            if (games.Count == 1)
+            {
+                Edit(games[0]);
+                return;
+            }
+
+            _ = new BulkEditWindow { DataContext = new BulkEditViewModel(games.Select(g => g.Game).ToList(), Model.Library.Database) }.ShowDialog<bool>(this);
+        }
+
+        private async void RemoveGames(System.Collections.Generic.IReadOnlyList<GameViewModel> games)
+        {
+            if (games == null || games.Count == 0)
+            {
+                return;
+            }
+
+            if (games.Count == 1)
+            {
+                Remove(games[0]);
+                return;
+            }
+
+            var libraryGames = games.Count(g => g.IsLibraryGame);
+            var choice = libraryGames > 0
+                ? await MessageDialog.Show(this, "Remove games?",
+                    $"Remove {games.Count} games from the library? {libraryGames} of them come from a library (Steam, Heroic...) and stay installed there; " +
+                    "unless you keep them out of future updates, the next library update adds them back. Files on disk are not touched.",
+                    "Remove and keep out", "Remove", "Cancel")
+                : await MessageDialog.Show(this, "Remove games?",
+                    $"Remove {games.Count} games from the library? Their files on disk are not touched.", "Remove", "Cancel");
+            if (choice == 0 || (libraryGames > 0 && choice == 1))
+            {
+                Model.Library.RemoveGames(games, excludeFromImport: libraryGames > 0 && choice == 0);
+            }
+        }
+
+        /// <summary>Upstream's "Save filter preset": a name, and whether to keep sort and grouping.</summary>
+        private async void OnSavePreset(object sender, RoutedEventArgs e)
+        {
+            var presets = Model?.Presets;
+            if (presets == null)
+            {
+                return;
+            }
+
+            var withView = new TextPrompt.Toggle("Save sorting and grouping too", true);
+            var fullscreen = new TextPrompt.Toggle("Show in fullscreen mode's quick selection", false);
+            var name = await TextPrompt.Show(this, "Save Filter Preset", "Preset name", presets.Active?.Name, withView, fullscreen);
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return;
+            }
+
+            var existing = presets.FindByName(name);
+            if (existing != null && await MessageDialog.Show(this, "Replace preset?",
+                    $"A preset named \"{existing.Name}\" already exists. Replace it with the current filters?", "Replace", "Cancel") != 0)
+            {
+                return;
+            }
+
+            presets.Save(name, withView.Value, fullscreen.Value);
+        }
+
+        private async void OnRenamePreset(object sender, RoutedEventArgs e)
+        {
+            var presets = Model?.Presets;
+            var preset = presets?.Active;
+            if (preset == null)
+            {
+                return;
+            }
+
+            var fullscreen = new TextPrompt.Toggle("Show in fullscreen mode's quick selection", preset.ShowInFullscreeQuickSelection);
+            var name = await TextPrompt.Show(this, "Rename Filter Preset", "Preset name", preset.Name, fullscreen);
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                presets.Rename(preset, name, fullscreen.Value);
+            }
+        }
+
+        private async void OnRemovePreset(object sender, RoutedEventArgs e)
+        {
+            var presets = Model?.Presets;
+            var preset = presets?.Active;
+            if (preset != null && await MessageDialog.Show(this, "Delete preset?", $"Delete the filter preset \"{preset.Name}\"? Your games aren't affected.", "Delete", "Cancel") == 0)
+            {
+                presets.Remove(preset);
+            }
         }
 
         private void OnStopMetadata(object sender, RoutedEventArgs e) => Model?.Library.CancelMetadataDownload();
@@ -547,6 +781,18 @@ namespace Playnite.UI.Views
                 }
             };
             await window.ShowDialog<int>(this);
+        }
+
+        /// <summary>Library › Library Manager…</summary>
+        private async void OnLibraryManager(object sender, RoutedEventArgs e)
+        {
+            if (Model == null)
+            {
+                return;
+            }
+
+            await new LibraryManagerWindow { DataContext = new LibraryManagerViewModel(Model.Library.Database) }.ShowDialog(this);
+            Model.Library.Refresh();
         }
 
         /// <summary>Library › Configure Emulators…</summary>
