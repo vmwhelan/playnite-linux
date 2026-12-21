@@ -52,6 +52,16 @@ namespace Playnite.UI.Views
                     OnSettings(null, null);
                     e.Handled = true;
                 }
+                else if (e.Key == Key.F6)
+                {
+                    Model?.PickRandomGameCommand.Execute(null);
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Q && e.KeyModifiers == KeyModifiers.Alt)
+                {
+                    Model?.ExitCommand.Execute(null);
+                    e.Handled = true;
+                }
                 else if (e.Key == Key.Insert)
                 {
                     OnAddGame(null, null);
@@ -293,5 +303,7 @@ namespace Playnite.UI.Views
             // Let the user fix the guessed name and add art right away.
             EditById(game.Id);
         }
+
+        private void OnFocusSearch(object sender, RoutedEventArgs e) => SearchBox.Focus();
     }
 }

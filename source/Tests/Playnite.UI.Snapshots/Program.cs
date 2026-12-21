@@ -154,6 +154,11 @@ namespace Playnite.UI.Snapshots
             var desktop = new DesktopWindow { DataContext = desktopModel, Width = 1400, Height = 860 };
             library.SelectedGame = library.Games.First(a => a.Name == "Nebula Drift");
             Snapshot(desktop, Path.Combine(outDir, "desktop.png"));
+            desktop.Width = 1000;
+            desktop.Height = 760;
+            Snapshot(desktop, Path.Combine(outDir, "desktop-narrow.png"));
+            desktop.Width = 1400;
+            desktop.Height = 860;
             desktopModel.ViewType = SDK.DesktopView.Grid;
             Snapshot(desktop, Path.Combine(outDir, "desktop-grid.png"));
             desktopModel.ViewType = SDK.DesktopView.List;

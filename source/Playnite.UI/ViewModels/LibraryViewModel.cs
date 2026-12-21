@@ -45,7 +45,7 @@ namespace Playnite.UI.ViewModels
         private System.Threading.CancellationTokenSource metadataCancel;
 
         /// <summary>Downloads metadata; null disables the feature (tests, no network).</summary>
-        public Playnite.Metadata.SteamStoreMetadata Metadata { get; set; }
+        public Playnite.Metadata.MetadataUpdater Metadata { get; set; }
 
         /// <summary>Whether a library update should be followed by a metadata download for new games.</summary>
         public Func<bool> DownloadMetadataAfterUpdate { get; set; } = () => false;

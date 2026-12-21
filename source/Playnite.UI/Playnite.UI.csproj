@@ -31,4 +31,8 @@
     <!-- SDL controller mappings shipped with upstream. -->
     <None Include="..\Playnite\gamecontrollerdb.txt" Link="gamecontrollerdb.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Upstream's theme assets: IcoFont (icons), Titillium Web (fullscreen font) and the app logo. -->
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
 </Project>

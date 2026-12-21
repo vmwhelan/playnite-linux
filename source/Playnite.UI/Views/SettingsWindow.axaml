@@ -66,14 +66,64 @@
         </StackPanel>
 
         <!-- Metadata: which fields to download -->
-        <StackPanel Spacing="8" IsVisible="{Binding IsMetadataPage}">
+        <Panel IsVisible="{Binding IsMetadataPage}">
+        <StackPanel Spacing="10" DataContext="{Binding $parent[Window].DataContext}" x:DataType="vm:SettingsViewModel">
+          <TextBlock Classes="pageheader" Text="Sources" />
           <TextBlock Classes="dim" TextWrapping="Wrap"
-                     Text="Fields to fill in when downloading metadata. Only empty fields are filled; nothing you entered is replaced. The Steam Store is the only source so far." />
-          <StackPanel Orientation="Horizontal" Spacing="8">
+                     Text="Each empty field is filled from the first source, top to bottom, that has it. Nothing you entered is replaced. Downloads only run when you ask (Download metadata), or for new games if that's switched on." />
+          <ItemsControl ItemsSource="{Binding SourceRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MetadataSourceRow">
+                <Grid ColumnDefinitions="28,*,Auto" Margin="0,3">
+                  <TextBlock Text="{Binding Position}" Classes="dim" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Spacing="1">
+                    <CheckBox IsChecked="{Binding IsOn}" Content="{Binding Name}" />
+                    <TextBlock Text="{Binding Status}" Classes="dim" FontSize="12" Margin="28,0,0,0" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button Content="▲" Padding="8,2" Click="OnSourceUp" ToolTip.Tip="Ask this source earlier" />
+                    <Button Content="▼" Padding="8,2" Click="OnSourceDown" ToolTip.Tip="Ask this source later" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <TextBlock Classes="pageheader" Text="IGDB" />
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="IGDB needs a free Twitch developer application: sign in at dev.twitch.tv/console, register an application (any name, OAuth redirect http://localhost, category Application Integration), then copy its Client ID and a new Client Secret here." />
+          <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" RowSpacing="6">
+            <TextBlock Text="Client ID" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding IgdbClientId}" />
+            <TextBlock Grid.Row="1" Text="Client secret" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding IgdbClientSecret}" PasswordChar="•" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Content="Test" Click="OnTestIgdb" />
+            <TextBlock Classes="dim" VerticalAlignment="Center" Text="{Binding IgdbStatus}" TextWrapping="Wrap" />
+          </StackPanel>
+
+          <TextBlock Classes="pageheader" Text="LaunchBox" />
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="The LaunchBox Games Database is downloaded once and searched on this computer, so lookups need no network; only artwork is downloaded per game. Good for emulated games." />
+          <TextBlock Text="{Binding LaunchBoxStatus}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Click="OnDownloadLaunchBox">
+              <Panel>
+                <TextBlock Text="Download database" IsVisible="{Binding !IsDownloadingLaunchBox}" />
+                <TextBlock Text="Stop" IsVisible="{Binding IsDownloadingLaunchBox}" />
+              </Panel>
+            </Button>
+            <TextBlock Classes="dim" VerticalAlignment="Center" Text="{Binding LaunchBoxProgress}" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+            <TextBlock Classes="dim" Text="Fields to fill in:" VerticalAlignment="Center" />
             <Button Content="Select all" Click="OnSelectAllFields" />
             <Button Content="Deselect all" Click="OnDeselectAllFields" />
           </StackPanel>
         </StackPanel>
+        </Panel>
 
         <!-- Sorting: removed words and fill button -->
         <StackPanel Spacing="8" IsVisible="{Binding IsSortingPage}">

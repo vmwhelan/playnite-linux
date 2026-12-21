@@ -40,10 +40,7 @@ namespace Playnite.UI
                 session = PlayniteSession.Start(StartupOptions.Current, new AvaloniaSynchronizationContext());
                 library = new LibraryViewModel(session.Library, session.Launcher, session.Importer, session.Installer)
                 {
-                    Metadata = new Playnite.Metadata.SteamStoreMetadata(session.Database)
-                    {
-                        IsFieldEnabled = field => SettingsViewModel.IsMetadataFieldEnabled(session.AppSettings, field)
-                    },
+                    Metadata = MetadataSourcesFor(session).CreateUpdater(session.Database),
                     DownloadMetadataAfterUpdate = () => session.AppSettings.Linux.DownloadMetadataForNewGames,
                     AfterImport = result =>
                     {
@@ -145,7 +142,15 @@ namespace Playnite.UI
             }
         }
 
-        public SettingsViewModel CreateSettings() => new SettingsViewModel(session.AppSettings, session.Importer, session.Database);
+        public SettingsViewModel CreateSettings() => new SettingsViewModel(session.AppSettings, session.Importer, session.Database)
+        {
+            Sources = MetadataSourcesFor(session)
+        };
+
+        private Playnite.UI.Services.MetadataSources metadataSources;
+
+        private Playnite.UI.Services.MetadataSources MetadataSourcesFor(PlayniteSession s) =>
+            metadataSources ??= new Playnite.UI.Services.MetadataSources(s.Database, () => s.AppSettings);
 
         private WindowState stateBeforeGame = WindowState.Normal;
         private bool minimizedForGame;

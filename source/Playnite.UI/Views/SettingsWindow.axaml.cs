@@ -51,5 +51,33 @@ namespace Playnite.UI.Views
         private void OnOpenDataFolder(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(Model.DataFolder);
 
         private void OnOpenLibraryFolder(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(Model.LibraryFolder);
+
+        private void OnSourceUp(object sender, Avalonia.Interactivity.RoutedEventArgs e) => MoveSource(sender, -1);
+
+        private void OnSourceDown(object sender, Avalonia.Interactivity.RoutedEventArgs e) => MoveSource(sender, 1);
+
+        private void MoveSource(object sender, int direction)
+        {
+            if ((sender as Avalonia.Controls.Control)?.DataContext is MetadataSourceRow row && DataContext is SettingsViewModel model)
+            {
+                model.MoveSource(row, direction);
+            }
+        }
+
+        private async void OnTestIgdb(object sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is SettingsViewModel model)
+            {
+                await model.TestIgdb();
+            }
+        }
+
+        private async void OnDownloadLaunchBox(object sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is SettingsViewModel model)
+            {
+                await model.DownloadLaunchBox();
+            }
+        }
     }
 }

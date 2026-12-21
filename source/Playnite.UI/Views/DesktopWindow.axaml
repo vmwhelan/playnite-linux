@@ -84,25 +84,44 @@
     </Panel>
 
     <DockPanel>
-      <!-- Top panel -->
-      <Border DockPanel.Dock="Top" Padding="12,8" Background="#660A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1">
+      <!-- Top panel, as upstream: logo (main menu), search, then icon buttons -->
+      <Border DockPanel.Dock="Top" Padding="6,5,12,5" Background="#660A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1">
         <DockPanel>
-          <Button DockPanel.Dock="Left" x:Name="MainMenuButton" Margin="0,0,16,0" Padding="10,5" Background="Transparent" BorderThickness="0">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="☰" FontSize="18" Foreground="{StaticResource PnGlyph}" VerticalAlignment="Center" />
-              <TextBlock Text="Playnite" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
-            </StackPanel>
+          <Button DockPanel.Dock="Left" x:Name="MainMenuButton" Classes="tool" Width="40" Margin="0,0,6,0" ToolTip.Tip="Main menu">
+            <Image Source="avares://Playnite.UI/Assets/Images/applogo.png" Width="28" Height="28" RenderOptions.BitmapInterpolationMode="HighQuality" />
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                <MenuItem Header="Add game…" Click="OnAddGame" InputGesture="Insert" />
-                <MenuItem Header="Update game library" Command="{Binding Library.UpdateLibraryCommand}" InputGesture="F5" />
-                <MenuItem Header="Download metadata for all games" Command="{Binding Library.DownloadMetadataCommand}"
-                          ToolTip.Tip="Descriptions, genres and artwork from the Steam Store, for games that have none" />
+                <MenuItem Header="Add Game">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xec3e;" /></MenuItem.Icon>
+                  <MenuItem Header="Manually…" Click="OnAddGame" InputGesture="Insert" />
+                </MenuItem>
+                <MenuItem Header="Library">
+                  <MenuItem Header="Download Metadata…" Command="{Binding Library.DownloadMetadataCommand}"
+                            ToolTip.Tip="Fill in empty fields of games without metadata, from the sources in Settings › Metadata" />
+                </MenuItem>
+                <MenuItem Header="Update Game Library">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xefd1;" /></MenuItem.Icon>
+                  <MenuItem Header="Update All" Command="{Binding Library.UpdateLibraryCommand}" InputGesture="F5" />
+                </MenuItem>
+                <MenuItem Header="Pick a Random Game" Command="{Binding PickRandomGameCommand}" InputGesture="F6">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xef03;" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Settings…" Click="OnSettings" InputGesture="F4">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xefb0;" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="View">
+                  <MenuItem Header="Details" Command="{Binding ShowDetailsCommand}" />
+                  <MenuItem Header="Grid" Command="{Binding ShowGridCommand}" />
+                  <MenuItem Header="List" Command="{Binding ShowListCommand}" />
+                </MenuItem>
                 <Separator />
-                <MenuItem Header="Settings…" Click="OnSettings" InputGesture="F4" />
-                <MenuItem Header="Switch to fullscreen mode" Command="{Binding OpenFullscreenCommand}" InputGesture="F11" />
+                <MenuItem Header="Switch to Fullscreen Mode" Command="{Binding OpenFullscreenCommand}" InputGesture="F11">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xea48;" /></MenuItem.Icon>
+                </MenuItem>
                 <Separator />
-                <MenuItem Header="Exit" Command="{Binding ExitCommand}" />
+                <MenuItem Header="Exit" Command="{Binding ExitCommand}" InputGesture="Alt+Q">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xef1d;" Foreground="OrangeRed" /></MenuItem.Icon>
+                </MenuItem>
               </MenuFlyout>
             </Button.Flyout>
           </Button>
@@ -111,41 +130,91 @@
             <ProgressBar IsIndeterminate="True" Width="60" VerticalAlignment="Center" IsVisible="{Binding Library.IsUpdating}"
                          ToolTip.Tip="Updating library" />
             <Button Content="Stop download" IsVisible="{Binding Library.IsDownloadingMetadata}" Click="OnStopMetadata" />
-            <TextBox Width="280" PlaceholderText="Search library (Ctrl+F)" Text="{Binding Library.SearchText}" x:Name="SearchBox" />
-            <ToggleButton Classes="view" IsChecked="{Binding IsFilterPanelVisible}" ToolTip.Tip="Filter panel">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Text="Filters" />
-                <Ellipse Width="7" Height="7" Fill="{StaticResource PnGlyph}" VerticalAlignment="Center"
-                         IsVisible="{Binding Library.Filters.IsActive}" />
-              </StackPanel>
-            </ToggleButton>
           </StackPanel>
 
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <ToggleButton Classes="view" Content="Explorer" IsChecked="{Binding IsExplorerVisible}" ToolTip.Tip="Browse the library by library, platform, genre…" />
-            <Border Width="1" Classes="separator" Margin="10,4" />
-            <ToggleButton Classes="view" Content="Details" IsChecked="{Binding IsDetailsView, Mode=OneWay}" Command="{Binding ShowDetailsCommand}" />
-            <ToggleButton Classes="view" Content="Grid" IsChecked="{Binding IsGridView, Mode=OneWay}" Command="{Binding ShowGridCommand}" />
-            <ToggleButton Classes="view" Content="List" IsChecked="{Binding IsListView, Mode=OneWay}" Command="{Binding ShowListCommand}" />
-            <Border Width="1" Classes="separator" Margin="10,4" />
-            <ComboBox ItemsSource="{Binding Library.SortOptions}" SelectedItem="{Binding Library.Sort}" MinWidth="150"
-                      ToolTip.Tip="Sort by">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:LibrarySort">
-                  <TextBlock Text="{Binding Converter={x:Static vm:LibrarySortNames.Converter}}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <ComboBox ItemsSource="{Binding Library.GroupingOptions}" SelectedItem="{Binding Library.SelectedGrouping}" MinWidth="150"
-                      ToolTip.Tip="Group by">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:GroupingOption">
-                  <TextBlock Text="{Binding Name}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <TextBox Width="300" Height="30" PlaceholderText="Search library (Ctrl+F)" Text="{Binding Library.SearchText}" x:Name="SearchBox"
+                     VerticalContentAlignment="Center" Margin="0,0,6,0">
+              <TextBox.InnerLeftContent>
+                <TextBlock Classes="icon" Text="&#xed11;" FontSize="13" Margin="8,0,2,0" Foreground="{StaticResource PnTextDim}" />
+              </TextBox.InnerLeftContent>
+            </TextBox>
+            <Button Classes="tool" ToolTip.Tip="Search (Ctrl+F)" Click="OnFocusSearch"><TextBlock Classes="icon" Text="&#xed12;" /></Button>
+
+            <Button Classes="tool" ToolTip.Tip="Group by">
+              <TextBlock Classes="icon" Text="&#xee03;" />
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <StackPanel Spacing="2" MinWidth="200">
+                    <TextBlock Text="Group by" Classes="dim" Margin="4,0,0,6" />
+                    <ListBox ItemsSource="{Binding Library.GroupingOptions}" SelectedItem="{Binding Library.SelectedGrouping}" MaxHeight="520" Background="Transparent">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:GroupingOption">
+                          <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <Button Classes="tool" ToolTip.Tip="Sort by">
+              <TextBlock Classes="icon" Text="&#xefee;" />
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <StackPanel Spacing="2" MinWidth="200">
+                    <TextBlock Text="Sort by" Classes="dim" Margin="4,0,0,6" />
+                    <ListBox ItemsSource="{Binding Library.SortOptions}" SelectedItem="{Binding Library.Sort}" Background="Transparent">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LibrarySort">
+                          <TextBlock Text="{Binding Converter={x:Static vm:LibrarySortNames.Converter}}" />
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Separator Margin="0,4" />
+                    <CheckBox Content="Descending" IsChecked="{Binding Library.SortDescending}" Margin="4,0" />
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+
+            <Border Width="1" Classes="separator" Margin="8,6" />
+            <ToggleButton Classes="tool" IsChecked="{Binding IsDetailsView, Mode=OneWay}" Command="{Binding ShowDetailsCommand}" ToolTip.Tip="Details view">
+              <Path Fill="White" Width="18" Height="16" Stretch="Uniform" Data="M0,0 H18 V16 H0 Z M2,2 V14 H6 V2 Z M8,2 V14 H16 V2 Z" />
+            </ToggleButton>
+            <ToggleButton Classes="tool" IsChecked="{Binding IsGridView, Mode=OneWay}" Command="{Binding ShowGridCommand}" ToolTip.Tip="Grid view">
+              <Path Fill="White" Width="16" Height="16" Stretch="Uniform" Data="M0,0 H7 V7 H0 Z M9,0 H16 V7 H9 Z M0,9 H7 V16 H0 Z M9,9 H16 V16 H9 Z" />
+            </ToggleButton>
+            <ToggleButton Classes="tool" IsChecked="{Binding IsListView, Mode=OneWay}" Command="{Binding ShowListCommand}" ToolTip.Tip="List view">
+              <Path Fill="White" Width="17" Height="15" Stretch="Uniform" Data="M0,0 H3 V3 H0 Z M5,0 H17 V3 H5 Z M0,6 H3 V9 H0 Z M5,6 H17 V9 H5 Z M0,12 H3 V15 H0 Z M5,12 H17 V15 H5 Z" />
+            </ToggleButton>
+
+            <Border Width="1" Classes="separator" Margin="8,6" />
+            <Button Classes="tool" Command="{Binding PickRandomGameCommand}" ToolTip.Tip="Pick a random game (F6)"><TextBlock Classes="icon" Text="&#xefcf;" /></Button>
+            <ToggleButton Classes="tool" IsChecked="{Binding IsExplorerVisible}" ToolTip.Tip="Explorer: browse by library, platform, genre…">
+              <TextBlock Classes="icon" Text="&#xeeed;" />
+            </ToggleButton>
+            <ToggleButton Classes="tool" IsChecked="{Binding IsFilterPanelVisible}" ToolTip.Tip="Filters">
+              <Panel>
+                <TextBlock Classes="icon" Text="&#xef29;" />
+                <Ellipse Width="7" Height="7" Fill="{StaticResource PnGlyph}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-6,0"
+                         IsVisible="{Binding Library.Filters.IsActive}" />
+              </Panel>
+            </ToggleButton>
           </StackPanel>
         </DockPanel>
+      </Border>
+
+      <!-- Left sidebar, as upstream: the library view (and statistics, once there is one) -->
+      <Border DockPanel.Dock="Left" Width="46" Background="#40000000" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0">
+        <StackPanel>
+          <ToggleButton Classes="side" IsChecked="True" ToolTip.Tip="Library">
+            <TextBlock Classes="icon" Text="&#xef65;" FontSize="22" />
+          </ToggleButton>
+          <ToggleButton Classes="side" IsEnabled="False" ToolTip.Tip="Statistics (not available yet)" ToolTip.ShowOnDisabled="True">
+            <TextBlock Classes="icon" Text="&#xe983;" FontSize="22" />
+          </ToggleButton>
+        </StackPanel>
       </Border>
 
       <!-- Status bar -->
@@ -265,7 +334,7 @@
             <ListBox x:Name="DetailsList" Classes="games" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}">
               <ListBox.Styles>
                 <Style Selector="ListBoxItem">
-                  <Setter Property="Padding" Value="14,7" />
+                  <Setter Property="Padding" Value="10,4" />
                 </Style>
               </ListBox.Styles>
               <ListBox.DataTemplates>
@@ -281,8 +350,9 @@
 
                 <DataTemplate x:DataType="vm:GameViewModel">
                   <StackPanel Orientation="Horizontal" Spacing="8" Classes.notinstalled="{Binding !IsInstalled}" Background="Transparent">
+                    <Image Source="{Binding Icon}" Width="22" Height="22" RenderOptions.BitmapInterpolationMode="HighQuality" VerticalAlignment="Center" />
                     <TextBlock Text="▶" FontSize="10" Foreground="{StaticResource PnGlyph}" VerticalAlignment="Center" IsVisible="{Binding IsRunning}" />
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   </StackPanel>
                 </DataTemplate>
               </ListBox.DataTemplates>
@@ -391,8 +461,9 @@
               <DataTemplate x:DataType="vm:GameViewModel">
                 <Grid ColumnDefinitions="*,190,120,110,110,110" Background="Transparent">
                   <StackPanel Orientation="Horizontal" Spacing="8" Classes.notinstalled="{Binding !IsInstalled}">
-                    <TextBlock Text="★" Foreground="#FFD166" IsVisible="{Binding IsFavorite}" />
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <Image Source="{Binding Icon}" Width="20" Height="20" RenderOptions.BitmapInterpolationMode="HighQuality" VerticalAlignment="Center" />
+                    <TextBlock Text="★" Foreground="#FFD166" IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   </StackPanel>
                   <TextBlock Grid.Column="1" Text="{Binding Platforms}" Classes="dim" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="2" Text="{Binding Source}" Classes="dim" TextTrimming="CharacterEllipsis" />

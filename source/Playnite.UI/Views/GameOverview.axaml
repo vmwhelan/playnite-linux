@@ -41,45 +41,46 @@
        then Details (one value per line, values are links) and Description. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel>
-      <Panel x:Name="Banner" Height="350">
-        <Image Source="{Binding Background}" Stretch="UniformToFill" VerticalAlignment="Center" IsVisible="{Binding ShowBackground}" />
-        <Border>
+      <!-- Banner: the background scales with the width; title, buttons and cover sit on its lower edge -->
+      <Panel x:Name="Banner">
+        <Image x:Name="BannerImage" Source="{Binding Background}" Stretch="UniformToFill" VerticalAlignment="Center" IsVisible="{Binding ShowBackground}" />
+        <Border x:Name="BannerShade">
           <Border.Background>
             <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-              <GradientStop Color="#400D1225" Offset="0" />
-              <GradientStop Color="#B00D1225" Offset="0.6" />
+              <GradientStop Color="#300D1225" Offset="0" />
+              <GradientStop Color="#900D1225" Offset="0.55" />
               <GradientStop Color="#FF0D1225" Offset="1" />
             </LinearGradientBrush>
           </Border.Background>
         </Border>
-        <Border x:Name="CoverBox" IsVisible="{Binding ShowCover}" Width="124" Height="166" Margin="0,0,40,8"
-                HorizontalAlignment="Right" VerticalAlignment="Bottom" BorderBrush="Black" BorderThickness="3" Background="#1B2A63"
-                BoxShadow="0 4 16 0 #80000000">
-          <Panel>
-            <TextBlock Text="{Binding Initials}" FontSize="32" FontWeight="Bold" Classes="dim"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
-            <Image Source="{Binding Cover}" Stretch="UniformToFill" />
-          </Panel>
-        </Border>
+        <Grid x:Name="Header" ColumnDefinitions="*,Auto" ColumnSpacing="24" VerticalAlignment="Bottom" Margin="40,90,40,0">
+          <StackPanel Spacing="14" VerticalAlignment="Bottom">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Text="★" FontSize="22" Foreground="#FFD166" VerticalAlignment="Top" Margin="0,4,8,0" IsVisible="{Binding IsFavorite}" />
+              <TextBlock Grid.Column="1" x:Name="TitleText" Text="{Binding Name}" FontSize="28" TextWrapping="Wrap" />
+            </Grid>
+            <WrapPanel Orientation="Horizontal">
+              <Button Classes="play dbtn" Content="{Binding PrimaryActionText}" FontSize="15" Margin="0,0,10,6"
+                      Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.PlayCommand}" />
+              <Button Classes="dbtn" Content="{Binding StopText}" IsVisible="{Binding CanStopTracking}" Margin="0,0,10,6"
+                      ToolTip.Tip="Stop waiting for the game or for its launcher, or stop recording play time. Nothing is closed or cancelled."
+                      Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.CancelLaunchCommand}" />
+              <Button Classes="dbtn" Content="More" FontSize="15" Click="OnMore" x:Name="MoreButton" Margin="0,0,0,6" />
+            </WrapPanel>
+            <TextBlock Text="{Binding StateText}" Classes="dim" TextWrapping="Wrap" IsVisible="{Binding IsBusy}" />
+          </StackPanel>
+          <Border Grid.Column="1" x:Name="CoverBox" IsVisible="{Binding ShowCover}" Width="124" Height="166" Margin="0,0,0,6"
+                  VerticalAlignment="Bottom" BorderBrush="Black" BorderThickness="3" Background="#1B2A63" BoxShadow="0 4 16 0 #80000000">
+            <Panel>
+              <TextBlock Text="{Binding Initials}" FontSize="32" FontWeight="Bold" Classes="dim"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
+              <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+            </Panel>
+          </Border>
+        </Grid>
       </Panel>
 
-      <StackPanel x:Name="Body" Margin="40,-110,40,24" Spacing="18">
-        <StackPanel Spacing="14">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="★" FontSize="22" Foreground="#FFD166" VerticalAlignment="Center" IsVisible="{Binding IsFavorite}" />
-            <TextBlock x:Name="TitleText" Text="{Binding Name}" FontSize="28" TextWrapping="Wrap" MaxWidth="900" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <Button Classes="play dbtn" Content="{Binding PrimaryActionText}" FontSize="15"
-                    Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.PlayCommand}" />
-            <Button Classes="dbtn" Content="{Binding StopText}" IsVisible="{Binding CanStopTracking}"
-                    ToolTip.Tip="Stop waiting for the game or for its launcher, or stop recording play time. Nothing is closed or cancelled."
-                    Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.CancelLaunchCommand}" />
-            <Button Classes="dbtn" Content="More" FontSize="15" Click="OnMore" x:Name="MoreButton" />
-          </StackPanel>
-          <TextBlock Text="{Binding StateText}" Classes="dim" TextWrapping="Wrap" IsVisible="{Binding IsBusy}" />
-        </StackPanel>
-
+      <StackPanel x:Name="Body" Margin="40,16,40,24" Spacing="18">
         <Grid ColumnDefinitions="300,*" ColumnSpacing="12" x:Name="InfoGrid">
           <StackPanel>
             <Border Classes="underline"><TextBlock Text="Details" Classes="header" /></Border>

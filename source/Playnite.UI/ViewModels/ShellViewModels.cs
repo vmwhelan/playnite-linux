@@ -192,5 +192,15 @@ namespace Playnite.UI.ViewModels
 
         [RelayCommand]
         private void Exit() => shell.Exit();
+
+        /// <summary>Upstream's "Pick a Random Game" (F6).</summary>
+        [RelayCommand]
+        private void PickRandomGame()
+        {
+            if (Library.Games.Count > 0)
+            {
+                Library.SelectedGame = Library.Games[Random.Shared.Next(Library.Games.Count)];
+            }
+        }
     }
 }

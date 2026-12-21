@@ -60,6 +60,54 @@ namespace Playnite.Linux
             }
         }
 
+        private string igdbClientId;
+        /// <summary>Twitch developer application client id, for IGDB metadata.</summary>
+        public string IgdbClientId
+        {
+            get => igdbClientId;
+            set
+            {
+                igdbClientId = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string igdbClientSecret;
+        /// <summary>Twitch developer application client secret, for IGDB metadata. Never logged.</summary>
+        public string IgdbClientSecret
+        {
+            get => igdbClientSecret;
+            set
+            {
+                igdbClientSecret = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private List<string> metadataSourceOrder = new List<string> { "steam", "igdb", "launchbox" };
+        /// <summary>Metadata sources by id, highest priority first.</summary>
+        public List<string> MetadataSourceOrder
+        {
+            get => metadataSourceOrder;
+            set
+            {
+                metadataSourceOrder = value ?? new List<string>();
+                OnPropertyChanged();
+            }
+        }
+
+        private List<string> disabledMetadataSources = new List<string>();
+        /// <summary>Metadata sources (by id) switched off.</summary>
+        public List<string> DisabledMetadataSources
+        {
+            get => disabledMetadataSources;
+            set
+            {
+                disabledMetadataSources = value ?? new List<string>();
+                OnPropertyChanged();
+            }
+        }
+
         private bool downloadMetadataForNewGames;
         /// <summary>After a library update, fetch metadata from the Steam Store for games that have none.</summary>
         public bool DownloadMetadataForNewGames

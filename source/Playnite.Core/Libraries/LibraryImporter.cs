@@ -5,6 +5,7 @@ using Playnite.SDK.Plugins;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Threading;
 
 namespace Playnite.Libraries
@@ -75,6 +76,7 @@ namespace Playnite.Libraries
                     result.AddedGames.AddRange(database.ImportGames(library, cancelToken, playtimeMode()));
                     result.Uninstalled += MarkMissingUninstalled(library);
                     FillMissingPlatforms(library);
+                    FillMissingIcons(library);
                     result.Warnings.AddRange(library.ScanWarnings);
                     result.Libraries.Add(library.Name);
                     logger.Info($"Imported {library.LastScan.Count} games from {library.Name}.");
@@ -128,6 +130,80 @@ namespace Playnite.Libraries
             }
         }
 
+        /// <summary>
+        /// Gives library games the launcher's icon when they have none, or when an earlier
+        /// version stored a logo (a wide banner image) as the icon.
+        /// </summary>
+        private void FillMissingIcons(LocalLibraryPlugin library)
+        {
+            var scanned = library.LastScan
+                .Where(a => a.Icon?.Path is string path && File.Exists(path))
+                .GroupBy(a => a.GameId).ToDictionary(a => a.Key, a => a.First().Icon.Path);
+            if (scanned.Count == 0)
+            {
+                return;
+            }
+
+            using (database.BufferedUpdate())
+            {
+                foreach (var game in database.Games.Where(a => a.PluginId == library.Id && scanned.ContainsKey(a.GameId)).ToList())
+                {
+                    if (!game.Icon.IsNullOrEmpty() && !IsLogoSized(database.GetFullFilePath(game.Icon)))
+                    {
+                        continue;
+                    }
+
+                    var added = database.AddFile(scanned[game.GameId], game.Id, true, CancellationToken.None);
+                    if (added.IsNullOrEmpty())
+                    {
+                        continue;
+                    }
+
+                    if (!game.Icon.IsNullOrEmpty())
+                    {
+                        database.RemoveFile(game.Icon);
+                    }
+
+                    game.Icon = added;
+                    database.Games.Update(game);
+                }
+            }
+        }
+
+        /// <summary>A PNG wider than 256 px and wider than tall: a logo, not an icon.</summary>
+        public static bool IsLogoSized(string path)
+        {
+            try
+            {
+                if (path == null || !File.Exists(path))
+                {
+                    return false;
+                }
+
+                var header = new byte[24];
+                using (var stream = File.OpenRead(path))
+                {
+                    if (stream.Read(header, 0, 24) < 24)
+                    {
+                        return false;
+                    }
+                }
+
+                if (header[1] != 'P' || header[2] != 'N' || header[3] != 'G')
+                {
+                    return false;
+                }
+
+                var width = (header[16] << 24) | (header[17] << 16) | (header[18] << 8) | header[19];
+                var height = (header[20] << 24) | (header[21] << 16) | (header[22] << 8) | header[23];
+                return width > 256 && width > height;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+        }
+
         /// <summary>Re-scans the one library a game belongs to (after it was installed or removed).</summary>
         public LibraryImportResult ImportLibrary(Guid pluginId, CancellationToken cancelToken = default)
         {
@@ -141,6 +217,7 @@ namespace Playnite.Libraries
             result.AddedGames.AddRange(database.ImportGames(library, cancelToken, playtimeMode()));
             result.Uninstalled += MarkMissingUninstalled(library);
             FillMissingPlatforms(library);
+            FillMissingIcons(library);
             result.Libraries.Add(library.Name);
             return result;
         }

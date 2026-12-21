@@ -379,5 +379,43 @@ INSERT INTO games (id, name, slug, platform, runner, installed, configpath) VALU
                 Assert.AreEqual(TrackingMode.Process, noDir.TrackingMode);
             }
         }
+
+        [Test]
+        public void SteamIconIsTheHashNamedFileNotTheLogo()
+        {
+            using (var temp = TempDirectory.Create())
+            {
+                var cache = Path.Combine(temp.TempPath, "appcache", "librarycache");
+                Directory.CreateDirectory(Path.Combine(cache, "620"));
+                File.WriteAllText(Path.Combine(cache, "620", "logo.png"), "x");
+                File.WriteAllText(Path.Combine(cache, "620", "header.jpg"), "x");
+                var icon = Path.Combine(cache, "620", "7807d6dcd71d8161465619b4f041794b0353a6d0.jpg");
+                File.WriteAllText(icon, "x");
+                File.WriteAllText(Path.Combine(cache, "400_icon.jpg"), "x");
+                Directory.CreateDirectory(Path.Combine(temp.TempPath, "steamapps"));
+                File.WriteAllText(Path.Combine(temp.TempPath, "steamapps", "libraryfolders.vdf"), "\"libraryfolders\" { }");
+
+                var steam = new SteamLibrary(temp.TempPath);
+                Assert.AreEqual(icon, steam.FindIcon("620"));
+                Assert.AreEqual(Path.Combine(cache, "400_icon.jpg"), steam.FindIcon("400"));
+                Assert.IsNull(steam.FindIcon("999"));
+
+                // A wide PNG (a logo) is replaced; a square one is a real icon.
+                string Png(string name, int width, int height)
+                {
+                    var bytes = new byte[24];
+                    new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R' }.CopyTo(bytes, 0);
+                    BitConverter.GetBytes(System.Net.IPAddress.HostToNetworkOrder(width)).CopyTo(bytes, 16);
+                    BitConverter.GetBytes(System.Net.IPAddress.HostToNetworkOrder(height)).CopyTo(bytes, 20);
+                    var path = Path.Combine(temp.TempPath, name);
+                    File.WriteAllBytes(path, bytes);
+                    return path;
+                }
+
+                Assert.IsTrue(LibraryImporter.IsLogoSized(Png("logo.png", 640, 360)));
+                Assert.IsFalse(LibraryImporter.IsLogoSized(Png("icon.png", 256, 256)));
+                Assert.IsFalse(LibraryImporter.IsLogoSized(icon));
+            }
+        }
     }
 }

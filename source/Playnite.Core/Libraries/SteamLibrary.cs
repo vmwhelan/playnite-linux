@@ -451,7 +451,7 @@ namespace Playnite.Libraries
                 // Newer clients name the portrait cover library_capsule.jpg.
                 CoverImage = FileOrNull(FindCachedImage(appId, "library_600x900.jpg") ?? FindCachedImage(appId, "library_capsule.jpg")),
                 BackgroundImage = FileOrNull(FindCachedImage(appId, "library_hero.jpg")),
-                Icon = FileOrNull(FindCachedImage(appId, "logo.png"))
+                Icon = FileOrNull(FindIcon(appId))
             };
 
             if (stats.TryGetValue(appId, out var stat))
@@ -461,6 +461,38 @@ namespace Playnite.Libraries
             }
 
             return game;
+        }
+
+        /// <summary>
+        /// The game's small icon: "{appid}_icon.jpg" in the old cache layout; in the new one,
+        /// a file named by its 40-digit hash in the game's folder (Steam's "clienticon").
+        /// </summary>
+        public string FindIcon(string appId)
+        {
+            if (Root == null)
+            {
+                return null;
+            }
+
+            var cache = Path.Combine(Root, "appcache", "librarycache");
+            var flat = Path.Combine(cache, $"{appId}_icon.jpg");
+            if (File.Exists(flat))
+            {
+                return flat;
+            }
+
+            var appDir = Path.Combine(cache, appId);
+            try
+            {
+                return Directory.Exists(appDir)
+                    ? Directory.EnumerateFiles(appDir, "*.jpg", SearchOption.AllDirectories)
+                        .FirstOrDefault(a => Regex.IsMatch(Path.GetFileNameWithoutExtension(a), "^[0-9a-f]{40}$"))
+                    : null;
+            }
+            catch (IOException)
+            {
+                return null;
+            }
         }
 
         /// <summary>Artwork the Steam client has already downloaded.</summary>

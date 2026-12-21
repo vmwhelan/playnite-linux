@@ -218,11 +218,175 @@ namespace Playnite.UI.ViewModels
         public string DataFolder => PlaynitePaths.ConfigRootPath;
         public string LibraryFolder => GameDatabase.GetFullDbPath(settings.DatabasePath);
 
-        /// <summary>Metadata fields Steam Store can fill; the rest have no source yet.</summary>
-        public static readonly IReadOnlySet<string> SteamStoreFields = new HashSet<string>
+        /// <summary>Metadata fields some source can fill (Steam Store, IGDB, LaunchBox); the rest have no source yet.</summary>
+        public static readonly IReadOnlyDictionary<string, string> FieldSources = new Dictionary<string, string>
         {
-            "Description", "Genre", "Developer", "Publisher", "Feature", "ReleaseDate", "CriticScore", "Links", "CoverImage", "BackgroundImage"
+            ["Description"] = "Steam Store, IGDB, LaunchBox",
+            ["Genre"] = "Steam Store, IGDB, LaunchBox",
+            ["Developer"] = "Steam Store, IGDB, LaunchBox",
+            ["Publisher"] = "Steam Store, IGDB, LaunchBox",
+            ["Feature"] = "Steam Store, IGDB, LaunchBox",
+            ["ReleaseDate"] = "Steam Store, IGDB, LaunchBox",
+            ["Links"] = "Steam Store, IGDB, LaunchBox",
+            ["CoverImage"] = "Steam Store, IGDB, LaunchBox",
+            ["BackgroundImage"] = "Steam Store, IGDB, LaunchBox",
+            ["CriticScore"] = "Steam Store, IGDB",
+            ["CommunityScore"] = "IGDB, LaunchBox",
+            ["Tag"] = "IGDB (themes)",
+            ["Series"] = "IGDB",
+            ["AgeRating"] = "LaunchBox (ESRB)",
         };
+
+        /// <summary>Set by the app: the metadata sources the Metadata page orders and sets up.</summary>
+        public Playnite.UI.Services.MetadataSources Sources
+        {
+            get => sources;
+            set
+            {
+                sources = value;
+                RefreshSourceRows();
+            }
+        }
+
+        private Playnite.UI.Services.MetadataSources sources;
+
+        public ObservableCollection<MetadataSourceRow> SourceRows { get; } = new();
+        public bool HasSources => SourceRows.Count > 0;
+
+        private void RefreshSourceRows()
+        {
+            SourceRows.Clear();
+            if (sources == null)
+            {
+                OnPropertyChanged(nameof(HasSources));
+                return;
+            }
+
+            var order = sources.InOrder();
+            for (var i = 0; i < order.Count; i++)
+            {
+                var source = order[i];
+                SourceRows.Add(new MetadataSourceRow(source, i + 1, sources.IsEnabled(source), on =>
+                {
+                    var list = new List<string>(settings.Linux.DisabledMetadataSources ?? new List<string>());
+                    list.Remove(source.Id);
+                    if (!on)
+                    {
+                        list.Add(source.Id);
+                    }
+
+                    settings.Linux.DisabledMetadataSources = list;
+                }, SourceStatus(source)));
+            }
+
+            OnPropertyChanged(nameof(HasSources));
+            OnPropertyChanged(nameof(LaunchBoxStatus));
+        }
+
+        private string SourceStatus(IMetadataSource source) => source switch
+        {
+            SteamStoreMetadata => "No account needed. Best for games sold on Steam.",
+            IgdbMetadata igdb => igdb.IsReady ? "Set up." : "Needs a Twitch developer client id and secret (below).",
+            LaunchBoxMetadata box => box.IsReady ? $"Database downloaded {box.DatabaseDate:d}." : "Needs its database downloaded (below).",
+            _ => null
+        };
+
+        public void MoveSource(MetadataSourceRow row, int direction)
+        {
+            var ids = SourceRows.Select(a => a.Source.Id).ToList();
+            var index = ids.IndexOf(row.Source.Id);
+            var target = index + direction;
+            if (index < 0 || target < 0 || target >= ids.Count)
+            {
+                return;
+            }
+
+            (ids[index], ids[target]) = (ids[target], ids[index]);
+            settings.Linux.MetadataSourceOrder = ids;
+            RefreshSourceRows();
+        }
+
+        public string IgdbClientId
+        {
+            get => settings.Linux.IgdbClientId;
+            set
+            {
+                settings.Linux.IgdbClientId = value.IsNullOrWhiteSpace() ? null : value.Trim();
+                OnPropertyChanged();
+                RefreshSourceRows();
+            }
+        }
+
+        public string IgdbClientSecret
+        {
+            get => settings.Linux.IgdbClientSecret;
+            set
+            {
+                settings.Linux.IgdbClientSecret = value.IsNullOrWhiteSpace() ? null : value.Trim();
+                OnPropertyChanged();
+                RefreshSourceRows();
+            }
+        }
+
+        [ObservableProperty]
+        private string igdbStatus;
+
+        public async System.Threading.Tasks.Task TestIgdb()
+        {
+            if (sources == null || !sources.Igdb.IsReady)
+            {
+                IgdbStatus = "Enter a client id and secret first.";
+                return;
+            }
+
+            IgdbStatus = "Checking…";
+            var error = await System.Threading.Tasks.Task.Run(sources.Igdb.TestConnection);
+            IgdbStatus = error == null ? "Works." : "Didn't work: " + error;
+        }
+
+        public string LaunchBoxStatus => sources?.LaunchBox.IsReady == true
+            ? $"Downloaded {sources.LaunchBox.DatabaseDate:g}. Download again to update it."
+            : "Not downloaded yet. It's about 100 MB, from gamesdb.launchbox-app.com.";
+
+        [ObservableProperty]
+        private string launchBoxProgress;
+
+        [ObservableProperty]
+        private bool isDownloadingLaunchBox;
+
+        private System.Threading.CancellationTokenSource launchBoxCancel;
+
+        public async System.Threading.Tasks.Task DownloadLaunchBox()
+        {
+            if (sources == null || IsDownloadingLaunchBox)
+            {
+                launchBoxCancel?.Cancel();
+                return;
+            }
+
+            IsDownloadingLaunchBox = true;
+            launchBoxCancel = new System.Threading.CancellationTokenSource();
+            var progress = new Progress<(string Stage, double Fraction)>(p => LaunchBoxProgress = $"{p.Stage}… {p.Fraction:P0}");
+            try
+            {
+                await sources.LaunchBox.DownloadDatabase(progress, launchBoxCancel.Token);
+                LaunchBoxProgress = "Done.";
+            }
+            catch (OperationCanceledException)
+            {
+                LaunchBoxProgress = "Stopped.";
+            }
+            catch (Exception e)
+            {
+                LogManager.GetLogger().Error(e, "LaunchBox database download failed");
+                LaunchBoxProgress = "Failed: " + e.Message;
+            }
+            finally
+            {
+                IsDownloadingLaunchBox = false;
+                RefreshSourceRows();
+            }
+        }
 
         public IReadOnlyList<ChoiceSetting> MetadataFields { get; }
 
@@ -474,9 +638,10 @@ namespace Playnite.UI.ViewModels
             }.Select(f =>
             {
                 var fieldSettings = GetMetadataField(metadata, f.Field);
-                var item = Toggle("Fields", f.Title, SteamStoreFields.Contains(f.Field) ? "Steam Store" : "No source yet",
+                var known = FieldSources.TryGetValue(f.Field, out var from);
+                var item = Toggle("Fields", f.Title, known ? from : "No source yet",
                     fieldSettings?.Import ?? false, v => { if (fieldSettings != null) { fieldSettings.Import = v; } });
-                item.IsEnabled = SteamStoreFields.Contains(f.Field);
+                item.IsEnabled = known;
                 return item;
             }).ToList();
 
@@ -649,5 +814,30 @@ namespace Playnite.UI.ViewModels
             snapshot.CopyProperties(settings, diffOnly: false, acceptJsonIgnore: true);
             settings.Linux.Apply();
         }
+    }
+
+    /// <summary>A row of Settings › Metadata › Sources.</summary>
+    public partial class MetadataSourceRow : ObservableObject
+    {
+        private readonly Action<bool> setOn;
+
+        public IMetadataSource Source { get; }
+        public string Name => Source.Name;
+        public int Position { get; }
+        public string Status { get; }
+
+        [ObservableProperty]
+        private bool isOn;
+
+        public MetadataSourceRow(IMetadataSource source, int position, bool isOn, Action<bool> setOn, string status)
+        {
+            Source = source;
+            Position = position;
+            this.isOn = isOn;
+            this.setOn = setOn;
+            Status = status;
+        }
+
+        partial void OnIsOnChanged(bool value) => setOn(value);
     }
 }

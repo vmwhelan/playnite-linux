@@ -27,25 +27,51 @@ namespace Playnite.UI.Views
             {
                 (DataContext as GameViewModel)?.EnsureCover();
                 (DataContext as GameViewModel)?.EnsureBackground();
+                UpdateLayoutForWidth();
             };
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
             base.OnPropertyChanged(change);
-            if (change.Property == CompactProperty)
+            if (change.Property == CompactProperty || change.Property == BoundsProperty)
             {
-                // Grid view side panel (upstream): no banner or cover, title on top, one column.
-                var compact = Compact;
-                Banner.IsVisible = !compact;
-                Body.Margin = compact ? new Thickness(14, 16, 14, 16) : new Thickness(40, -110, 40, 24);
-                TitleText.FontSize = compact ? 22 : 28;
-                InfoGrid.ColumnDefinitions = new ColumnDefinitions(compact ? "*" : "300,*");
-                Grid.SetColumn(DescriptionPanel, compact ? 0 : 1);
-                Grid.SetRow(DescriptionPanel, compact ? 1 : 0);
-                InfoGrid.RowDefinitions = new RowDefinitions(compact ? "Auto,Auto" : "Auto");
-                InfoGrid.RowSpacing = compact ? 18 : 0;
+                UpdateLayoutForWidth();
             }
+        }
+
+        /// <summary>
+        /// Like upstream's overview, everything follows the width: the background keeps its shape
+        /// (so it grows and shrinks with the panel), the cover scales with it, the title wraps
+        /// beside the cover, and a narrow panel puts the description under the details.
+        /// </summary>
+        private void UpdateLayoutForWidth()
+        {
+            var width = Bounds.Width;
+            if (width <= 0)
+            {
+                return;
+            }
+
+            var compact = Compact;
+            BannerImage.IsVisible = !compact && (Game?.ShowBackground ?? true);
+            BannerShade.IsVisible = !compact;
+            CoverBox.IsVisible = !compact && (Game?.ShowCover ?? true);
+            var side = compact ? 14 : Math.Clamp(width * 0.035, 16, 40);
+            Banner.MinHeight = compact ? 0 : Math.Clamp(width * 0.42, 200, 560);
+            Header.Margin = compact ? new Thickness(side, 16, side, 0) : new Thickness(side, 90, side, 0);
+            Body.Margin = new Thickness(side, compact ? 16 : 18, side, 24);
+            TitleText.FontSize = compact ? 22 : Math.Clamp(width * 0.024, 22, 30);
+            var coverHeight = Math.Clamp(width * 0.13, 110, 200);
+            CoverBox.Height = coverHeight;
+            CoverBox.Width = Math.Round(coverHeight * 0.75);
+
+            var oneColumn = compact || width < 720;
+            InfoGrid.ColumnDefinitions = new ColumnDefinitions(oneColumn ? "*" : "300,*");
+            Grid.SetColumn(DescriptionPanel, oneColumn ? 0 : 1);
+            Grid.SetRow(DescriptionPanel, oneColumn ? 1 : 0);
+            InfoGrid.RowDefinitions = new RowDefinitions(oneColumn ? "Auto,Auto" : "Auto");
+            InfoGrid.RowSpacing = oneColumn ? 18 : 0;
         }
 
         private GameViewModel Game => DataContext as GameViewModel;

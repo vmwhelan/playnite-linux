@@ -62,9 +62,16 @@ Early. What works today:
   *More*) plays or installs, marks favorites, hides, edits, downloads metadata,
   uninstalls and removes. Add a game from any program, script or `.exe`.
 - **Metadata**: *Download metadata* fills empty fields (description, genres,
-  developers, publishers, features, release date, critic score, links, cover
-  and background) from the public Steam Store API. Steam games use their app id;
-  other games are matched by exact name.
+  developers, publishers, features, tags, series, release date, scores, age
+  rating, links, cover and background) from three sources, in an order you set
+  in Settings › Metadata. Each field comes from the first source that has it:
+  - **Steam Store** (no account): Steam games by app id, others by exact name.
+  - **IGDB** (upstream's default source): needs a free Twitch developer
+    client id and secret. Steam games are matched through IGDB's Steam ids,
+    others by exact or alternative name.
+  - **LaunchBox Games Database** (no account): the whole database is downloaded
+    once (Settings › Metadata) and searched locally; only artwork is fetched per
+    game. Matches by name and platform, so it suits emulated games.
 - **Fullscreen mode**: controller-first UI (SDL2) with a keyboard fallback, laid
   out like upstream's default fullscreen theme. It has:
   - a grid of poster tiles, shaped like the covers (Settings › Appearance), with
@@ -97,7 +104,8 @@ Early. What works today:
 - **Tracking**: play time and last played, including games running under
   Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
 
-Not yet: other metadata sources (IGDB), Bottles, themes, statistics, the addon browser.
+Not yet: more metadata sources (SteamGridDB, PCGamingWiki, HowLongToBeat), Bottles, themes,
+statistics, the addon browser.
 
 ## Build and run
 
@@ -176,12 +184,15 @@ WPF projects remain in the tree for reference but don't build on Linux.
   read-only; and Heroic's `store_cache` and install lists. They need no
   accounts or network access. The one exception is opt-in: with a Steam Web API
   key, the Steam importer asks Steam for the account's owned games.
-- **Metadata comes from the Steam Store, on request.** Upstream downloads
-  metadata through its own IGDB service, which this port doesn't use. The
-  Steam Store API needs no key and covers most PC games. It runs when you choose
-  *Download metadata*, or after library updates if you turn that on in Settings
-  (off by default). The Steam
+- **Metadata downloads only run on request.** Upstream reaches IGDB through
+  its own proxy service; this port talks to the official IGDB API with your own
+  free Twitch credentials instead of using that service. Downloads run when you
+  choose *Download metadata*, or after library updates if you turn that on in
+  Settings (off by default). The Steam
   importer uses upstream's Steam plugin id, so Windows libraries line up.
+- **Upstream's theme assets are reused**: the IcoFont icon font, the Titillium
+  Web font (fullscreen, SIL Open Font License) and the Playnite logo, copied from
+  the upstream repo into `source/Playnite.UI/Assets`.
 - **Linux-only settings** live under `"Linux"` in `config.json`; Windows
   Playnite ignores the key.
 - **Lutris entries that just open a Steam shortcut are skipped.** Steam imports

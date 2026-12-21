@@ -6,6 +6,7 @@
         Title="Playnite Fullscreen"
         WindowState="FullScreen"
         Background="#0D1225"
+        FontFamily="{StaticResource TitilliumFont}"
         FontSize="22">
   <Window.Styles>
     <Style Selector="TextBlock.prompt">

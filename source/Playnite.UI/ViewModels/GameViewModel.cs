@@ -46,6 +46,56 @@ namespace Playnite.UI.ViewModels
         [ObservableProperty]
         private Bitmap background;
 
+        private Bitmap icon;
+        private bool iconRequested;
+
+        /// <summary>Upstream's default game icon (the dark Playnite logo), for games without one.</summary>
+        public static Bitmap DefaultIcon { get; } = LoadDefaultIcon();
+
+        private static Bitmap LoadDefaultIcon()
+        {
+            try
+            {
+                using var stream = Avalonia.Platform.AssetLoader.Open(new Uri("avares://Playnite.UI/Assets/Images/applogo_dark.png"));
+                return Bitmap.DecodeToWidth(stream, 48);
+            }
+            catch
+            {
+                return null; // no Avalonia assets (core tests)
+            }
+        }
+
+        /// <summary>The game's icon, loaded the first time a list shows it.</summary>
+        public Bitmap Icon
+        {
+            get
+            {
+                EnsureIcon();
+                return icon ?? DefaultIcon;
+            }
+        }
+
+        private async void EnsureIcon()
+        {
+            if (iconRequested)
+            {
+                return;
+            }
+
+            iconRequested = true;
+            var path = ResolveImage(Game.Icon);
+            if (path == null)
+            {
+                return;
+            }
+
+            icon = await ImageLoader.LoadAsync(path, 48);
+            if (icon != null)
+            {
+                OnPropertyChanged(nameof(Icon));
+            }
+        }
+
         public GameViewModel(Game game, GameDatabase database)
         {
             this.database = database;
@@ -266,6 +316,12 @@ namespace Playnite.UI.ViewModels
         public void Update(Game game)
         {
             var imagesChanged = game.CoverImage != Game.CoverImage || game.BackgroundImage != Game.BackgroundImage;
+            if (game.Icon != Game.Icon)
+            {
+                iconRequested = false;
+                icon = null;
+            }
+
             Game = game;
             if (imagesChanged)
             {
