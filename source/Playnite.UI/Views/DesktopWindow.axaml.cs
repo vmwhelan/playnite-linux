@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Playnite.Common;
@@ -291,11 +292,85 @@ namespace Playnite.UI.Views
             }
         }
 
+        private const string MaximizeData = "M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z";
+        private const string RestoreData = "M2.5,0.5 L9.5,0.5 L9.5,7.5 M0.5,2.5 L7.5,2.5 L7.5,9.5 L0.5,9.5 Z";
+
+        private bool ownFrame;
+
+        /// <summary>
+        /// Upstream's main window has no system title bar: the window buttons sit in the top panel,
+        /// the panel moves the window, and a thin border with resize edges replaces the system frame.
+        /// </summary>
+        private void ApplyTitleBar(bool own)
+        {
+            ownFrame = own;
+            WindowDecorations = own ? WindowDecorations.None : WindowDecorations.Full;
+            UpdateCaptionButtons();
+        }
+
+        private void UpdateCaptionButtons()
+        {
+            var maximized = WindowState == WindowState.Maximized || WindowState == WindowState.FullScreen;
+            CaptionButtons.IsVisible = ownFrame;
+            FrameBorder.IsVisible = ownFrame && !maximized;
+            ResizeEdges.IsVisible = ownFrame && !maximized && CanResize;
+            MaximizeGlyph.Data = Geometry.Parse(maximized ? RestoreData : MaximizeData);
+            ToolTip.SetTip(MaximizeButton, maximized ? "Restore" : "Maximize");
+        }
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+            if (change.Property == WindowStateProperty && CaptionButtons != null)
+            {
+                UpdateCaptionButtons();
+            }
+        }
+
+        private void OnResizeEdgePressed(object sender, PointerPressedEventArgs e)
+        {
+            if (sender is Control { Tag: string edge } && Enum.TryParse<WindowEdge>(edge, out var windowEdge)
+                && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                BeginResizeDrag(windowEdge, e);
+                e.Handled = true;
+            }
+        }
+
+        private void OnTopBarPressed(object sender, PointerPressedEventArgs e)
+        {
+            // Only the empty part of the panel moves the window; its buttons and search box work as usual.
+            if (ownFrame && e.Source is Visual source && IsDragSurface(source)
+                && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.ClickCount == 1)
+            {
+                BeginMoveDrag(e);
+            }
+        }
+
+        private void OnTopBarDoubleTapped(object sender, TappedEventArgs e)
+        {
+            if (ownFrame && e.Source is Visual source && IsDragSurface(source))
+            {
+                ToggleMaximized();
+            }
+        }
+
+        private bool IsDragSurface(Visual source) =>
+            source == TopBar || (source is Panel && source.FindAncestorOfType<Button>() == null && source.FindAncestorOfType<TextBox>() == null);
+
+        private void ToggleMaximized() =>
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+        private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+        private void OnMaximize(object sender, RoutedEventArgs e) => ToggleMaximized();
+        private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();
+
         protected override void OnDataContextChanged(EventArgs e)
         {
             base.OnDataContextChanged(e);
             if (Model != null)
             {
+                ApplyTitleBar(Model.UseOwnTitleBar);
                 DetailsGrid.ColumnDefinitions[0].Width = new GridLength(Model.DetailsListWidth);
                 DetailsGrid.ColumnDefinitions[0].MinWidth = 160;
                 DetailsGrid.ColumnDefinitions[0].MaxWidth = 900;

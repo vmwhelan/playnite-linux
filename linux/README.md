@@ -49,7 +49,9 @@ Early. What works today:
 
   Fullscreen mode has its own controller-friendly settings list.
 - **Desktop mode**: laid out like upstream's default theme (same colors, blurred
-  game background): Details, Grid and List views (the list has upstream's
+  game background, no system title bar: minimize, maximize and close sit in the
+  top panel, which also moves the window; Settings › General can bring the
+  system title bar back): Details, Grid and List views (the list has upstream's
   columns: right-click the header bar to pick them, drag edges to resize, drag headers
   to reorder, click to sort; they're kept in `config.json` as upstream does),
   a game menu like upstream's (right-click: links, open the install folder,

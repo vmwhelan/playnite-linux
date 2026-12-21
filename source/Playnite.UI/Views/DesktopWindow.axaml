@@ -61,9 +61,41 @@
     <Style Selector="Button.explorer.selected">
       <Setter Property="Background" Value="{StaticResource PnSelection}" />
     </Style>
+    <!-- Window buttons drawn like upstream's: bare glyphs that light up on hover, close turns red -->
+    <Style Selector="Button.caption">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Foreground" Value="#DDFFFFFF" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.caption:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#22FFFFFF" />
+    </Style>
+    <Style Selector="Button.caption:pointerover">
+      <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+    </Style>
+    <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#C42B1C" />
+    </Style>
+    <Style Selector="Button.caption.close:pointerover">
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.caption Path">
+      <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}" />
+      <Setter Property="StrokeThickness" Value="1" />
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+      <Setter Property="Stretch" Value="None" />
+    </Style>
   </Window.Styles>
 
-  <Panel>
+  <Panel x:Name="Root">
     <!-- Backdrop: the selected game's background, blurred and fading into the window -->
     <Panel VerticalAlignment="Top" Height="620" IsHitTestVisible="False" ClipToBounds="True" IsVisible="{Binding ShowBackdrop}">
       <Image Source="{Binding Library.SelectedGame.Background}" Stretch="UniformToFill" Opacity="{Binding BackdropOpacity}"
@@ -85,7 +117,8 @@
 
     <DockPanel>
       <!-- Top panel, as upstream: logo (main menu), search, then icon buttons -->
-      <Border DockPanel.Dock="Top" Padding="6,5,12,5" Background="#660A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1">
+      <Border DockPanel.Dock="Top" Padding="6,5,12,5" Background="#660A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1"
+              x:Name="TopBar" PointerPressed="OnTopBarPressed" DoubleTapped="OnTopBarDoubleTapped">
         <DockPanel>
           <Button DockPanel.Dock="Left" x:Name="MainMenuButton" Classes="tool" Width="40" Margin="0,0,6,0" ToolTip.Tip="Main menu">
             <Image Source="avares://Playnite.UI/Assets/Images/applogo.png" Width="28" Height="28" RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -125,6 +158,18 @@
               </MenuFlyout>
             </Button.Flyout>
           </Button>
+
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" x:Name="CaptionButtons" Margin="10,-5,-12,-5" VerticalAlignment="Top">
+            <Button Classes="caption" ToolTip.Tip="Minimize" Click="OnMinimize">
+              <Path Data="M0,5.5 L10,5.5" />
+            </Button>
+            <Button Classes="caption" x:Name="MaximizeButton" ToolTip.Tip="Maximize" Click="OnMaximize">
+              <Path x:Name="MaximizeGlyph" Data="M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z" />
+            </Button>
+            <Button Classes="caption close" ToolTip.Tip="Close" Click="OnCloseWindow">
+              <Path Data="M0,0 L10,10 M10,0 L0,10" />
+            </Button>
+          </StackPanel>
 
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
             <ProgressBar IsIndeterminate="True" Width="60" VerticalAlignment="Center" IsVisible="{Binding Library.IsUpdating}"
@@ -486,5 +531,18 @@
       </Panel>
       </Panel>
     </DockPanel>
+
+    <!-- Playnite's own frame (no system title bar): a thin border like upstream's, and invisible resize edges -->
+    <Border x:Name="FrameBorder" BorderBrush="{StaticResource PnButtonBorder}" BorderThickness="1" IsHitTestVisible="False" IsVisible="False" />
+    <Panel x:Name="ResizeEdges" IsVisible="False">
+      <Border Tag="North" Height="5" VerticalAlignment="Top" Margin="8,0" Background="Transparent" Cursor="TopSide" PointerPressed="OnResizeEdgePressed" />
+      <Border Tag="South" Height="5" VerticalAlignment="Bottom" Margin="8,0" Background="Transparent" Cursor="BottomSide" PointerPressed="OnResizeEdgePressed" />
+      <Border Tag="West" Width="5" HorizontalAlignment="Left" Margin="0,8" Background="Transparent" Cursor="LeftSide" PointerPressed="OnResizeEdgePressed" />
+      <Border Tag="East" Width="5" HorizontalAlignment="Right" Margin="0,8" Background="Transparent" Cursor="RightSide" PointerPressed="OnResizeEdgePressed" />
+      <Border Tag="NorthWest" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="TopLeftCorner" PointerPressed="OnResizeEdgePressed" />
+      <Border Tag="NorthEast" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="TopRightCorner" PointerPressed="OnResizeEdgePressed" />
+      <Border Tag="SouthWest" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomLeftCorner" PointerPressed="OnResizeEdgePressed" />
+      <Border Tag="SouthEast" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizeEdgePressed" />
+    </Panel>
   </Panel>
 </Window>

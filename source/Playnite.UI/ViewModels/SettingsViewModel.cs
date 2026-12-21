@@ -469,6 +469,9 @@ namespace Playnite.UI.ViewModels
                 settings.StartOnBoot, v => settings.StartOnBoot = v, inFullscreen: false);
             var startMinimized = Toggle(SectionGeneral, "Start minimized", null,
                 settings.StartMinimized, v => settings.StartMinimized = v, inFullscreen: false);
+            var systemTitleBar = Toggle(SectionGeneral, "Use the system title bar",
+                "Off: the window buttons sit in Playnite's top panel, as on Windows. Turn on if moving or resizing the window misbehaves on your desktop. Applies after a restart.",
+                settings.Linux.UseSystemTitleBar, v => settings.Linux.UseSystemTitleBar = v, inFullscreen: false);
 
             // Fullscreen
             var fullscreenItems = new List<ChoiceSetting>
@@ -708,7 +711,7 @@ namespace Playnite.UI.ViewModels
 
             Pages = new List<SettingsPage>
             {
-                new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, afterLaunch, afterClose, playtime, downloadMetadata }),
+                new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, systemTitleBar, afterLaunch, afterClose, playtime, downloadMetadata }),
                 new SettingsPage("Appearance", Array.Empty<SettingItem>(), null,
                     new SettingsPage("Background", new SettingItem[] { showBackground, blur, blurAmount, darken, darkAmount, onGrid }),
                     new SettingsPage("Details View", detailsItems),

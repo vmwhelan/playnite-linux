@@ -120,6 +120,21 @@ namespace Playnite.Linux
             }
         }
 
+        private bool useSystemTitleBar;
+        /// <summary>
+        /// Use the desktop's own title bar instead of Playnite's (window buttons in the top panel,
+        /// as upstream on Windows). Takes effect on the next start.
+        /// </summary>
+        public bool UseSystemTitleBar
+        {
+            get => useSystemTitleBar;
+            set
+            {
+                useSystemTitleBar = value;
+                OnPropertyChanged();
+            }
+        }
+
         private bool downloadMetadataForNewGames;
         /// <summary>After a library update, fetch metadata from the Steam Store for games that have none.</summary>
         public bool DownloadMetadataForNewGames

@@ -50,6 +50,9 @@ namespace Playnite.UI.ViewModels
         public bool IsLibraryVisible => !IsStatisticsVisible;
 
         /// <summary>Width of the Details view's game list (kept in the settings).</summary>
+        /// <summary>Playnite draws the window frame, with its buttons in the top panel (unless the system title bar is chosen).</summary>
+        public bool UseOwnTitleBar => settings?.Linux.UseSystemTitleBar != true;
+
         public double DetailsListWidth
         {
             get => Math.Clamp(settings?.Linux.DetailsListWidth ?? 300, 160, 900);
