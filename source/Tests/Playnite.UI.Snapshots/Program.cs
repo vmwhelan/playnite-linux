@@ -643,6 +643,11 @@ namespace Playnite.UI.Snapshots
         private static bool MetadataPickTest(PlayniteSession session, LibraryViewModel library, string outDir)
         {
             var target = library.Games.First(a => a.Name == "Nebula Drift");
+            target.EnsureCover();
+            target.EnsureBackground();
+            Pump(500);
+            var shownCover = target.Cover;
+            var shownBackground = target.Background;
             var editor = library.CreateEditor(target.Id);
             var oldGenres = string.Join(", ", editor.Genres.CheckedNames);
             editor.Description = "";
@@ -691,6 +696,16 @@ namespace Playnite.UI.Snapshots
             var saved = session.Database.Games[target.Id];
             ok &= Check(saved.Platforms?.Single().SpecificationId == "nintendo_switch" && saved.Regions?.Single().SpecificationId == "europe",
                 "platform and region keep their ids when saved");
+            ok &= Check(shownCover != null && target.Cover != null && !ReferenceEquals(target.Cover, shownCover),
+                "the library shows a new cover right after saving, without a restart");
+            ok &= Check(ReferenceEquals(target.Background, shownBackground), "an unchanged background isn't reloaded");
+
+            var editBackground = library.CreateEditor(target.Id);
+            editBackground.Background.SetFile(Path.Combine(outDir, "covers", "Pixel Harbor-bg.png"));
+            editBackground.Save();
+            Pump(800);
+            ok &= Check(target.Background != null && !ReferenceEquals(target.Background, shownBackground),
+                "the library shows a new background right after saving");
 
             var searched = new System.Collections.Generic.List<string>();
             var pick = SelectItemDialog.Create("Select Item - Test Source", "Nebula Drift", (query, token) =>

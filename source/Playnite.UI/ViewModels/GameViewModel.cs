@@ -49,6 +49,12 @@ namespace Playnite.UI.ViewModels
         private Bitmap icon;
         private bool iconRequested;
 
+        // The image files last loaded. The database updates the same Game object this view model
+        // holds, so a changed image is noticed by comparing against these, not against Game.
+        private string loadedCover;
+        private string loadedBackground;
+        private string loadedIcon;
+
         /// <summary>Upstream's default game icon (the dark Playnite logo), for games without one.</summary>
         public static Bitmap DefaultIcon { get; } = LoadDefaultIcon();
 
@@ -83,15 +89,17 @@ namespace Playnite.UI.ViewModels
             }
 
             iconRequested = true;
+            loadedIcon = Game.Icon;
             var path = ResolveImage(Game.Icon);
             if (path == null)
             {
                 return;
             }
 
-            icon = await ImageLoader.LoadAsync(path, 48);
-            if (icon != null)
+            var loaded = await ImageLoader.LoadAsync(path, 48);
+            if (loadedIcon == Game.Icon && ResolveImage(Game.Icon) == path)
             {
+                icon = loaded;
                 OnPropertyChanged(nameof(Icon));
             }
         }
@@ -353,7 +361,14 @@ namespace Playnite.UI.ViewModels
             }
 
             coverRequested = true;
-            Cover = await ImageLoader.LoadAsync(ResolveImage(Game.CoverImage), CoverDecodeWidth);
+            var source = Game.CoverImage;
+            loadedCover = source;
+            var loaded = await ImageLoader.LoadAsync(ResolveImage(source), CoverDecodeWidth);
+            if (Game.CoverImage == source)
+            {
+                // A newer image may have been chosen while this one decoded.
+                Cover = loaded;
+            }
         }
 
         public async void EnsureBackground()
@@ -364,8 +379,14 @@ namespace Playnite.UI.ViewModels
             }
 
             backgroundRequested = true;
+            var (background, cover) = (Game.BackgroundImage, Game.CoverImage);
+            loadedBackground = background;
             // Fall back to the cover when there's no background image.
-            Background = await ImageLoader.LoadAsync(ResolveImage(Game.BackgroundImage) ?? ResolveImage(Game.CoverImage), BackgroundDecodeWidth);
+            var loaded = await ImageLoader.LoadAsync(ResolveImage(background) ?? ResolveImage(cover), BackgroundDecodeWidth);
+            if (Game.BackgroundImage == background && (!background.IsNullOrEmpty() || Game.CoverImage == cover))
+            {
+                Background = loaded;
+            }
         }
 
         private string ResolveImage(string dbPath)
@@ -380,19 +401,27 @@ namespace Playnite.UI.ViewModels
 
         public void Update(Game game)
         {
-            var imagesChanged = game.CoverImage != Game.CoverImage || game.BackgroundImage != Game.BackgroundImage;
-            if (game.Icon != Game.Icon)
+            Game = game;
+            if (iconRequested && game.Icon != loadedIcon)
             {
                 iconRequested = false;
                 icon = null;
             }
 
-            Game = game;
-            if (imagesChanged)
+            var coverChanged = coverRequested && game.CoverImage != loadedCover;
+            // The background falls back to the cover, so a new cover can change it too.
+            var backgroundChanged = backgroundRequested &&
+                (game.BackgroundImage != loadedBackground || (game.BackgroundImage.IsNullOrEmpty() && coverChanged));
+            if (coverChanged)
             {
                 coverRequested = false;
-                backgroundRequested = false;
                 EnsureCover();
+            }
+
+            if (backgroundChanged)
+            {
+                backgroundRequested = false;
+                EnsureBackground();
             }
 
             OnPropertyChanged(string.Empty);
