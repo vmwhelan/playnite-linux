@@ -66,7 +66,7 @@ namespace Playnite.UI.Services
 
         private void Add(Game game)
         {
-            if (game.Hidden || byId.ContainsKey(game.Id))
+            if (byId.ContainsKey(game.Id))
             {
                 return;
             }

@@ -1,153 +1,293 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Playnite.UI.ViewModels"
+        xmlns:views="using:Playnite.UI.Views"
         x:Class="Playnite.UI.Views.DesktopWindow"
         x:DataType="vm:DesktopViewModel"
         Title="Playnite"
         Width="1400" Height="860" MinWidth="900" MinHeight="560"
-        Background="{StaticResource PnBackground}">
-  <DockPanel>
-    <!-- Top bar -->
-    <Border DockPanel.Dock="Top" Background="{StaticResource PnPanel}" Padding="16,10">
-      <DockPanel>
-        <TextBlock DockPanel.Dock="Left" Text="Playnite" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,24,0" />
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-          <ProgressBar IsIndeterminate="True" Width="60" VerticalAlignment="Center" IsVisible="{Binding Library.IsUpdating}" />
-          <Button Content="Update library" Command="{Binding Library.UpdateLibraryCommand}"
-                  ToolTip.Tip="Import installed games from Steam and Lutris" />
-          <Button Content="Add game…" Click="OnAddGame" ToolTip.Tip="Add a program, script or Windows .exe" />
-          <Button Content="Settings…" Click="OnSettings" ToolTip.Tip="Settings (F4)" />
-          <Button Content="Fullscreen mode" Command="{Binding OpenFullscreenCommand}" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="12">
-          <TextBox Width="320" PlaceholderText="Search library" Text="{Binding Library.SearchText}" x:Name="SearchBox" />
-          <ComboBox ItemsSource="{Binding Library.SortOptions}" SelectedItem="{Binding Library.Sort}" MinWidth="150">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:LibrarySort">
-                <TextBlock Text="{Binding Converter={x:Static vm:LibrarySortNames.Converter}}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <ToggleSwitch IsChecked="{Binding Library.InstalledOnly}" OnContent="Installed only" OffContent="All games" />
-        </StackPanel>
-      </DockPanel>
-    </Border>
+        Background="{StaticResource PnWindowBackground}">
+  <Window.Styles>
+    <Style Selector="ListBox.games">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ToggleButton.view">
+      <Setter Property="Padding" Value="12,5" />
+      <Setter Property="MinWidth" Value="64" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.notinstalled">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <Style Selector="ToggleButton.group">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="{StaticResource PnSeparator}" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="2,6" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ToggleButton.group:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource PnSeparator}" />
+    </Style>
+    <Style Selector="Button.header">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{StaticResource PnTextDim}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+  </Window.Styles>
 
-    <!-- Status bar -->
-    <Border DockPanel.Dock="Bottom" Background="{StaticResource PnPanel}" Padding="16,6">
-      <DockPanel>
-        <TextBlock DockPanel.Dock="Right" Classes="dim" FontSize="12">
-          <Run Text="{Binding Library.Games.Count}" /><Run Text=" of " /><Run Text="{Binding Library.TotalCount}" /><Run Text=" games" />
-        </TextBlock>
-        <TextBlock Text="{Binding Library.StatusMessage}" Classes="dim" FontSize="12" />
-      </DockPanel>
-    </Border>
-
-    <!-- Details panel -->
-    <Border DockPanel.Dock="Right" Width="400" Background="{StaticResource PnPanel}" ClipToBounds="True"
-            IsVisible="{Binding Library.SelectedGame, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <Panel DataContext="{Binding Library.SelectedGame}" x:DataType="vm:GameViewModel">
-        <Image Source="{Binding Background}" Stretch="UniformToFill" Opacity="0.25" VerticalAlignment="Top" Height="260" />
-        <Border Height="260" VerticalAlignment="Top">
-          <Border.Background>
-            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-              <GradientStop Color="#001C1F26" Offset="0" />
-              <GradientStop Color="#FF1C1F26" Offset="1" />
-            </LinearGradientBrush>
-          </Border.Background>
-        </Border>
-        <ScrollViewer>
-          <StackPanel Margin="24" Spacing="14">
-            <Border Classes="cover" Width="180" Height="250" HorizontalAlignment="Left" Margin="0,40,0,0">
-              <Panel>
-                <TextBlock Text="{Binding Initials}" FontSize="44" FontWeight="Bold" Classes="dim"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
-                <Image Source="{Binding Cover}" Stretch="UniformToFill" />
-              </Panel>
-            </Border>
-            <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="Bold" TextWrapping="Wrap" />
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <Button Classes="play" Content="{Binding PrimaryActionText}" Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.PlayCommand}" />
-              <Button Content="{Binding StopText}" IsVisible="{Binding CanStopTracking}"
-                      ToolTip.Tip="Stop waiting for the game or for Steam, or stop recording play time. Nothing is closed or cancelled."
-                      Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.CancelLaunchCommand}" />
-            </StackPanel>
-            <TextBlock Text="{Binding StateText}" Classes="dim" TextWrapping="Wrap" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="Edit…" Click="OnEditSelected" />
-              <Button Content="Uninstall…" Click="OnUninstallSelected"
-                      IsVisible="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.CanUninstallSelected, FallbackValue=False}" />
-              <Button Content="Remove…" Click="OnRemoveSelected" />
-            </StackPanel>
-            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,8,0,0">
-              <TextBlock Grid.Row="0" Classes="label" Text="Platform" Margin="0,0,16,6" />
-              <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Platforms}" TextWrapping="Wrap" />
-              <TextBlock Grid.Row="1" Classes="label" Text="Library" Margin="0,0,16,6" />
-              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Source}" />
-              <TextBlock Grid.Row="2" Classes="label" Text="Time played" Margin="0,0,16,6" />
-              <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PlaytimeText}" />
-              <TextBlock Grid.Row="3" Classes="label" Text="Last played" Margin="0,0,16,6" />
-              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding LastPlayedText}" />
-            </Grid>
-            <TextBlock Text="{Binding DescriptionText}" TextWrapping="Wrap" Classes="dim" LineHeight="20" />
-          </StackPanel>
-        </ScrollViewer>
-      </Panel>
-    </Border>
-
-    <!-- Library grid -->
-    <Panel>
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="460"
-                IsVisible="{Binding Library.IsEmpty}">
-      <TextBlock Text="Your library is empty" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" />
-      <TextBlock Classes="dim" TextWrapping="Wrap" TextAlignment="Center"
-                 Text="Import the games installed in Steam and Lutris, or add a program, script or Windows .exe yourself." />
-      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-        <Button Classes="accent" Content="Update library" Command="{Binding Library.UpdateLibraryCommand}" />
-        <Button Content="Add game…" Click="OnAddGame" />
-      </StackPanel>
-    </StackPanel>
-    <ListBox x:Name="GameGrid" ItemsSource="{Binding Library.Games}" SelectedItem="{Binding Library.SelectedGame}"
-             Background="Transparent" Padding="12">
-      <ListBox.ItemsPanel>
-        <ItemsPanelTemplate>
-          <WrapPanel Orientation="Horizontal" />
-        </ItemsPanelTemplate>
-      </ListBox.ItemsPanel>
-      <ListBox.Styles>
-        <Style Selector="ListBoxItem">
-          <Setter Property="Padding" Value="6" />
-          <Setter Property="Margin" Value="2" />
-          <Setter Property="CornerRadius" Value="8" />
-        </Style>
-      </ListBox.Styles>
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="vm:GameViewModel">
-          <StackPanel Width="150" Spacing="6" Loaded="OnTileLoaded" Background="Transparent">
-            <StackPanel.ContextMenu>
-              <ContextMenu Opening="OnTileMenuOpening">
-                <MenuItem Header="{Binding PrimaryActionText}" Click="OnPlayItem" />
-                <MenuItem Header="Uninstall…" Click="OnUninstallItem" Classes="uninstall" />
-                <MenuItem Header="Edit…" Click="OnEditItem" />
-                <MenuItem Header="Remove…" Click="OnRemoveItem" />
-              </ContextMenu>
-            </StackPanel.ContextMenu>
-            <Border Classes="cover" Classes.uninstalled="{Binding !IsInstalled}" Width="150" Height="210">
-              <Panel>
-                <TextBlock Text="{Binding Initials}" FontSize="36" FontWeight="Bold" Classes="dim"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
-                <Image Source="{Binding Cover}" Stretch="UniformToFill" />
-                <Border Background="#CC4C8DFF" CornerRadius="4" Padding="6,2" Margin="6"
-                        HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding IsRunning}">
-                  <TextBlock Text="Running" FontSize="11" Foreground="White" />
-                </Border>
-              </Panel>
-            </Border>
-            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="13" />
-          </StackPanel>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
+  <Panel>
+    <!-- Backdrop: the selected game's background, blurred and fading into the window -->
+    <Panel VerticalAlignment="Top" Height="620" IsHitTestVisible="False" ClipToBounds="True">
+      <Image Source="{Binding Library.SelectedGame.Background}" Stretch="UniformToFill" Opacity="0.4">
+        <Image.Effect>
+          <BlurEffect Radius="24" />
+        </Image.Effect>
+      </Image>
+      <Border>
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#400D1225" Offset="0" />
+            <GradientStop Color="#990D1225" Offset="0.55" />
+            <GradientStop Color="#FF0D1225" Offset="1" />
+          </LinearGradientBrush>
+        </Border.Background>
+      </Border>
     </Panel>
-  </DockPanel>
+
+    <DockPanel>
+      <!-- Top panel -->
+      <Border DockPanel.Dock="Top" Padding="12,8" Background="#660A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1">
+        <DockPanel>
+          <Button DockPanel.Dock="Left" x:Name="MainMenuButton" Margin="0,0,16,0" Padding="10,5" Background="Transparent" BorderThickness="0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="☰" FontSize="18" Foreground="{StaticResource PnGlyph}" VerticalAlignment="Center" />
+              <TextBlock Text="Playnite" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuItem Header="Add game…" Click="OnAddGame" InputGesture="Insert" />
+                <MenuItem Header="Update game library" Command="{Binding Library.UpdateLibraryCommand}" InputGesture="F5" />
+                <MenuItem Header="Download metadata for all games" Command="{Binding Library.DownloadMetadataCommand}"
+                          ToolTip.Tip="Descriptions, genres and artwork from the Steam Store, for games that have none" />
+                <Separator />
+                <MenuItem Header="Settings…" Click="OnSettings" InputGesture="F4" />
+                <MenuItem Header="Switch to fullscreen mode" Command="{Binding OpenFullscreenCommand}" InputGesture="F11" />
+                <Separator />
+                <MenuItem Header="Exit" Command="{Binding ExitCommand}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+            <ProgressBar IsIndeterminate="True" Width="60" VerticalAlignment="Center" IsVisible="{Binding Library.IsUpdating}"
+                         ToolTip.Tip="Updating library" />
+            <Button Content="Stop download" IsVisible="{Binding Library.IsDownloadingMetadata}" Click="OnStopMetadata" />
+            <TextBox Width="280" PlaceholderText="Search library (Ctrl+F)" Text="{Binding Library.SearchText}" x:Name="SearchBox" />
+            <ToggleButton Classes="view" IsChecked="{Binding IsFilterPanelVisible}" ToolTip.Tip="Filter panel">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Filters" />
+                <Ellipse Width="7" Height="7" Fill="{StaticResource PnGlyph}" VerticalAlignment="Center"
+                         IsVisible="{Binding Library.Filters.IsActive}" />
+              </StackPanel>
+            </ToggleButton>
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <ToggleButton Classes="view" Content="Details" IsChecked="{Binding IsDetailsView, Mode=OneWay}" Command="{Binding ShowDetailsCommand}" />
+            <ToggleButton Classes="view" Content="Grid" IsChecked="{Binding IsGridView, Mode=OneWay}" Command="{Binding ShowGridCommand}" />
+            <ToggleButton Classes="view" Content="List" IsChecked="{Binding IsListView, Mode=OneWay}" Command="{Binding ShowListCommand}" />
+            <Border Width="1" Classes="separator" Margin="10,4" />
+            <ComboBox ItemsSource="{Binding Library.SortOptions}" SelectedItem="{Binding Library.Sort}" MinWidth="150"
+                      ToolTip.Tip="Sort by">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:LibrarySort">
+                  <TextBlock Text="{Binding Converter={x:Static vm:LibrarySortNames.Converter}}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!-- Status bar -->
+      <Border DockPanel.Dock="Bottom" Background="#990A0E1E" Padding="14,5" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Classes="dim" FontSize="12">
+            <Run Text="{Binding Library.Games.Count}" /><Run Text=" of " /><Run Text="{Binding Library.TotalCount}" /><Run Text=" games" />
+          </TextBlock>
+          <TextBlock Text="{Binding Library.StatusMessage}" Classes="dim" FontSize="12" />
+        </DockPanel>
+      </Border>
+
+      <!-- Filter panel -->
+      <Border DockPanel.Dock="Right" Width="270" IsVisible="{Binding IsFilterPanelVisible}"
+              Background="#990A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="1,0,0,0">
+        <DockPanel DataContext="{Binding Library.Filters}" x:DataType="vm:LibraryFilters">
+          <DockPanel DockPanel.Dock="Top" Margin="16,12,12,8">
+            <Button DockPanel.Dock="Right" Content="Clear" Padding="10,3" Command="{Binding ClearCommand}" IsEnabled="{Binding IsActive}" />
+            <TextBlock Text="Filters" Classes="section" VerticalAlignment="Center" />
+          </DockPanel>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="16,0,12,16" Spacing="2">
+              <CheckBox Content="Installed" IsChecked="{Binding Installed}" />
+              <CheckBox Content="Not installed" IsChecked="{Binding NotInstalled}" />
+              <CheckBox Content="Favorites" IsChecked="{Binding Favorites}" />
+              <CheckBox Content="Hidden" IsChecked="{Binding Hidden}" />
+              <ItemsControl ItemsSource="{Binding Groups}" Margin="0,8,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FilterGroup">
+                    <StackPanel IsVisible="{Binding HasOptions}" Margin="0,6,0,4">
+                      <ToggleButton IsChecked="{Binding IsExpanded}" Classes="group" HorizontalAlignment="Stretch">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding IsExpanded, Converter={x:Static vm:FilterGroup.ChevronConverter}}"
+                                     Foreground="{StaticResource PnTextDim}" />
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                        </DockPanel>
+                      </ToggleButton>
+                      <ItemsControl ItemsSource="{Binding Options}" IsVisible="{Binding IsExpanded}" Margin="4,2,0,0">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:FilterOption">
+                            <CheckBox IsChecked="{Binding IsChecked}">
+                              <TextBlock TextTrimming="CharacterEllipsis">
+                                <Run Text="{Binding Name}" /><Run Text="  " /><Run Text="{Binding Count}" Foreground="{StaticResource PnTextDim}" FontSize="12" />
+                              </TextBlock>
+                            </CheckBox>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <Panel>
+        <!-- Empty library -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="460"
+                    IsVisible="{Binding Library.IsEmpty}">
+          <TextBlock Text="Your library is empty" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" />
+          <TextBlock Classes="dim" TextWrapping="Wrap" TextAlignment="Center"
+                     Text="Import the games installed in Steam and Lutris, or add a program, script or Windows .exe yourself." />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+            <Button Classes="accent" Content="Update library" Command="{Binding Library.UpdateLibraryCommand}" />
+            <Button Content="Add game…" Click="OnAddGame" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Nothing matches -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsVisible="{Binding Library.IsFilteredEmpty}">
+          <TextBlock Text="No games match the search and filters." FontSize="18" HorizontalAlignment="Center" />
+          <Button Content="Clear filters" HorizontalAlignment="Center" Command="{Binding Library.Filters.ClearCommand}" />
+        </StackPanel>
+
+        <!-- Details view: name list and the game overview -->
+        <DockPanel IsVisible="{Binding IsDetailsView}">
+          <Border DockPanel.Dock="Left" Width="300" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0"
+                  Background="#550A0E1E" IsVisible="{Binding !Library.IsEmpty}">
+            <ListBox x:Name="DetailsList" Classes="games" ItemsSource="{Binding Library.Games}" SelectedItem="{Binding Library.SelectedGame}">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                  <Setter Property="Padding" Value="14,7" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:GameViewModel">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Classes.notinstalled="{Binding !IsInstalled}" Background="Transparent">
+                    <TextBlock Text="▶" FontSize="10" Foreground="{StaticResource PnGlyph}" VerticalAlignment="Center" IsVisible="{Binding IsRunning}" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+          <views:GameOverview DataContext="{Binding Library.SelectedGame}"
+                              IsVisible="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.SelectedGame, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </DockPanel>
+
+        <!-- Grid view: covers and the overview in a side panel -->
+        <DockPanel IsVisible="{Binding IsGridView}">
+          <Border DockPanel.Dock="Right" Width="440" Background="#990A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="1,0,0,0"
+                  IsVisible="{Binding Library.SelectedGame, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <views:GameOverview DataContext="{Binding Library.SelectedGame}" Compact="True" />
+          </Border>
+          <ListBox x:Name="GameGrid" Classes="games" ItemsSource="{Binding Library.Games}" SelectedItem="{Binding Library.SelectedGame}" Padding="12">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem">
+                <Setter Property="Padding" Value="6" />
+                <Setter Property="Margin" Value="2" />
+                <Setter Property="CornerRadius" Value="8" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:GameViewModel">
+                <StackPanel Width="150" Spacing="6" Loaded="OnTileLoaded" Background="Transparent">
+                  <Border Classes="cover" Classes.uninstalled="{Binding !IsInstalled}" Width="150" Height="210">
+                    <Panel>
+                      <TextBlock Text="{Binding Initials}" FontSize="36" FontWeight="Bold" Classes="dim"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
+                      <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                      <Border Background="#CC247BA0" CornerRadius="4" Padding="6,2" Margin="6"
+                              HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding IsRunning}">
+                        <TextBlock Text="Running" FontSize="11" Foreground="White" />
+                      </Border>
+                      <TextBlock Text="★" Foreground="#FFD166" FontSize="16" Margin="8,4" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                 IsVisible="{Binding IsFavorite}" />
+                    </Panel>
+                  </Border>
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="13" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+
+        <!-- List view: a table -->
+        <DockPanel IsVisible="{Binding IsListView}">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,190,120,110,110,110" Margin="26,10,26,4">
+            <Button Classes="header" Content="Name" Click="OnSortHeader" Tag="Name" />
+            <TextBlock Grid.Column="1" Text="Platform" Classes="label" />
+            <TextBlock Grid.Column="2" Text="Library" Classes="label" />
+            <Button Grid.Column="3" Classes="header" Content="Time played" Click="OnSortHeader" Tag="Playtime" />
+            <Button Grid.Column="4" Classes="header" Content="Last played" Click="OnSortHeader" Tag="LastPlayed" />
+            <Button Grid.Column="5" Classes="header" Content="Added" Click="OnSortHeader" Tag="RecentlyAdded" />
+          </Grid>
+          <ListBox x:Name="GameTable" Classes="games" ItemsSource="{Binding Library.Games}" SelectedItem="{Binding Library.SelectedGame}" Padding="12,0">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem">
+                <Setter Property="Padding" Value="14,6" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:GameViewModel">
+                <Grid ColumnDefinitions="*,190,120,110,110,110" Background="Transparent">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Classes.notinstalled="{Binding !IsInstalled}">
+                    <TextBlock Text="★" Foreground="#FFD166" IsVisible="{Binding IsFavorite}" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding Platforms}" Classes="dim" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Text="{Binding Source}" Classes="dim" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="3" Text="{Binding PlaytimeText}" Classes="dim" />
+                  <TextBlock Grid.Column="4" Text="{Binding LastPlayedText}" Classes="dim" />
+                  <TextBlock Grid.Column="5" Text="{Binding AddedText}" Classes="dim" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Panel>
+    </DockPanel>
+  </Panel>
 </Window>

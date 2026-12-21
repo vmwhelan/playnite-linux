@@ -28,10 +28,17 @@ Early. What works today:
   happens when a game starts and closes, library update frequency, play-time
   import, which libraries to import, the Windows runner and Proton version,
   the Steam API key, and the list of games kept out of updates.
-- **Desktop mode**: cover grid, search, sort, installed filter, details panel,
-  add a game from any program, script or `.exe`, edit name, folder, program and
-  artwork, and remove games (optionally keeping library games out of future
-  imports).
+- **Desktop mode**: laid out like upstream's default theme (same colors, blurred
+  game background): Details, Grid and List views, a filter panel (installed,
+  favorites, hidden, library, platform, genre, developer, publisher, category,
+  features, tags, completion), search and sort, and the game overview with all
+  of a game's details, links and description. The game menu (right-click or
+  *More*) plays or installs, marks favorites, hides, edits, downloads metadata,
+  uninstalls and removes. Add a game from any program, script or `.exe`.
+- **Metadata**: *Download metadata* fills empty fields (description, genres,
+  developers, publishers, features, release date, critic score, links, cover
+  and background) from the public Steam Store API. Steam games use their app id;
+  other games are matched by exact name.
 - **Fullscreen mode**: controller-first UI (SDL2), keyboard fallback, menu with
   switch-to-desktop, exit, suspend, restart and power off.
 - **Launching**: native programs, URLs and URIs (`xdg-open`), shell scripts,
@@ -41,7 +48,7 @@ Early. What works today:
 - **Tracking**: play time and last played, including games running under
   Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
 
-Not yet: metadata download, more libraries (Heroic for Epic/GOG/Amazon, itch,
+Not yet: other metadata sources (IGDB), grouping, more libraries (Heroic for Epic/GOG/Amazon, itch,
 Bottles), installing Lutris games, themes, statistics, the addon browser.
 
 ## Build and run
@@ -61,8 +68,9 @@ linux/dev.sh run --user-data-dir /tmp/pn-test   # throwaway library
 User data lives in `$XDG_DATA_HOME/playnite` (by default `~/.local/share/playnite`).
 A file named `portable` next to the executable keeps data beside it instead.
 
-Desktop keys: Enter plays (or installs), F2 edits, Delete removes, F4 opens
-settings, F5 updates the library, Ctrl+F searches, F11 opens fullscreen mode.
+Desktop keys: Enter plays (or installs), F2 edits, Delete removes, Insert adds a
+game, F4 opens settings, F5 updates the library, Ctrl+F searches, F11 opens
+fullscreen mode.
 
 Fullscreen keys (controller in brackets): arrows navigate, Enter (A) plays or
 installs, Esc or F1 (B, Start) opens the menu, Page Up and Page Down (LB, RB)
@@ -105,7 +113,12 @@ WPF projects remain in the tree for reference but don't build on Linux.
   read local files only (`libraryfolders.vdf`, app manifests, `localconfig.vdf`,
   `shortcuts.vdf`; Lutris's `pga.db`, opened read-only). They need no
   accounts or network access. The one exception is opt-in: with a Steam Web API
-  key, the Steam importer asks Steam for the account's owned games. The Steam
+  key, the Steam importer asks Steam for the account's owned games.
+- **Metadata comes from the Steam Store, on request.** Upstream downloads
+  metadata through its own IGDB service, which this port doesn't use. The
+  Steam Store API needs no key and covers most PC games. It runs when you choose
+  *Download metadata*, or after library updates if you turn that on in Settings
+  (off by default). The Steam
   importer uses upstream's Steam plugin id, so Windows libraries line up.
 - **Linux-only settings** live under `"Linux"` in `config.json`; Windows
   Playnite ignores the key.

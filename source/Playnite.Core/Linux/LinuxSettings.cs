@@ -60,6 +60,18 @@ namespace Playnite.Linux
             }
         }
 
+        private bool downloadMetadataForNewGames;
+        /// <summary>After a library update, fetch metadata from the Steam Store for games that have none.</summary>
+        public bool DownloadMetadataForNewGames
+        {
+            get => downloadMetadataForNewGames;
+            set
+            {
+                downloadMetadataForNewGames = value;
+                OnPropertyChanged();
+            }
+        }
+
         public bool IsLibraryEnabled(Guid pluginId) => !DisabledLibraries.Contains(pluginId);
 
         public void SetLibraryEnabled(Guid pluginId, bool enabled)

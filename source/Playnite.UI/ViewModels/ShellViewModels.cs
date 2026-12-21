@@ -26,14 +26,55 @@ namespace Playnite.UI.ViewModels
     public partial class DesktopViewModel : ObservableObject
     {
         private readonly IAppShell shell;
+        private readonly PlayniteSettings settings;
 
         public LibraryViewModel Library { get; }
 
-        public DesktopViewModel(LibraryViewModel library, IAppShell shell)
+        /// <summary>Details (list + overview), Grid (covers) or List (table), as in upstream.</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsDetailsView), nameof(IsGridView), nameof(IsListView))]
+        private DesktopView viewType;
+
+        [ObservableProperty]
+        private bool isFilterPanelVisible;
+
+        public bool IsDetailsView => ViewType == DesktopView.Details;
+        public bool IsGridView => ViewType == DesktopView.Grid;
+        public bool IsListView => ViewType == DesktopView.List;
+
+        public DesktopViewModel(LibraryViewModel library, IAppShell shell, PlayniteSettings settings = null)
         {
             Library = library;
             this.shell = shell;
+            this.settings = settings;
+            viewType = settings?.ViewSettings.GamesViewType ?? DesktopView.Details;
+            isFilterPanelVisible = settings?.FilterPanelVisible ?? false;
         }
+
+        partial void OnViewTypeChanged(DesktopView value)
+        {
+            if (settings != null)
+            {
+                settings.ViewSettings.GamesViewType = value;
+            }
+        }
+
+        partial void OnIsFilterPanelVisibleChanged(bool value)
+        {
+            if (settings != null)
+            {
+                settings.FilterPanelVisible = value;
+            }
+        }
+
+        [RelayCommand]
+        private void ShowDetails() => ViewType = DesktopView.Details;
+
+        [RelayCommand]
+        private void ShowGrid() => ViewType = DesktopView.Grid;
+
+        [RelayCommand]
+        private void ShowList() => ViewType = DesktopView.List;
 
         [RelayCommand]
         private void OpenFullscreen() => shell.SwitchToFullscreen();

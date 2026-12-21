@@ -3,7 +3,12 @@
              x:Class="Playnite.UI.App"
              RequestedThemeVariant="Dark">
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <!-- Upstream default theme: blue-teal accent on navy. -->
+        <ColorPaletteResources x:Key="Dark" Accent="#247BA0" RegionColor="#0D1225" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://Playnite.UI/Styles/Common.axaml" />
   </Application.Styles>
 </Application>

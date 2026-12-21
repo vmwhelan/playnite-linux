@@ -150,6 +150,9 @@ namespace Playnite.UI.ViewModels
                         new SettingOption("Never", PlaytimeImportMode.Never)
                     },
                     settings.PlaytimeImportMode, v => settings.PlaytimeImportMode = (PlaytimeImportMode)v),
+                ChoiceSetting.Toggle(SectionLibrary, "Download metadata for new games",
+                    "After a library update, get descriptions, genres and artwork from the Steam Store for games that have none.",
+                    settings.Linux.DownloadMetadataForNewGames, v => settings.Linux.DownloadMetadataForNewGames = v),
             };
 
             foreach (var library in importer?.Libraries ?? Enumerable.Empty<LocalLibraryPlugin>())

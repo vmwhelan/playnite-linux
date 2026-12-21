@@ -1,12 +1,71 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Styles.Resources>
-    <SolidColorBrush x:Key="PnBackground" Color="#14161B" />
-    <SolidColorBrush x:Key="PnPanel" Color="#1C1F26" />
-    <SolidColorBrush x:Key="PnPanelRaised" Color="#252933" />
-    <SolidColorBrush x:Key="PnAccent" Color="#4C8DFF" />
-    <SolidColorBrush x:Key="PnTextDim" Color="#9AA3B2" />
+    <!-- Colors of upstream Playnite's default desktop theme. -->
+    <SolidColorBrush x:Key="PnBackground" Color="#0D1225" />
+    <SolidColorBrush x:Key="PnPanel" Color="#171E36" />
+    <SolidColorBrush x:Key="PnPanelRaised" Color="#151E3D" />
+    <SolidColorBrush x:Key="PnAccent" Color="#247BA0" />
+    <SolidColorBrush x:Key="PnTextDim" Color="#A3A3A3" />
+    <SolidColorBrush x:Key="PnGlyph" Color="#55CDFF" />
+    <SolidColorBrush x:Key="PnSelection" Color="#2C3A67" />
+    <SolidColorBrush x:Key="PnButton" Color="#0A0E1E" />
+    <SolidColorBrush x:Key="PnButtonBorder" Color="#3355CDFF" />
+    <SolidColorBrush x:Key="PnSeparator" Color="#662C3A67" />
+    <SolidColorBrush x:Key="PnPopup" Color="#1F2847" />
+    <LinearGradientBrush x:Key="PnWindowBackground" StartPoint="50%,-20%" EndPoint="40%,100%">
+      <GradientStop Color="#202B4D" Offset="0" />
+      <GradientStop Color="#0D1225" Offset="0.4" />
+    </LinearGradientBrush>
   </Styles.Resources>
+
+  <Style Selector="Button">
+    <Setter Property="Background" Value="{StaticResource PnButton}" />
+    <Setter Property="BorderBrush" Value="{StaticResource PnButtonBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource PnSelection}" />
+    <Setter Property="BorderBrush" Value="{StaticResource PnGlyph}" />
+  </Style>
+  <Style Selector="ToggleButton">
+    <Setter Property="Background" Value="{StaticResource PnButton}" />
+    <Setter Property="BorderBrush" Value="{StaticResource PnButtonBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource PnSelection}" />
+    <Setter Property="BorderBrush" Value="{StaticResource PnGlyph}" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="TextBox">
+    <Setter Property="Background" Value="{StaticResource PnButton}" />
+    <Setter Property="BorderBrush" Value="{StaticResource PnButtonBorder}" />
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="Background" Value="{StaticResource PnButton}" />
+    <Setter Property="BorderBrush" Value="{StaticResource PnButtonBorder}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource PnSelection}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource PnSelection}" />
+  </Style>
+  <Style Selector="Border.separator">
+    <Setter Property="Background" Value="{StaticResource PnSeparator}" />
+  </Style>
+  <Style Selector="TextBlock.section">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+  </Style>
+  <Style Selector="TextBlock.link">
+    <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
 
   <!-- Cover tile in the desktop grid. -->
   <Style Selector="Border.cover">
@@ -35,5 +94,9 @@
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Padding" Value="28,10" />
     <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.play:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#2E95C2" />
   </Style>
 </Styles>

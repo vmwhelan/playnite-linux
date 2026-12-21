@@ -41,6 +41,16 @@ namespace Playnite.UI.ViewModels
         private readonly GameLauncher launcher;
         private readonly LibraryImporter importer;
         private readonly GameInstaller installer;
+        private System.Threading.CancellationTokenSource metadataCancel;
+
+        /// <summary>Downloads metadata; null disables the feature (tests, no network).</summary>
+        public Playnite.Metadata.SteamStoreMetadata Metadata { get; set; }
+
+        /// <summary>Whether a library update should be followed by a metadata download for new games.</summary>
+        public Func<bool> DownloadMetadataAfterUpdate { get; set; } = () => false;
+
+        /// <summary>Pause between store requests; the Steam Store allows about 200 per 5 minutes.</summary>
+        public TimeSpan MetadataRequestSpacing { get; set; } = TimeSpan.FromSeconds(1.5);
         private Guid selectOnRefresh;
 
         public ObservableCollection<GameViewModel> Games { get; } = new();
@@ -68,8 +78,17 @@ namespace Playnite.UI.ViewModels
         [ObservableProperty]
         private string statusMessage;
 
+        [ObservableProperty]
+        [NotifyCanExecuteChangedFor(nameof(DownloadMetadataCommand))]
+        private bool isDownloadingMetadata;
+
+        public LibraryFilters Filters { get; }
+
         public int TotalCount => library.Games.Count;
         public bool IsEmpty => library.Games.Count == 0;
+
+        /// <summary>The library has games but the search and filters hide all of them.</summary>
+        public bool IsFilteredEmpty => !IsEmpty && Games.Count == 0;
 
         public LibraryViewModel(LibraryService library, GameLauncher launcher, LibraryImporter importer, GameInstaller installer = null)
         {
@@ -77,6 +96,8 @@ namespace Playnite.UI.ViewModels
             this.launcher = launcher;
             this.importer = importer;
             this.installer = installer;
+            Filters = new LibraryFilters(library.Database);
+            Filters.Changed += Refresh;
             if (installer != null)
             {
                 installer.Finished += (game, installed) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -112,7 +133,8 @@ namespace Playnite.UI.ViewModels
             OnPropertyChanged(nameof(IsEmpty));
             OnPropertyChanged(nameof(TotalCount));
 
-            IEnumerable<GameViewModel> query = library.Games;
+            Filters.Rebuild(library.Games.Select(a => a.Game));
+            IEnumerable<GameViewModel> query = library.Games.Where(a => Filters.Matches(a.Game));
             if (InstalledOnly)
             {
                 query = query.Where(a => a.IsInstalled);
@@ -150,6 +172,8 @@ namespace Playnite.UI.ViewModels
             {
                 Games.Add(game);
             }
+
+            OnPropertyChanged(nameof(IsFilteredEmpty));
 
             SelectedGame = selected != null && result.Contains(selected) ? selected : result.FirstOrDefault();
         }
@@ -203,6 +227,11 @@ namespace Playnite.UI.ViewModels
             {
                 var result = await Task.Run(() => importer.ImportAll());
                 StatusMessage = FormatImportResult(result);
+                if (result.Added > 0 && DownloadMetadataAfterUpdate() && !IsDownloadingMetadata)
+                {
+                    IsUpdating = false;
+                    await DownloadMetadataFor(library.Games.Where(a => a.NeedsMetadata).ToList());
+                }
             }
             catch (Exception e)
             {
@@ -212,6 +241,92 @@ namespace Playnite.UI.ViewModels
             {
                 IsUpdating = false;
             }
+        }
+
+        private bool CanDownloadMetadata() => Metadata != null && !IsDownloadingMetadata;
+
+        /// <summary>Metadata for every game that has none yet.</summary>
+        [RelayCommand(CanExecute = nameof(CanDownloadMetadata))]
+        private Task DownloadMetadata() => DownloadMetadataFor(library.Games.Where(a => a.NeedsMetadata).ToList());
+
+        public Task DownloadMetadataForGame(GameViewModel game) => game == null ? Task.CompletedTask : DownloadMetadataFor(new List<GameViewModel> { game });
+
+        public void CancelMetadataDownload() => metadataCancel?.Cancel();
+
+        /// <summary>Fills empty fields from the Steam Store, one game at a time.</summary>
+        public async Task DownloadMetadataFor(IReadOnlyList<GameViewModel> games)
+        {
+            if (Metadata == null || IsDownloadingMetadata)
+            {
+                return;
+            }
+
+            if (games.Count == 0)
+            {
+                StatusMessage = "Every game already has metadata.";
+                return;
+            }
+
+            IsDownloadingMetadata = true;
+            metadataCancel = new System.Threading.CancellationTokenSource();
+            var token = metadataCancel.Token;
+            int updated = 0, notFound = 0, failed = 0;
+            try
+            {
+                for (var i = 0; i < games.Count && !token.IsCancellationRequested; i++)
+                {
+                    var game = games[i];
+                    StatusMessage = $"Downloading metadata {i + 1} of {games.Count}: {game.Name}";
+                    try
+                    {
+                        var result = await Task.Run(() => Metadata.Update(game.Game, token));
+                        if (result == Playnite.Metadata.MetadataResult.Updated)
+                        {
+                            updated++;
+                        }
+                        else if (result == Playnite.Metadata.MetadataResult.NotFound)
+                        {
+                            notFound++;
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
+                    catch (Exception e)
+                    {
+                        failed++;
+                        Playnite.SDK.LogManager.GetLogger().Warn($"Metadata download failed for {game.Name}: {e.Message}");
+                        if (e is System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests })
+                        {
+                            StatusMessage = "The Steam Store asked to slow down; waiting a minute…";
+                            await Task.Delay(TimeSpan.FromMinutes(1), token).ContinueWith(_ => { });
+                        }
+                    }
+
+                    if (games.Count > 1 && i < games.Count - 1)
+                    {
+                        await Task.Delay(MetadataRequestSpacing, token).ContinueWith(_ => { });
+                    }
+                }
+            }
+            finally
+            {
+                IsDownloadingMetadata = false;
+            }
+
+            var parts = new List<string> { updated == 1 ? "1 game updated" : $"{updated} games updated" };
+            if (notFound > 0)
+            {
+                parts.Add($"{notFound} not found on the Steam Store");
+            }
+
+            if (failed > 0)
+            {
+                parts.Add($"{failed} failed (see the log)");
+            }
+
+            StatusMessage = $"Metadata{(token.IsCancellationRequested ? " (stopped)" : string.Empty)}: {string.Join(", ", parts)}.";
         }
 
         public static string FormatImportResult(LibraryImportResult result)
@@ -345,6 +460,26 @@ namespace Playnite.UI.ViewModels
             }
 
             launcher.Play(game);
+        }
+
+        /// <summary>Marks or unmarks a game as favorite.</summary>
+        public void SetFavorite(GameViewModel game, bool favorite) => UpdateGame(game, g => g.Favorite = favorite);
+
+        /// <summary>Hides a game (it then only shows with the Hidden filter) or shows it again.</summary>
+        public void SetHidden(GameViewModel game, bool hidden)
+        {
+            UpdateGame(game, g => g.Hidden = hidden);
+            StatusMessage = hidden ? $"Hid {game.Name}. Check \"Hidden\" in the filter panel to see hidden games." : $"{game.Name} is visible again.";
+        }
+
+        private void UpdateGame(GameViewModel game, Action<Game> change)
+        {
+            var dbGame = game == null ? null : library.Database.Games[game.Id];
+            if (dbGame != null)
+            {
+                change(dbGame);
+                library.Database.Games.Update(dbGame);
+            }
         }
 
         /// <summary>Moves the selection by <paramref name="offset"/> items (controller/keyboard navigation).</summary>

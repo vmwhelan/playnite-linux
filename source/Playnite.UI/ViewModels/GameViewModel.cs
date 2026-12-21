@@ -13,6 +13,9 @@ using ObservableObject = CommunityToolkit.Mvvm.ComponentModel.ObservableObject;
 
 namespace Playnite.UI.ViewModels
 {
+    /// <summary>One "label: value" line of the game overview.</summary>
+    public record DetailRow(string Label, string Value);
+
     public partial class GameViewModel : ObservableObject
     {
         public const int CoverDecodeWidth = 300;
@@ -78,6 +81,80 @@ namespace Playnite.UI.ViewModels
 
         public string LastPlayedText => Game.LastActivity?.ToString("d") ?? "Never";
 
+        public bool IsFavorite => Game.Favorite;
+        public bool IsHidden => Game.Hidden;
+        public string FavoriteMenuText => Game.Favorite ? "Remove from favorites" : "Add to favorites";
+        public string HiddenMenuText => Game.Hidden ? "Unhide" : "Hide";
+        public string ReleaseYearText => Game.ReleaseYear?.ToString() ?? string.Empty;
+        public string AddedText => Game.Added?.ToString("d") ?? string.Empty;
+        public string InstallSizeText => Game.InstallSize is ulong size && size > 0 ? FormatSize(size) : string.Empty;
+        public string GenresText => Join(Game.Genres);
+        public bool HasDescription => !Game.Description.IsNullOrWhiteSpace();
+
+        /// <summary>No description or genres yet: a metadata download would add something.</summary>
+        public bool NeedsMetadata => Game.Description.IsNullOrWhiteSpace() && (Game.GenreIds == null || Game.GenreIds.Count == 0);
+        public System.Collections.Generic.IReadOnlyList<Link> Links =>
+            Game.Links?.Where(a => !a.Url.IsNullOrWhiteSpace()).ToList() ?? new System.Collections.Generic.List<Link>();
+        public bool HasLinks => Links.Count > 0;
+
+        /// <summary>The overview's detail lines, in upstream's order; empty fields are left out.</summary>
+        public System.Collections.Generic.IReadOnlyList<DetailRow> DetailRows
+        {
+            get
+            {
+                var rows = new System.Collections.Generic.List<DetailRow>();
+                void Add(string label, string value)
+                {
+                    if (!value.IsNullOrWhiteSpace())
+                    {
+                        rows.Add(new DetailRow(label, value));
+                    }
+                }
+
+                Add("Time played", Game.Playtime > 0 ? PlaytimeText : null);
+                Add("Last played", Game.LastActivity?.ToString("d"));
+                Add("Play count", Game.PlayCount > 0 ? Game.PlayCount.ToString() : null);
+                Add("Completion", Game.CompletionStatus?.Name);
+                Add("Library", Source);
+                Add("Platform", Platforms);
+                Add("Genre", GenresText);
+                Add("Developer", Join(Game.Developers));
+                Add("Publisher", Join(Game.Publishers));
+                Add("Release date", Game.ReleaseDate?.ToString());
+                Add("Category", Join(Game.Categories));
+                Add("Features", Join(Game.Features));
+                Add("Tags", Join(Game.Tags));
+                Add("Series", Join(Game.Series));
+                Add("Age rating", Join(Game.AgeRatings));
+                Add("Region", Join(Game.Regions));
+                Add("Version", Game.Version);
+                Add("Critic score", Game.CriticScore?.ToString());
+                Add("Community score", Game.CommunityScore?.ToString());
+                Add("User score", Game.UserScore?.ToString());
+                Add("Install folder", Game.IsInstalled ? Game.InstallDirectory : null);
+                Add("Install size", InstallSizeText);
+                Add("Added", AddedText);
+                return rows;
+            }
+        }
+
+        private static string Join<T>(System.Collections.Generic.IEnumerable<T> items) where T : DatabaseObject =>
+            items == null ? string.Empty : string.Join(", ", items.Where(a => a != null).Select(a => a.Name));
+
+        public static string FormatSize(ulong bytes)
+        {
+            string[] units = { "B", "KB", "MB", "GB", "TB" };
+            double value = bytes;
+            var unit = 0;
+            while (value >= 1024 && unit < units.Length - 1)
+            {
+                value /= 1024;
+                unit++;
+            }
+
+            return unit == 0 ? $"{bytes} B" : $"{value:0.#} {units[unit]}";
+        }
+
         public string StateText =>
             Game.IsInstalling ? $"Installing through {Source}. Playnite notices when it's done." :
             Game.IsUninstalling ? $"Uninstalling through {Source}. Playnite notices when it's done." :
@@ -95,7 +172,7 @@ namespace Playnite.UI.ViewModels
                     return string.Empty;
                 }
 
-                var text = Regex.Replace(Game.Description, @"<br\s*/?>|</p>|</li>", "\n", RegexOptions.IgnoreCase);
+                var text = Regex.Replace(Game.Description, @"<br\s*/?>|</p>|</li>|</h\d>", "\n", RegexOptions.IgnoreCase);
                 text = Regex.Replace(text, "<[^>]+>", string.Empty);
                 return Regex.Replace(WebUtility.HtmlDecode(text), @"\n{3,}", "\n\n").Trim();
             }

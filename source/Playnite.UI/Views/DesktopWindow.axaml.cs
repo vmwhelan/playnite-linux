@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Playnite.UI.Services;
+using Avalonia.VisualTree;
 using Playnite.UI.ViewModels;
 using System;
 using System.Linq;
@@ -13,25 +13,19 @@ namespace Playnite.UI.Views
         public DesktopWindow()
         {
             InitializeComponent();
-            GameGrid.DoubleTapped += (_, _) => Model?.Library.PlayCommand.Execute(null);
-            GameGrid.KeyDown += (_, e) =>
+            foreach (var list in new[] { GameGrid, DetailsList, GameTable })
             {
-                if (e.Key == Key.Enter)
+                list.DoubleTapped += (_, e) =>
                 {
-                    Model?.Library.PlayCommand.Execute(null);
-                    e.Handled = true;
-                }
-                else if (e.Key == Key.Delete)
-                {
-                    OnRemoveSelected(null, null);
-                    e.Handled = true;
-                }
-                else if (e.Key == Key.F2)
-                {
-                    OnEditSelected(null, null);
-                    e.Handled = true;
-                }
-            };
+                    if ((e.Source as Control)?.FindAncestorOfType<ListBoxItem>(true) != null)
+                    {
+                        Model?.Library.PlayCommand.Execute(null);
+                    }
+                };
+                list.KeyDown += OnListKeyDown;
+                list.ContextRequested += OnListContextRequested;
+            }
+
             KeyDown += (_, e) =>
             {
                 if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
@@ -54,10 +48,45 @@ namespace Playnite.UI.Views
                     OnSettings(null, null);
                     e.Handled = true;
                 }
+                else if (e.Key == Key.Insert)
+                {
+                    OnAddGame(null, null);
+                    e.Handled = true;
+                }
             };
         }
 
         private DesktopViewModel Model => DataContext as DesktopViewModel;
+
+        private void OnListKeyDown(object sender, KeyEventArgs e)
+        {
+            switch (e.Key)
+            {
+                case Key.Enter:
+                    Model?.Library.PlayCommand.Execute(null);
+                    e.Handled = true;
+                    break;
+                case Key.Delete:
+                    Remove(Model?.Library.SelectedGame);
+                    e.Handled = true;
+                    break;
+                case Key.F2:
+                    Edit(Model?.Library.SelectedGame);
+                    e.Handled = true;
+                    break;
+            }
+        }
+
+        private void OnListContextRequested(object sender, ContextRequestedEventArgs e)
+        {
+            var item = (e.Source as Control)?.FindAncestorOfType<ListBoxItem>(true);
+            if (item?.DataContext is GameViewModel game)
+            {
+                Model.Library.SelectedGame = game;
+                ShowGameMenu(game, item);
+                e.Handled = true;
+            }
+        }
 
         // Covers load when their tile is first realized, not all at startup.
         private void OnTileLoaded(object sender, RoutedEventArgs e)
@@ -68,31 +97,90 @@ namespace Playnite.UI.Views
             }
         }
 
-        private static GameViewModel ItemOf(object sender) => (sender as Control)?.DataContext as GameViewModel;
-
-        private void OnPlayItem(object sender, RoutedEventArgs e)
+        /// <summary>The game menu (right-click, or "More" in the overview), as in upstream.</summary>
+        public void ShowGameMenu(GameViewModel game, Control anchor)
         {
-            if (ItemOf(sender) is GameViewModel game)
+            var library = Model?.Library;
+            if (library == null || game == null)
             {
-                Model.Library.SelectedGame = game;
-                Model.Library.PlayCommand.Execute(null);
+                return;
+            }
+
+            library.SelectedGame = game;
+            var items = new System.Collections.Generic.List<Control>();
+            MenuItem Item(string header, Action action, string gesture = null)
+            {
+                var item = new MenuItem { Header = header };
+                if (gesture != null)
+                {
+                    item.InputGesture = KeyGesture.Parse(gesture);
+                }
+
+                item.Click += (_, _) => action();
+                return item;
+            }
+
+            if (library.CanPlaySelected)
+            {
+                items.Add(Item(game.PrimaryActionText, () => library.PlayCommand.Execute(null), "Enter"));
+            }
+
+            if (game.CanStopTracking)
+            {
+                items.Add(Item(game.StopText, () => library.CancelLaunchCommand.Execute(null)));
+            }
+
+            items.Add(new Separator());
+            items.Add(Item(game.FavoriteMenuText, () => library.SetFavorite(game, !game.IsFavorite)));
+            items.Add(Item(game.HiddenMenuText, () => library.SetHidden(game, !game.IsHidden)));
+            items.Add(Item("Edit…", () => Edit(game), "F2"));
+            if (library.Metadata != null)
+            {
+                var download = Item("Download metadata", () => _ = library.DownloadMetadataForGame(game));
+                download.IsEnabled = !library.IsDownloadingMetadata;
+                items.Add(download);
+            }
+            items.Add(new Separator());
+            if (library.CanUninstallGame(game))
+            {
+                items.Add(Item("Uninstall…", () => Uninstall(game)));
+            }
+
+            items.Add(Item("Remove…", () => Remove(game), "Delete"));
+
+            var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+            foreach (var item in items)
+            {
+                flyout.Items.Add(item);
+            }
+
+            flyout.ShowAt(anchor);
+        }
+
+        private void OnStopMetadata(object sender, RoutedEventArgs e) => Model?.Library.CancelMetadataDownload();
+
+        private void OnSortHeader(object sender, RoutedEventArgs e)
+        {
+            if ((sender as Control)?.Tag is string tag && Enum.TryParse<LibrarySort>(tag, out var sort) && Model != null)
+            {
+                Model.Library.Sort = sort;
             }
         }
 
-        private void OnEditItem(object sender, RoutedEventArgs e) => Edit(ItemOf(sender));
-
-        private void OnUninstallItem(object sender, RoutedEventArgs e) => Uninstall(ItemOf(sender));
-
-        private void OnUninstallSelected(object sender, RoutedEventArgs e) => Uninstall(Model?.Library.SelectedGame);
-
-        private void OnTileMenuOpening(object sender, System.ComponentModel.CancelEventArgs e)
+        private void Edit(GameViewModel game)
         {
-            if (sender is ContextMenu menu && menu.DataContext is GameViewModel game)
+            if (game != null)
             {
-                foreach (var item in menu.Items.OfType<MenuItem>().Where(a => a.Classes.Contains("uninstall")))
-                {
-                    item.IsVisible = Model?.Library.CanUninstallGame(game) == true;
-                }
+                EditById(game.Id);
+            }
+        }
+
+        private async void EditById(Guid gameId)
+        {
+            var editor = Model?.Library.CreateEditor(gameId);
+            if (editor != null)
+            {
+                await new EditGameWindow { DataContext = editor }.ShowDialog<bool>(this);
             }
         }
 
@@ -110,29 +198,6 @@ namespace Playnite.UI.Views
             {
                 Model.Library.SelectedGame = game;
                 Model.Library.UninstallCommand.Execute(null);
-            }
-        }
-
-        private void OnRemoveItem(object sender, RoutedEventArgs e) => Remove(ItemOf(sender));
-
-        private void OnEditSelected(object sender, RoutedEventArgs e) => Edit(Model?.Library.SelectedGame);
-
-        private void OnRemoveSelected(object sender, RoutedEventArgs e) => Remove(Model?.Library.SelectedGame);
-
-        private void Edit(GameViewModel game)
-        {
-            if (game != null)
-            {
-                EditById(game.Id);
-            }
-        }
-
-        private async void EditById(Guid gameId)
-        {
-            var editor = Model?.Library.CreateEditor(gameId);
-            if (editor != null)
-            {
-                await new EditGameWindow { DataContext = editor }.ShowDialog<bool>(this);
             }
         }
 

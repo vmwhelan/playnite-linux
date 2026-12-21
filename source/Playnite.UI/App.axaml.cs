@@ -36,7 +36,11 @@ namespace Playnite.UI
                 lifetime = desktop;
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 session = PlayniteSession.Start(StartupOptions.Current, new AvaloniaSynchronizationContext());
-                library = new LibraryViewModel(session.Library, session.Launcher, session.Importer, session.Installer);
+                library = new LibraryViewModel(session.Library, session.Launcher, session.Importer, session.Installer)
+                {
+                    Metadata = new Playnite.Metadata.SteamStoreMetadata(session.Database),
+                    DownloadMetadataAfterUpdate = () => session.AppSettings.Linux.DownloadMetadataForNewGames
+                };
                 controllers = new ControllerService();
                 controllers.ButtonPressed += OnControllerButton;
                 session.Launcher.GameStarted += game => Dispatcher.UIThread.Post(OnGameStarted);
@@ -185,7 +189,7 @@ namespace Playnite.UI
         public void SwitchToDesktop()
         {
             session.SwitchMode(ApplicationMode.Desktop);
-            ReplaceWindow(new DesktopWindow { DataContext = new DesktopViewModel(library, this) });
+            ReplaceWindow(new DesktopWindow { DataContext = new DesktopViewModel(library, this, session.AppSettings) });
         }
 
         public void SwitchToFullscreen()
