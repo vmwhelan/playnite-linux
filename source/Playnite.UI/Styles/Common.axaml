@@ -15,6 +15,11 @@
     <Setter Property="Background" Value="{StaticResource PnPanelRaised}" />
   </Style>
 
+  <!-- Games that aren't installed (owned, or uninstalled) -->
+  <Style Selector="Border.cover.uninstalled">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
   <Style Selector="TextBlock.dim">
     <Setter Property="Foreground" Value="{StaticResource PnTextDim}" />
   </Style>

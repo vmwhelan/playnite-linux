@@ -49,6 +49,11 @@ namespace Playnite.UI.Views
                     Model?.Library.UpdateLibraryCommand.Execute(null);
                     e.Handled = true;
                 }
+                else if (e.Key == Key.F4)
+                {
+                    OnSettings(null, null);
+                    e.Handled = true;
+                }
             };
         }
 
@@ -75,6 +80,38 @@ namespace Playnite.UI.Views
         }
 
         private void OnEditItem(object sender, RoutedEventArgs e) => Edit(ItemOf(sender));
+
+        private void OnUninstallItem(object sender, RoutedEventArgs e) => Uninstall(ItemOf(sender));
+
+        private void OnUninstallSelected(object sender, RoutedEventArgs e) => Uninstall(Model?.Library.SelectedGame);
+
+        private void OnTileMenuOpening(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (sender is ContextMenu menu && menu.DataContext is GameViewModel game)
+            {
+                foreach (var item in menu.Items.OfType<MenuItem>().Where(a => a.Classes.Contains("uninstall")))
+                {
+                    item.IsVisible = Model?.Library.CanUninstallGame(game) == true;
+                }
+            }
+        }
+
+        private async void Uninstall(GameViewModel game)
+        {
+            if (game == null || Model?.Library.CanUninstallGame(game) != true)
+            {
+                return;
+            }
+
+            var choice = await MessageDialog.Show(this, "Uninstall game?",
+                $"Ask {game.Source} to uninstall {game.Name}? {game.Source} asks you to confirm and deletes the game's files. It stays in your library as not installed.",
+                "Uninstall", "Cancel");
+            if (choice == 0)
+            {
+                Model.Library.SelectedGame = game;
+                Model.Library.UninstallCommand.Execute(null);
+            }
+        }
 
         private void OnRemoveItem(object sender, RoutedEventArgs e) => Remove(ItemOf(sender));
 
@@ -127,6 +164,14 @@ namespace Playnite.UI.Views
                 {
                     Model.Library.RemoveGame(game, excludeFromImport: false);
                 }
+            }
+        }
+
+        private async void OnSettings(object sender, RoutedEventArgs e)
+        {
+            if (Model != null)
+            {
+                await new SettingsWindow { DataContext = Model.CreateSettings() }.ShowDialog(this);
             }
         }
 

@@ -15,7 +15,7 @@
       <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" x:Name="NameBox" />
 
       <TextBlock Grid.Row="1" Text="Sorting name" Classes="label" VerticalAlignment="Center" />
-      <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding SortingName}" Watermark="Same as name" />
+      <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding SortingName}" PlaceholderText="Same as name" />
 
       <TextBlock Grid.Row="2" Text="Install folder" Classes="label" VerticalAlignment="Center" />
       <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding InstallDirectory}" />
@@ -36,14 +36,14 @@
       </TextBlock>
       <Grid ColumnDefinitions="140,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="8" IsVisible="{Binding CanEditAction}">
         <TextBlock Grid.Row="0" Text="Program" Classes="label" VerticalAlignment="Center" />
-        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ActionPath}" Watermark="Linux program, script or Windows .exe" />
+        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ActionPath}" PlaceholderText="Linux program, script or Windows .exe" />
         <Button Grid.Row="0" Grid.Column="2" Content="Browse…" Click="OnBrowseProgram" />
 
         <TextBlock Grid.Row="1" Text="Arguments" Classes="label" VerticalAlignment="Center" />
         <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ActionArguments}" />
 
         <TextBlock Grid.Row="2" Text="Working folder" Classes="label" VerticalAlignment="Center" />
-        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ActionWorkingDir}" Watermark="Program's folder" />
+        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ActionWorkingDir}" PlaceholderText="Program's folder" />
       </Grid>
     </StackPanel>
 

@@ -19,6 +19,15 @@ Early. What works today:
   time and last played. Runs on startup and with *Update library* (F5). Games
   uninstalled in Steam or Lutris are flagged as not installed. Steam games
   in a library brought over from Windows Playnite are matched, not duplicated.
+  With an optional Steam Web API key (Settings), owned games that aren't
+  installed are added too.
+- **Installing**: *Install* and *Uninstall* on Steam games hand the job to Steam
+  (`steam://install`, `steam://uninstall`). Playnite watches Steam's app
+  manifests and updates the game when Steam finishes.
+- **Settings** (F4, or *Settings* in the fullscreen menu): start mode, what
+  happens when a game starts and closes, library update frequency, play-time
+  import, which libraries to import, the Windows runner and Proton version,
+  the Steam API key, and the list of games kept out of updates.
 - **Desktop mode**: cover grid, search, sort, installed filter, details panel,
   add a game from any program, script or `.exe`, edit name, folder, program and
   artwork, and remove games (optionally keeping library games out of future
@@ -33,8 +42,7 @@ Early. What works today:
   Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
 
 Not yet: metadata download, more libraries (Heroic for Epic/GOG/Amazon, itch,
-Bottles), installing games from the library, themes, settings UI, statistics,
-the addon browser.
+Bottles), installing Lutris games, themes, statistics, the addon browser.
 
 ## Build and run
 
@@ -53,15 +61,17 @@ linux/dev.sh run --user-data-dir /tmp/pn-test   # throwaway library
 User data lives in `$XDG_DATA_HOME/playnite` (by default `~/.local/share/playnite`).
 A file named `portable` next to the executable keeps data beside it instead.
 
-Desktop keys: Enter plays, F2 edits, Delete removes, F5 updates the library,
-Ctrl+F searches, F11 opens fullscreen mode.
+Desktop keys: Enter plays (or installs), F2 edits, Delete removes, F4 opens
+settings, F5 updates the library, Ctrl+F searches, F11 opens fullscreen mode.
 
-Fullscreen keys (controller in brackets): arrows navigate, Enter (A) plays, Esc
-or F1 (B, Start) opens the menu, Page Up and Page Down (LB, RB) jump ten games, Y
-toggles installed/all, X stops tracking a game that is starting or running.
+Fullscreen keys (controller in brackets): arrows navigate, Enter (A) plays or
+installs, Esc or F1 (B, Start) opens the menu, Page Up and Page Down (LB, RB)
+jump ten games, Y toggles installed/all, X stops tracking a game that is
+starting or running. In settings, left and right change the selected option.
 
 If a launch never starts (the launcher failed quietly), use *Stop tracking*:
-Playnite stops waiting. The game itself is never killed.
+Playnite stops waiting. The game itself is never killed. While an install or
+uninstall is waiting on Steam, the same button reads *Stop waiting*.
 
 ## Layout
 
@@ -94,8 +104,11 @@ WPF projects remain in the tree for reference but don't build on Linux.
 - **Libraries are built in, not plugins (yet).** Steam and Lutris importers
   read local files only (`libraryfolders.vdf`, app manifests, `localconfig.vdf`,
   `shortcuts.vdf`; Lutris's `pga.db`, opened read-only). They need no
-  accounts or network access, and only see installed games. The Steam importer
-  uses upstream's Steam plugin id, so Windows libraries line up.
+  accounts or network access. The one exception is opt-in: with a Steam Web API
+  key, the Steam importer asks Steam for the account's owned games. The Steam
+  importer uses upstream's Steam plugin id, so Windows libraries line up.
+- **Linux-only settings** live under `"Linux"` in `config.json`; Windows
+  Playnite ignores the key.
 - **Lutris entries that just open a Steam shortcut are skipped.** Steam imports
   those itself, with the real game folder, so play time can be tracked.
 - **GPL tools run only as external programs.** umu-launcher, Wine and Lutris

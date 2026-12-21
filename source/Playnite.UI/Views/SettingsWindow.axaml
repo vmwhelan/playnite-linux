@@ -1,0 +1,100 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        xmlns:models="clr-namespace:Playnite;assembly=Playnite.SDK"
+        x:Class="Playnite.UI.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="Settings"
+        Width="760" Height="720" MinWidth="600" MinHeight="400"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PnPanel}">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Padding="24,12" Background="{StaticResource PnBackground}">
+      <Button Content="Close" Classes="accent" HorizontalAlignment="Right" Click="OnClose" IsDefault="True" />
+    </Border>
+    <ScrollViewer>
+      <StackPanel Margin="24" Spacing="24">
+        <TextBlock Text="Settings" FontSize="20" FontWeight="Bold" />
+
+        <ItemsControl ItemsSource="{Binding Sections}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="24" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SettingsSection">
+              <StackPanel Spacing="12">
+                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Items}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="12" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ChoiceSetting">
+                      <Grid ColumnDefinitions="*,360" ColumnSpacing="16">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Title}" />
+                          <TextBlock Text="{Binding Description}" Classes="dim" FontSize="12" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}"
+                                  HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SettingOption">
+                              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Spacing="12">
+          <TextBlock Text="Steam account" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap"
+                     Text="Optional. With a Steam Web API key, library updates also add the games you own but haven't installed, so you can install them from Playnite. Get a key at steamcommunity.com/dev/apikey. The key is only sent to Steam. Without it Playnite makes no Steam web requests." />
+          <Grid ColumnDefinitions="*,360" ColumnSpacing="16">
+            <TextBlock Text="Steam Web API key" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding SteamApiKey}" PasswordChar="•" PlaceholderText="Not set" />
+          </Grid>
+        </StackPanel>
+
+        <StackPanel Spacing="12">
+          <TextBlock Text="Kept out of library updates" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Classes="dim" FontSize="12" Text="Games you removed with &quot;Remove and keep out&quot;. Allow one again and the next library update adds it back."
+                     TextWrapping="Wrap" />
+          <TextBlock Text="None." Classes="dim" IsVisible="{Binding !HasExclusions}" />
+          <ItemsControl ItemsSource="{Binding Exclusions}" IsVisible="{Binding HasExclusions}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="models:ImportExclusionItem">
+                <DockPanel Margin="0,0,0,8">
+                  <Button DockPanel.Dock="Right" Content="Allow again" Click="OnAllowAgain" />
+                  <TextBlock VerticalAlignment="Center">
+                    <Run Text="{Binding Name}" /><Run Text="  ·  " /><Run Text="{Binding LibraryName}" />
+                  </TextBlock>
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="Folders" FontSize="16" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto" RowSpacing="6">
+            <TextBlock Classes="label" Text="Settings and logs" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding DataFolder}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="1" Classes="label" Text="Library" />
+            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LibraryFolder}" TextWrapping="Wrap" />
+          </Grid>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

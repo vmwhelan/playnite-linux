@@ -22,6 +22,12 @@ namespace Playnite.UI.Views
                     library.PropertyChanged -= OnLibraryChanged;
                 }
 
+                if (Model != null)
+                {
+                    Model.PropertyChanged -= OnModelChanged;
+                    Model.PropertyChanged += OnModelChanged;
+                }
+
                 library = Model?.Library;
                 if (library != null)
                 {
@@ -32,6 +38,14 @@ namespace Playnite.UI.Views
         }
 
         private FullscreenViewModel Model => DataContext as FullscreenViewModel;
+
+        private void OnModelChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(FullscreenViewModel.SelectedSetting) && Model.SelectedSetting != null)
+            {
+                SettingsList.ScrollIntoView(Model.SelectedSetting);
+            }
+        }
 
         private void OnLibraryChanged(object sender, PropertyChangedEventArgs e)
         {

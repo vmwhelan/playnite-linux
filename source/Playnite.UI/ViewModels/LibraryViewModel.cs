@@ -40,6 +40,7 @@ namespace Playnite.UI.ViewModels
         private readonly LibraryService library;
         private readonly GameLauncher launcher;
         private readonly LibraryImporter importer;
+        private readonly GameInstaller installer;
         private Guid selectOnRefresh;
 
         public ObservableCollection<GameViewModel> Games { get; } = new();
@@ -57,6 +58,7 @@ namespace Playnite.UI.ViewModels
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(PlayCommand))]
         [NotifyCanExecuteChangedFor(nameof(CancelLaunchCommand))]
+        [NotifyCanExecuteChangedFor(nameof(UninstallCommand))]
         private GameViewModel selectedGame;
 
         [ObservableProperty]
@@ -69,11 +71,20 @@ namespace Playnite.UI.ViewModels
         public int TotalCount => library.Games.Count;
         public bool IsEmpty => library.Games.Count == 0;
 
-        public LibraryViewModel(LibraryService library, GameLauncher launcher, LibraryImporter importer)
+        public LibraryViewModel(LibraryService library, GameLauncher launcher, LibraryImporter importer, GameInstaller installer = null)
         {
             this.library = library;
             this.launcher = launcher;
             this.importer = importer;
+            this.installer = installer;
+            if (installer != null)
+            {
+                installer.Finished += (game, installed) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    StatusMessage = installed ? $"{game.Name} is installed." : $"{game.Name} was uninstalled.");
+                installer.Failed += (game, message) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    StatusMessage = $"Couldn't hand {game.Name} to its launcher: {message}");
+            }
+
             library.LibraryChanged += (_, _) => Refresh();
             launcher.StartFailed += (game, message) => StatusMessage = $"Couldn't start {game.Name}: {message}";
             launcher.GameStopped += (game, seconds) => StatusMessage = $"{game.Name}: played {TimeSpan.FromSeconds(seconds):h\\:mm\\:ss}";
@@ -83,13 +94,21 @@ namespace Playnite.UI.ViewModels
         partial void OnSearchTextChanged(string value) => Refresh();
         partial void OnInstalledOnlyChanged(bool value) => Refresh();
         partial void OnSortChanged(LibrarySort value) => Refresh();
-        partial void OnSelectedGameChanged(GameViewModel value) => value?.EnsureBackground();
+        partial void OnSelectedGameChanged(GameViewModel value)
+        {
+            value?.EnsureBackground();
+            OnPropertyChanged(nameof(CanUninstallSelected));
+            OnPropertyChanged(nameof(CanPlaySelected));
+        }
 
         public void Refresh()
         {
             // Game state (launching, running) may have changed even if the list didn't.
             PlayCommand.NotifyCanExecuteChanged();
             CancelLaunchCommand.NotifyCanExecuteChanged();
+            UninstallCommand.NotifyCanExecuteChanged();
+            OnPropertyChanged(nameof(CanUninstallSelected));
+            OnPropertyChanged(nameof(CanPlaySelected));
             OnPropertyChanged(nameof(IsEmpty));
             OnPropertyChanged(nameof(TotalCount));
 
@@ -135,7 +154,25 @@ namespace Playnite.UI.ViewModels
             SelectedGame = selected != null && result.Contains(selected) ? selected : result.FirstOrDefault();
         }
 
-        private bool CanPlay() => SelectedGame != null && !SelectedGame.IsLaunching && !SelectedGame.IsRunning;
+        /// <summary>The main action: play an installed game, or install one its launcher can install.</summary>
+        private bool CanPlay() => SelectedGame != null && !SelectedGame.IsBusy &&
+            (SelectedGame.IsInstalled || !SelectedGame.IsLibraryGame || installer?.CanInstall(SelectedGame.Game) == true);
+
+        private bool CanUninstall() => CanUninstallGame(SelectedGame);
+
+        public bool CanUninstallGame(GameViewModel game) => game != null && installer?.CanUninstall(game.Game) == true;
+
+        public bool CanUninstallSelected => CanUninstall();
+
+        public bool CanPlaySelected => CanPlay();
+
+        /// <summary>Asks the game's launcher to uninstall it (the view confirms first).</summary>
+        [RelayCommand(CanExecute = nameof(CanUninstall))]
+        private void Uninstall()
+        {
+            installer.Uninstall(SelectedGame.Game);
+            StatusMessage = $"Uninstalling {SelectedGame.Name}: confirm it in {SelectedGame.Source}.";
+        }
 
         private bool CanCancelLaunch() => SelectedGame?.CanStopTracking == true;
 
@@ -143,6 +180,13 @@ namespace Playnite.UI.ViewModels
         [RelayCommand(CanExecute = nameof(CanCancelLaunch))]
         private void CancelLaunch()
         {
+            if (installer?.IsWatching(SelectedGame.Id) == true)
+            {
+                installer.Cancel(SelectedGame.Id);
+                StatusMessage = $"Stopped waiting for {SelectedGame.Name}.";
+                return;
+            }
+
             launcher.Cancel(SelectedGame.Id);
             StatusMessage = $"Stopped tracking {SelectedGame.Name}.";
         }
@@ -292,7 +336,15 @@ namespace Playnite.UI.ViewModels
         private void Play()
         {
             StatusMessage = null;
-            launcher.Play(SelectedGame?.Game);
+            var game = SelectedGame?.Game;
+            if (game != null && !game.IsInstalled && installer?.CanInstall(game) == true)
+            {
+                installer.Install(game);
+                StatusMessage = $"Installing {game.Name}: finish it in {SelectedGame.Source}.";
+                return;
+            }
+
+            launcher.Play(game);
         }
 
         /// <summary>Moves the selection by <paramref name="offset"/> items (controller/keyboard navigation).</summary>

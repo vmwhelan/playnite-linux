@@ -38,6 +38,9 @@ namespace Playnite.UI.Services
 
         public bool IsRunning(Guid gameId) => running.ContainsKey(gameId);
 
+        /// <summary>Games launching or running (tracked) right now.</summary>
+        public int ActiveCount => running.Count;
+
         public void Play(Game game)
         {
             if (game == null || running.ContainsKey(game.Id))

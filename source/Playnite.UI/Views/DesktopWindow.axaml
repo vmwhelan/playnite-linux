@@ -16,10 +16,11 @@
           <Button Content="Update library" Command="{Binding Library.UpdateLibraryCommand}"
                   ToolTip.Tip="Import installed games from Steam and Lutris" />
           <Button Content="Add game…" Click="OnAddGame" ToolTip.Tip="Add a program, script or Windows .exe" />
+          <Button Content="Settings…" Click="OnSettings" ToolTip.Tip="Settings (F4)" />
           <Button Content="Fullscreen mode" Command="{Binding OpenFullscreenCommand}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <TextBox Width="320" Watermark="Search library" Text="{Binding Library.SearchText}" x:Name="SearchBox" />
+          <TextBox Width="320" PlaceholderText="Search library" Text="{Binding Library.SearchText}" x:Name="SearchBox" />
           <ComboBox ItemsSource="{Binding Library.SortOptions}" SelectedItem="{Binding Library.Sort}" MinWidth="150">
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="vm:LibrarySort">
@@ -66,14 +67,16 @@
             </Border>
             <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="Bold" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="12">
-              <Button Classes="play" Content="Play" Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.PlayCommand}" />
-              <Button Content="Stop tracking" IsVisible="{Binding CanStopTracking}"
-                      ToolTip.Tip="Stop waiting for the game or recording play time. The game itself keeps running."
+              <Button Classes="play" Content="{Binding PrimaryActionText}" Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.PlayCommand}" />
+              <Button Content="{Binding StopText}" IsVisible="{Binding CanStopTracking}"
+                      ToolTip.Tip="Stop waiting for the game or for Steam, or stop recording play time. Nothing is closed or cancelled."
                       Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.CancelLaunchCommand}" />
-              <TextBlock Text="{Binding StateText}" Classes="dim" VerticalAlignment="Center" />
             </StackPanel>
+            <TextBlock Text="{Binding StateText}" Classes="dim" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Content="Edit…" Click="OnEditSelected" />
+              <Button Content="Uninstall…" Click="OnUninstallSelected"
+                      IsVisible="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.CanUninstallSelected, FallbackValue=False}" />
               <Button Content="Remove…" Click="OnRemoveSelected" />
             </StackPanel>
             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,8,0,0">
@@ -122,13 +125,14 @@
         <DataTemplate x:DataType="vm:GameViewModel">
           <StackPanel Width="150" Spacing="6" Loaded="OnTileLoaded" Background="Transparent">
             <StackPanel.ContextMenu>
-              <ContextMenu>
-                <MenuItem Header="Play" Click="OnPlayItem" />
+              <ContextMenu Opening="OnTileMenuOpening">
+                <MenuItem Header="{Binding PrimaryActionText}" Click="OnPlayItem" />
+                <MenuItem Header="Uninstall…" Click="OnUninstallItem" Classes="uninstall" />
                 <MenuItem Header="Edit…" Click="OnEditItem" />
                 <MenuItem Header="Remove…" Click="OnRemoveItem" />
               </ContextMenu>
             </StackPanel.ContextMenu>
-            <Border Classes="cover" Width="150" Height="210">
+            <Border Classes="cover" Classes.uninstalled="{Binding !IsInstalled}" Width="150" Height="210">
               <Panel>
                 <TextBlock Text="{Binding Initials}" FontSize="36" FontWeight="Bold" Classes="dim"
                            HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />

@@ -18,14 +18,18 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Playnite.UI.Snapshots
 {
     internal class NullShell : IAppShell
     {
+        public static PlayniteSession Session;
         public void SwitchToDesktop() { }
         public void SwitchToFullscreen() { }
         public void Exit() { }
+        public SettingsViewModel CreateSettings() => new SettingsViewModel(Session.AppSettings, Session.Importer, Session.Database,
+            new[] { new Playnite.Linux.ProtonVersion("Proton 10.0", "/fake/Proton 10.0"), new Playnite.Linux.ProtonVersion("GE-Proton10-4", "/fake/GE-Proton10-4") });
     }
 
     /// <summary>A library whose games "launch" a native test process.</summary>
@@ -47,6 +51,47 @@ namespace Playnite.UI.Snapshots
             ? new AutomaticPlayController(game) { Type = AutomaticPlayActionType.File, Path = "/bin/sleep", Arguments = "2", TrackingMode = TrackingMode.Process }
             // Nothing ever runs from this folder: stays "launching" until cancelled.
             : new AutomaticPlayController(game) { Type = AutomaticPlayActionType.File, Path = "/bin/true", TrackingMode = TrackingMode.Directory, TrackingPath = NeverStartsDir, TrackingFrequency = 200 };
+    }
+
+    /// <summary>A library with one game that "installs" when asked (like Steam finishing a download).</summary>
+    internal class InstallableLibrary : LocalLibraryPlugin
+    {
+        public static readonly Guid InstallableId = Guid.Parse("22222222-3333-4444-5555-666666666666");
+        public override Guid Id => InstallableId;
+        public override string Name => "Shop";
+        public override bool IsAvailable => true;
+        public bool Installed { get; set; }
+        public bool NeverFinishes { get; set; }
+        public int InstallRequests { get; private set; }
+
+        protected override System.Collections.Generic.IEnumerable<GameMetadata> Scan(CancellationToken cancelToken)
+        {
+            yield return new GameMetadata
+            {
+                GameId = "owned", Name = "Owned Not Installed", IsInstalled = Installed, Source = new MetadataNameProperty("Shop"),
+                InstallDirectory = Installed ? "/opt/owned" : null,
+                Platforms = new System.Collections.Generic.HashSet<MetadataProperty> { new MetadataSpecProperty("pc_linux") }
+            };
+        }
+
+        public override AutomaticPlayController GetPlayController(Game game) =>
+            new AutomaticPlayController(game) { Type = AutomaticPlayActionType.File, Path = "/bin/true", TrackingMode = TrackingMode.Process };
+
+        public override bool CanInstall(Game game) => !game.IsInstalled;
+        public override bool CanUninstall(Game game) => game.IsInstalled;
+
+        public override void Install(Game game)
+        {
+            InstallRequests++;
+            if (!NeverFinishes)
+            {
+                Task.Delay(2500).ContinueWith(_ => Installed = true);
+            }
+        }
+
+        public override void Uninstall(Game game) => Task.Delay(600).ContinueWith(_ => Installed = false);
+
+        public override bool? IsGameInstalled(Game game) => Installed;
     }
 
     internal static class Program
@@ -84,6 +129,7 @@ namespace Playnite.UI.Snapshots
                 .SetupWithoutStarting();
 
             var session = PlayniteSession.Start(new StartupOptions { UserDataDir = dataDir }, SynchronizationContext.Current ?? new AvaloniaSynchronizationContext());
+            NullShell.Session = session;
             if (realImport)
             {
                 return RealImport(session, outDir);
@@ -108,6 +154,17 @@ namespace Playnite.UI.Snapshots
             ((FullscreenViewModel)fullscreen.DataContext).HandleInput(SDK.Events.ControllerInput.Start);
             Snapshot(fullscreen, Path.Combine(outDir, "fullscreen-menu.png"));
 
+            var fullscreenModel = (FullscreenViewModel)fullscreen.DataContext;
+            fullscreenModel.IsMenuOpen = false;
+            fullscreenModel.OpenSettings();
+            fullscreenModel.HandleInput(SDK.Events.ControllerInput.DPadDown);
+            Snapshot(fullscreen, Path.Combine(outDir, "fullscreen-settings.png"));
+            fullscreenModel.HandleInput(SDK.Events.ControllerInput.B);
+
+            var settingsWindow = new SettingsWindow { DataContext = new NullShell().CreateSettings(), Width = 760, Height = 1500 };
+            Snapshot(settingsWindow, Path.Combine(outDir, "settings.png"));
+            settingsWindow.Close();
+
             library.SelectedGame = library.Games.First(a => a.Name == "Nebula Drift");
             var editor = new EditGameWindow { DataContext = library.CreateEditor(library.SelectedGame.Id) };
             Snapshot(editor, Path.Combine(outDir, "edit-game.png"));
@@ -116,6 +173,8 @@ namespace Playnite.UI.Snapshots
             var ok = LaunchTest(session, library);
             ok &= LibraryLaunchAndCancelTest(session, Path.Combine(outDir, "never-starts"));
             ok &= EditTest(session, library, Path.Combine(outDir, "covers", "Nebula Drift.png"));
+            ok &= SettingsTest(session, Path.Combine(outDir, "never-starts"));
+            ok &= InstallTest(session, outDir);
             session.Dispose();
             Console.WriteLine(ok ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");
             return ok ? 0 : 1;
@@ -160,6 +219,117 @@ namespace Playnite.UI.Snapshots
             Pump(300);
             var cancelled = session.Database.Games[never.Id];
             ok &= Check(!cancelled.IsLaunching && !cancelled.IsRunning && cancelled.PlayCount == 0 && !launcher.IsRunning(never.Id), "cancel cleared launch state, no play recorded");
+            return ok;
+        }
+
+        /// <summary>Install, uninstall and "stop waiting" through the library view, as the buttons do.</summary>
+        private static bool InstallTest(PlayniteSession session, string outDir)
+        {
+            var shop = new InstallableLibrary();
+            var importer = new LibraryImporter(session.Database, new LocalLibraryPlugin[] { shop }, () => SDK.PlaytimeImportMode.NewImportsOnly);
+            importer.ImportAll();
+            Pump(200);
+            var installer = new GameInstaller(session.Database, importer) { PollInterval = TimeSpan.FromMilliseconds(150) };
+            var launcher = new GameLauncher(session.Database, importer);
+            var library = new LibraryViewModel(session.Library, launcher, importer, installer);
+            bool? finished = null;
+            installer.Finished += (g, installed) => finished = installed;
+
+            library.SelectedGame = library.Games.First(a => a.Name == "Owned Not Installed");
+            var ok = Check(library.SelectedGame.PrimaryActionText == "Install" && library.CanPlaySelected && !library.CanUninstallSelected,
+                $"not-installed game offers Install ({library.SelectedGame.PrimaryActionText})");
+
+            library.PlayCommand.Execute(null);
+            Pump(200);
+            ok &= Check(library.SelectedGame.IsInstalling && library.SelectedGame.PrimaryActionText == "Installing…" && !library.CanPlaySelected,
+                "install handed to the launcher, game shows Installing");
+            Snapshot(new DesktopWindow { DataContext = new DesktopViewModel(library, new NullShell()), Width = 1400, Height = 860 }, Path.Combine(outDir, "desktop-installing.png"));
+            WaitFor(() => finished != null, 10);
+            Pump(300);
+            var game = session.Database.Games.First(a => a.GameId == "owned");
+            ok &= Check(finished == true && game.IsInstalled && !game.IsInstalling && game.InstallDirectory == "/opt/owned",
+                $"install noticed and library re-scanned (installed={game.IsInstalled}, dir={game.InstallDirectory})");
+            ok &= Check(library.SelectedGame?.PrimaryActionText == "Play" && library.CanUninstallSelected, "installed game offers Play and Uninstall");
+
+            finished = null;
+            library.UninstallCommand.Execute(null);
+            WaitFor(() => finished != null, 10);
+            Pump(300);
+            game = session.Database.Games[game.Id];
+            ok &= Check(finished == false && !game.IsInstalled && !game.IsUninstalling, "uninstall noticed, game kept as not installed");
+
+            shop.NeverFinishes = true;
+            library.SelectedGame = library.Games.First(a => a.Id == game.Id);
+            library.PlayCommand.Execute(null);
+            Pump(400);
+            ok &= Check(library.SelectedGame.CanStopTracking && library.SelectedGame.StopText == "Stop waiting", "stuck install offers Stop waiting");
+            library.CancelLaunchCommand.Execute(null);
+            Pump(400);
+            game = session.Database.Games[game.Id];
+            ok &= Check(!game.IsInstalling && !installer.IsWatching(game.Id) && shop.InstallRequests == 2, "stop waiting clears the install state");
+            return ok;
+        }
+
+        private static void WaitFor(Func<bool> condition, int seconds)
+        {
+            var watch = Stopwatch.StartNew();
+            while (!condition() && watch.Elapsed.TotalSeconds < seconds)
+            {
+                Pump(100);
+            }
+        }
+
+        /// <summary>Changes settings the way fullscreen mode does, saves them, and checks they take effect.</summary>
+        private static bool SettingsTest(PlayniteSession session, string neverDir)
+        {
+            var settings = session.AppSettings;
+            var model = new NullShell().CreateSettings();
+            ChoiceSetting Find(string title) => model.Items.First(a => a.Title == title);
+
+            var afterLaunch = Find("After a game starts");
+            afterLaunch.Selected = afterLaunch.Options.First(a => Equals(a.Value, AfterLaunchOptions.None));
+            afterLaunch.Step(1);
+            var ok = Check(settings.AfterLaunch == AfterLaunchOptions.Minimize, $"step changes AfterLaunch ({settings.AfterLaunch})");
+            Find("Start in fullscreen mode").Step(1);
+            ok &= Check(settings.StartInFullscreen != new PlayniteSettings().StartInFullscreen, "toggle flips StartInFullscreen");
+
+            var proton = Find("Proton version");
+            proton.Selected = proton.Options.First(a => (string)a.Value == "/fake/GE-Proton10-4");
+            var runner = Find("Run Windows programs with");
+            runner.Selected = runner.Options.First(a => Equals(a.Value, Playnite.Linux.WindowsRunner.Umu));
+            ok &= Check(Playnite.Linux.WindowsCompat.ProtonPath == "/fake/GE-Proton10-4" && Playnite.Linux.WindowsCompat.Runner == Playnite.Linux.WindowsRunner.Umu,
+                "runner and Proton choice apply to the launcher");
+
+            // A library switched off is skipped by updates.
+            Directory.CreateDirectory(neverDir);
+            var fake = new FakeLibrary { NeverStartsDir = neverDir };
+            var importer = new LibraryImporter(session.Database, new LocalLibraryPlugin[] { fake }, () => SDK.PlaytimeImportMode.NewImportsOnly)
+            {
+                IsEnabled = id => settings.Linux.IsLibraryEnabled(id)
+            };
+            settings.Linux.SetLibraryEnabled(FakeLibrary.FakeId, false);
+            var skipped = importer.ImportAll();
+            ok &= Check(skipped.Libraries.Count == 0 && skipped.Added == 0, "disabled library is skipped");
+            settings.Linux.SetLibraryEnabled(FakeLibrary.FakeId, true);
+
+            // Keep-out list: allow a removed game again.
+            var exclusion = new ImportExclusionItem("sleeper", "Sleeper", FakeLibrary.FakeId, "Fake");
+            session.Database.ImportExclusions.Add(exclusion);
+            model = new NullShell().CreateSettings();
+            ok &= Check(model.Exclusions.Any(a => a.Id == exclusion.Id), "kept-out game is listed");
+            model.AllowAgain(model.Exclusions.First(a => a.Id == exclusion.Id));
+            ok &= Check(session.Database.ImportExclusions[exclusion.Id] == null && !model.HasExclusions, "allow again removes the exclusion");
+
+            model.SteamApiKey = "  ABC123  ";
+            model.Save();
+            var saved = File.ReadAllText(PlaynitePaths.ConfigFilePath);
+            ok &= Check(saved.Contains("GE-Proton10-4") && saved.Contains("\"WindowsRunner\": 1") && saved.Contains("ABC123") && !saved.Contains("  ABC123"),
+                "Linux settings saved to config.json");
+
+            // Back to defaults so later runs of the harness start clean.
+            settings.Linux = new Playnite.Linux.LinuxSettings();
+            settings.Linux.Apply();
+            settings.AfterLaunch = AfterLaunchOptions.Minimize;
             return ok;
         }
 

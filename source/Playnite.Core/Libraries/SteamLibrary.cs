@@ -1,3 +1,4 @@
+using Playnite.Common;
 using Playnite.SDK;
 using Playnite.SDK.Models;
 using Playnite.SDK.Plugins;
@@ -56,6 +57,12 @@ namespace Playnite.Libraries
                     Path.Combine(home, ".var/app/com.valvesoftware.Steam/.local/share/Steam")
                 };
         }
+
+        /// <summary>Steam Web API key; when it returns a key, scans add owned games that aren't installed.</summary>
+        public Func<string> ApiKey { get; set; } = () => null;
+
+        /// <summary>HTTP GET returning the body; replaceable for tests.</summary>
+        public Func<string, string> HttpGet { get; set; } = DefaultHttpGet;
 
         public string Root => root ??= rootCandidates.FirstOrDefault(a => File.Exists(Path.Combine(a, "steamapps", "libraryfolders.vdf")));
 
@@ -126,6 +133,149 @@ namespace Playnite.Libraries
                     yield return shortcut;
                 }
             }
+
+            foreach (var owned in ReadOwnedGames(stats))
+            {
+                if (seen.Add(owned.GameId))
+                {
+                    yield return owned;
+                }
+            }
+        }
+
+        private const ulong SteamId64Base = 76561197960265728UL;
+
+        /// <summary>SteamID64 of the account in use (userdata folders are named by account id).</summary>
+        public string GetActiveSteamId()
+        {
+            var name = GetActiveUserConfigDir()?.Parent?.Name;
+            return ulong.TryParse(name, out var accountId) && accountId > 0 ? (SteamId64Base + accountId).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+        }
+
+        private static string DefaultHttpGet(string url)
+        {
+            using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            using var response = client.GetAsync(url).GetAwaiter().GetResult();
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized || response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                throw new UnauthorizedAccessException("Steam rejected the Web API key.");
+            }
+
+            response.EnsureSuccessStatusCode();
+            return response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+        }
+
+        /// <summary>Owned games from the Steam Web API, as not-installed entries. Empty without a key.</summary>
+        private List<GameMetadata> ReadOwnedGames(Dictionary<string, (ulong playtime, DateTime? lastPlayed)> stats)
+        {
+            var result = new List<GameMetadata>();
+            var key = ApiKey?.Invoke();
+            if (key.IsNullOrWhiteSpace())
+            {
+                return result;
+            }
+
+            var steamId = GetActiveSteamId();
+            if (steamId == null)
+            {
+                AddScanWarning("Steam: couldn't list games you own because no logged-in Steam account was found.");
+                return result;
+            }
+
+            try
+            {
+                var url = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?format=json&include_appinfo=1&include_played_free_games=1" +
+                          $"&key={Uri.EscapeDataString(key.Trim())}&steamid={steamId}";
+                var games = Newtonsoft.Json.Linq.JObject.Parse(HttpGet(url))["response"]?["games"] as Newtonsoft.Json.Linq.JArray;
+                if (games == null)
+                {
+                    // Steam answers {"response":{}} when the profile's game details are private.
+                    AddScanWarning("Steam: the owned games list came back empty. Check that your Steam profile's game details aren't private.");
+                    return result;
+                }
+
+                foreach (var entry in games)
+                {
+                    var appId = (string)entry["appid"];
+                    var name = ((string)entry["name"])?.Trim();
+                    if (appId.IsNullOrEmpty() || IsTool(appId, name))
+                    {
+                        continue;
+                    }
+
+                    var game = new GameMetadata
+                    {
+                        GameId = appId,
+                        Name = name.IsNullOrEmpty() ? $"Steam app {appId}" : name,
+                        IsInstalled = false,
+                        Source = new MetadataNameProperty("Steam"),
+                        Links = new List<Link> { new Link("Store", $"https://store.steampowered.com/app/{appId}") },
+                        CoverImage = FileOrNull(FindCachedImage(appId, "library_600x900.jpg") ?? FindCachedImage(appId, "library_capsule.jpg")),
+                        BackgroundImage = FileOrNull(FindCachedImage(appId, "library_hero.jpg")),
+                        Playtime = (ulong)Math.Max(0, (long?)entry["playtime_forever"] ?? 0) * 60
+                    };
+
+                    var lastPlayed = (long?)entry["rtime_last_played"] ?? 0;
+                    if (lastPlayed > 0)
+                    {
+                        game.LastActivity = DateTimeOffset.FromUnixTimeSeconds(lastPlayed).LocalDateTime;
+                    }
+
+                    if (stats.TryGetValue(appId, out var stat) && stat.playtime > game.Playtime)
+                    {
+                        game.Playtime = stat.playtime;
+                    }
+
+                    result.Add(game);
+                }
+            }
+            catch (Exception e)
+            {
+                // Never log the URL: it contains the key.
+                logger.Warn($"Failed to list owned Steam games: {e.GetType().Name}: {e.Message}");
+                AddScanWarning($"Steam: couldn't list games you own ({e.Message}). Installed games were still updated.");
+            }
+
+            return result;
+        }
+
+        /// <summary>Non-Steam shortcuts have 64-bit ids; Steam apps fit in 32 bits.</summary>
+        public static bool IsShortcutId(string gameId) => ulong.TryParse(gameId, out var id) && id > uint.MaxValue;
+
+        public override bool CanInstall(Game game) => IsAvailable && !game.IsInstalled && !IsShortcutId(game.GameId);
+
+        public override void Install(Game game) => ProcessStarter.StartUrl($"steam://install/{game.GameId}");
+
+        public override bool CanUninstall(Game game) => IsAvailable && game.IsInstalled && !IsShortcutId(game.GameId);
+
+        public override void Uninstall(Game game) => ProcessStarter.StartUrl($"steam://uninstall/{game.GameId}");
+
+        /// <summary>Installed when some library has its manifest with the "fully installed" flag.</summary>
+        public override bool? IsGameInstalled(Game game)
+        {
+            if (!IsAvailable || IsShortcutId(game.GameId))
+            {
+                return null;
+            }
+
+            foreach (var steamapps in GetLibraryFolders())
+            {
+                var manifest = Path.Combine(steamapps, $"appmanifest_{game.GameId}.acf");
+                try
+                {
+                    if (File.Exists(manifest) && ((VdfNode.ParseFile(manifest).Get("AppState")?.GetLong("StateFlags") ?? 0) & 4) != 0)
+                    {
+                        return true;
+                    }
+                }
+                catch (Exception e)
+                {
+                    // Steam may be rewriting the file; the next check will see it.
+                    logger.Debug($"Couldn't read {manifest}: {e.Message}");
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Game id Steam uses in steam://rungameid/ for a non-Steam shortcut.</summary>

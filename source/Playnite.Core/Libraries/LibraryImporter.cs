@@ -15,6 +15,7 @@ namespace Playnite.Libraries
         public int Uninstalled { get; set; }
         public List<string> Libraries { get; } = new List<string>();
         public List<string> Errors { get; } = new List<string>();
+        public List<string> Warnings { get; } = new List<string>();
     }
 
     /// <summary>
@@ -29,6 +30,9 @@ namespace Playnite.Libraries
         private readonly Func<PlaytimeImportMode> playtimeMode;
 
         public IReadOnlyList<LocalLibraryPlugin> Libraries { get; }
+
+        /// <summary>Whether a library (by plugin id) takes part in updates; all do by default.</summary>
+        public Func<Guid, bool> IsEnabled { get; set; } = _ => true;
 
         public LibraryImporter(GameDatabase database, IEnumerable<LocalLibraryPlugin> libraries, Func<PlaytimeImportMode> playtimeMode)
         {
@@ -48,6 +52,12 @@ namespace Playnite.Libraries
             var result = new LibraryImportResult();
             foreach (var library in Libraries)
             {
+                if (!IsEnabled(library.Id))
+                {
+                    logger.Info($"{library.Name} import is turned off, skipping.");
+                    continue;
+                }
+
                 if (!library.IsAvailable)
                 {
                     logger.Info($"{library.Name} not found, skipping import.");
@@ -58,8 +68,10 @@ namespace Playnite.Libraries
                 {
                     result.Added += database.ImportGames(library, cancelToken, playtimeMode()).Count;
                     result.Uninstalled += MarkMissingUninstalled(library);
+                    FillMissingPlatforms(library);
+                    result.Warnings.AddRange(library.ScanWarnings);
                     result.Libraries.Add(library.Name);
-                    logger.Info($"Imported {library.LastScan.Count} installed games from {library.Name}.");
+                    logger.Info($"Imported {library.LastScan.Count} games from {library.Name}.");
                 }
                 catch (OperationCanceledException)
                 {
@@ -77,7 +89,7 @@ namespace Playnite.Libraries
 
         private int MarkMissingUninstalled(LocalLibraryPlugin library)
         {
-            var present = new HashSet<string>(library.LastScan.Select(a => a.GameId));
+            var present = new HashSet<string>(library.LastScan.Where(a => a.IsInstalled).Select(a => a.GameId));
             var count = 0;
             using (database.BufferedUpdate())
             {
@@ -91,6 +103,47 @@ namespace Playnite.Libraries
 
             return count;
         }
+
+        /// <summary>
+        /// Games added before they were installed (owned, from an online list) have no
+        /// platform; take it from the scan once they are installed. Upstream's import
+        /// only updates install state and folder on existing games.
+        /// </summary>
+        private void FillMissingPlatforms(LocalLibraryPlugin library)
+        {
+            var scanned = library.LastScan.Where(a => a.IsInstalled && a.Platforms?.Count > 0).ToDictionary(a => a.GameId, a => a);
+            using (database.BufferedUpdate())
+            {
+                foreach (var game in database.Games.Where(a => a.PluginId == library.Id && !a.PlatformIds.HasItems() && scanned.ContainsKey(a.GameId)).ToList())
+                {
+                    game.PlatformIds = database.Platforms.Add(scanned[game.GameId].Platforms.ToList()).Select(a => a.Id).ToList();
+                    database.Games.Update(game);
+                }
+            }
+        }
+
+        /// <summary>Re-scans the one library a game belongs to (after it was installed or removed).</summary>
+        public LibraryImportResult ImportLibrary(Guid pluginId, CancellationToken cancelToken = default)
+        {
+            var result = new LibraryImportResult();
+            var library = Libraries.FirstOrDefault(a => a.Id == pluginId);
+            if (library == null || !library.IsAvailable)
+            {
+                return result;
+            }
+
+            result.Added += database.ImportGames(library, cancelToken, playtimeMode()).Count;
+            result.Uninstalled += MarkMissingUninstalled(library);
+            FillMissingPlatforms(library);
+            result.Libraries.Add(library.Name);
+            return result;
+        }
+
+        public LocalLibraryPlugin GetLibrary(Game game) => game == null ? null : Libraries.FirstOrDefault(a => a.Id == game.PluginId);
+
+        public bool CanInstall(Game game) => GetLibrary(game)?.CanInstall(game) == true;
+
+        public bool CanUninstall(Game game) => GetLibrary(game)?.CanUninstall(game) == true;
 
         /// <summary>The library play controller for a game with no play action of its own.</summary>
         public AutomaticPlayController GetPlayController(Game game)

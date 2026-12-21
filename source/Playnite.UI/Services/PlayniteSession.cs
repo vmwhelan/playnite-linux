@@ -4,6 +4,7 @@ using Playnite.Libraries;
 using Playnite.SDK;
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 
 namespace Playnite.UI.Services
@@ -19,6 +20,7 @@ namespace Playnite.UI.Services
         public LibraryService Library { get; private set; }
         public GameLauncher Launcher { get; private set; }
         public LibraryImporter Importer { get; private set; }
+        public GameInstaller Installer { get; private set; }
 
         private PlayniteSession(ApplicationMode mode) : base(mode)
         {
@@ -65,8 +67,18 @@ namespace Playnite.UI.Services
             SDK.Models.Game.DatabaseReference = session.Database;
 
             session.Library = new LibraryService(session.Database);
-            session.Importer = new LibraryImporter(session.Database, LibraryImporter.CreateDefaultLibraries(), () => settings.PlaytimeImportMode);
+            settings.Linux.Apply();
+            session.Importer = new LibraryImporter(session.Database, LibraryImporter.CreateDefaultLibraries(), () => settings.PlaytimeImportMode)
+            {
+                IsEnabled = id => settings.Linux.IsLibraryEnabled(id)
+            };
+            foreach (var steam in session.Importer.Libraries.OfType<SteamLibrary>())
+            {
+                steam.ApiKey = () => settings.Linux.SteamApiKey;
+            }
+
             session.Launcher = new GameLauncher(session.Database, session.Importer);
+            session.Installer = new GameInstaller(session.Database, session.Importer);
             return session;
         }
 

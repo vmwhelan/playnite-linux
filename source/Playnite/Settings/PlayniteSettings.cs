@@ -1977,6 +1977,18 @@ namespace Playnite
             }
         }
 
+        // Linux port: Proton/Wine runner, enabled libraries and other Linux-only options.
+        private Playnite.Linux.LinuxSettings linux = new Playnite.Linux.LinuxSettings();
+        public Playnite.Linux.LinuxSettings Linux
+        {
+            get => linux;
+            set
+            {
+                linux = value ?? new Playnite.Linux.LinuxSettings();
+                OnPropertyChanged();
+            }
+        }
+
         private bool useCompositionWebViewRenderer = false;
         public bool UseCompositionWebViewRenderer
         {

@@ -220,6 +220,101 @@ namespace Playnite.Tests.Linux
                 Assert.AreEqual(4, db.Games.Count);
             }
         }
+
+        private const string OwnedJson = @"{""response"":{""game_count"":4,""games"":[
+            {""appid"":10,""name"":""Native Game"",""playtime_forever"":5},
+            {""appid"":500,""name"":""Owned Game "",""playtime_forever"":120,""rtime_last_played"":1700000000},
+            {""appid"":1493710,""name"":""Proton Experimental"",""playtime_forever"":0},
+            {""appid"":600,""name"":""Never Played"",""playtime_forever"":0,""rtime_last_played"":0}]}}";
+
+        [Test]
+        public void ListsOwnedGamesWithApiKey()
+        {
+            using (var temp = TempDirectory.Create())
+            {
+                var root = CreateFakeSteam(Path.Combine(temp.TempPath, "Steam"), Path.Combine(temp.TempPath, "Library2"));
+                string requested = null;
+                var steam = new SteamLibrary(root) { HttpGet = url => { requested = url; return OwnedJson; } };
+
+                // No key: no request at all.
+                Assert.AreEqual(4, steam.GetGames(new LibraryGetGamesArgs()).Count());
+                Assert.IsNull(requested);
+
+                steam.ApiKey = () => "KEY 1";
+                var all = steam.GetGames(new LibraryGetGamesArgs()).ToList();
+                StringAssert.Contains("key=KEY%201", requested);
+                StringAssert.Contains("steamid=76561197960265851", requested); // userdata/123
+                Assert.AreEqual(6, all.Count, "installed games plus owned ones, no tool, no duplicate");
+                Assert.IsTrue(all.Single(a => a.GameId == "10").IsInstalled);
+
+                var owned = all.Single(a => a.GameId == "500");
+                Assert.IsFalse(owned.IsInstalled);
+                Assert.AreEqual("Owned Game", owned.Name);
+                Assert.AreEqual(120UL * 60, owned.Playtime);
+                Assert.AreEqual(DateTimeOffset.FromUnixTimeSeconds(1700000000).LocalDateTime, owned.LastActivity);
+                Assert.IsNull(all.Single(a => a.GameId == "600").LastActivity);
+                CollectionAssert.IsEmpty(steam.ScanWarnings);
+
+                // A failing request keeps the installed games and reports a warning.
+                steam.HttpGet = _ => throw new UnauthorizedAccessException("Steam rejected the Web API key.");
+                Assert.AreEqual(4, steam.GetGames(new LibraryGetGamesArgs()).Count());
+                StringAssert.Contains("rejected", steam.ScanWarnings.Single());
+
+                // Private profile: empty response.
+                steam.HttpGet = _ => @"{""response"":{}}";
+                Assert.AreEqual(4, steam.GetGames(new LibraryGetGamesArgs()).Count());
+                StringAssert.Contains("private", steam.ScanWarnings.Single());
+            }
+        }
+
+        [Test]
+        public void InstallsThroughSteamAndNoticesWhenDone()
+        {
+            using (var temp = TempDirectory.Create())
+            using (var db = new GameDatabase(Path.Combine(temp.TempPath, "db")))
+            {
+                db.OpenDatabase();
+                var root = CreateFakeSteam(Path.Combine(temp.TempPath, "Steam"), Path.Combine(temp.TempPath, "Library2"));
+                var steam = new SteamLibrary(root) { ApiKey = () => "key", HttpGet = _ => OwnedJson };
+                var importer = new LibraryImporter(db, new LocalLibraryPlugin[] { steam }, () => PlaytimeImportMode.Always);
+                var result = importer.ImportAll();
+                Assert.AreEqual(6, result.Added);
+
+                var owned = db.Games.Single(a => a.GameId == "500");
+                Assert.IsFalse(owned.IsInstalled);
+                CollectionAssert.IsEmpty(owned.PlatformIds ?? new System.Collections.Generic.List<Guid>());
+                Assert.IsTrue(importer.CanInstall(owned));
+                Assert.IsFalse(importer.CanUninstall(owned));
+                Assert.IsNull(importer.GetPlayController(owned));
+                Assert.AreEqual(false, steam.IsGameInstalled(owned));
+
+                var shortcut = db.Games.Single(a => a.Name == "Shortcut Game");
+                Assert.IsTrue(SteamLibrary.IsShortcutId(shortcut.GameId));
+                Assert.IsFalse(importer.CanUninstall(shortcut), "Steam can't uninstall a non-Steam shortcut");
+                Assert.IsNull(steam.IsGameInstalled(shortcut));
+                Assert.IsTrue(importer.CanUninstall(db.Games.Single(a => a.GameId == "10")));
+
+                // Steam starts downloading: manifest without the installed flag.
+                var main = Path.Combine(root, "steamapps");
+                WriteManifest(main, "500", "Owned Game", "OwnedGame", flags: 1026);
+                Assert.AreEqual(false, steam.IsGameInstalled(owned));
+                WriteManifest(main, "500", "Owned Game", "OwnedGame");
+                Assert.AreEqual(true, steam.IsGameInstalled(owned));
+
+                importer.ImportLibrary(SteamLibrary.PluginId);
+                owned = db.Games[owned.Id];
+                Assert.IsTrue(owned.IsInstalled);
+                Assert.AreEqual(Path.Combine(main, "common", "OwnedGame"), owned.InstallDirectory);
+                Assert.AreEqual("PC (Windows)", db.Platforms[owned.PlatformIds.Single()].Name, "platform filled in once installed");
+                Assert.IsNotNull(importer.GetPlayController(owned));
+
+                // Uninstalled in Steam again: back to not installed, still in the library.
+                File.Delete(Path.Combine(main, "appmanifest_500.acf"));
+                Assert.AreEqual(false, steam.IsGameInstalled(owned));
+                importer.ImportLibrary(SteamLibrary.PluginId);
+                Assert.IsFalse(db.Games[owned.Id].IsInstalled);
+            }
+        }
     }
 
     [TestFixture]

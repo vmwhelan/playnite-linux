@@ -42,7 +42,17 @@ namespace Playnite.UI.ViewModels
         public bool IsInstalled => Game.IsInstalled;
         public bool IsRunning => Game.IsRunning;
         public bool IsLaunching => Game.IsLaunching;
-        public bool CanStopTracking => Game.IsLaunching || Game.IsRunning;
+        public bool IsInstalling => Game.IsInstalling;
+        public bool IsUninstalling => Game.IsUninstalling;
+        public bool IsBusy => Game.IsLaunching || Game.IsRunning || Game.IsInstalling || Game.IsUninstalling;
+        public bool CanStopTracking => IsBusy;
+        public string StopText => Game.IsInstalling || Game.IsUninstalling ? "Stop waiting" : "Stop tracking";
+
+        /// <summary>Label of the main button: Play for installed (or self-added) games, Install otherwise.</summary>
+        public string PrimaryActionText =>
+            Game.IsInstalling ? "Installing…" :
+            Game.IsUninstalling ? "Uninstalling…" :
+            Game.IsInstalled || !IsLibraryGame ? "Play" : "Install";
         public bool IsLibraryGame => Game.PluginId != Guid.Empty;
         public bool HasCover => Cover != null;
         public string Initials => string.Concat(Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(a => char.ToUpperInvariant(a[0])));
@@ -69,6 +79,8 @@ namespace Playnite.UI.ViewModels
         public string LastPlayedText => Game.LastActivity?.ToString("d") ?? "Never";
 
         public string StateText =>
+            Game.IsInstalling ? $"Installing through {Source}. Playnite notices when it's done." :
+            Game.IsUninstalling ? $"Uninstalling through {Source}. Playnite notices when it's done." :
             Game.IsLaunching ? ResourceProvider.GetString(LOC.GameLaunching) :
             Game.IsRunning ? ResourceProvider.GetString(LOC.GameRunning) :
             Game.IsInstalled ? ResourceProvider.GetString(LOC.GameIsInstalledTitle) : "Not installed";

@@ -34,7 +34,9 @@ namespace Playnite.Linux
         /// PROTONPATH passed to umu-run: a Proton directory, or "GE-Proton" to let umu
         /// download and update the latest Proton GE itself.
         /// </summary>
-        public static string ProtonPath { get; set; } = "GE-Proton";
+        public static string ProtonPath { get; set; } = DefaultProtonPath;
+
+        public const string DefaultProtonPath = "GE-Proton";
 
         public static bool IsWindowsProgram(string path)
         {

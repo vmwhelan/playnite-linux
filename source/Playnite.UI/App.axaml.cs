@@ -36,9 +36,11 @@ namespace Playnite.UI
                 lifetime = desktop;
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 session = PlayniteSession.Start(StartupOptions.Current, new AvaloniaSynchronizationContext());
-                library = new LibraryViewModel(session.Library, session.Launcher, session.Importer);
+                library = new LibraryViewModel(session.Library, session.Launcher, session.Importer, session.Installer);
                 controllers = new ControllerService();
                 controllers.ButtonPressed += OnControllerButton;
+                session.Launcher.GameStarted += game => Dispatcher.UIThread.Post(OnGameStarted);
+                session.Launcher.GameStopped += (game, _) => Dispatcher.UIThread.Post(OnGameStopped);
                 ConfigurePlatformHooks();
 
                 if (session.Mode == ApplicationMode.Fullscreen)
@@ -114,6 +116,72 @@ namespace Playnite.UI
             }
         }
 
+        public SettingsViewModel CreateSettings() => new SettingsViewModel(session.AppSettings, session.Importer, session.Database);
+
+        private WindowState stateBeforeGame = WindowState.Normal;
+        private bool minimizedForGame;
+
+        /// <summary>Upstream's "after launch" options: minimize or close Playnite once a game runs.</summary>
+        private void OnGameStarted()
+        {
+            var settings = session.AppSettings;
+            if (currentWindow is FullscreenWindow)
+            {
+                if (settings.Fullscreen.MinimizeAfterGameStartup)
+                {
+                    MinimizeForGame();
+                }
+            }
+            else if (settings.AfterLaunch == AfterLaunchOptions.Minimize)
+            {
+                MinimizeForGame();
+            }
+            else if (settings.AfterLaunch == AfterLaunchOptions.Close)
+            {
+                Exit();
+            }
+        }
+
+        private void OnGameStopped()
+        {
+            if (session.Launcher.ActiveCount > 0)
+            {
+                return; // another game is still running
+            }
+
+            var afterClose = session.AppSettings.AfterGameClose;
+            if (currentWindow is not FullscreenWindow && afterClose == AfterGameCloseOptions.Exit)
+            {
+                Exit();
+            }
+            else if (minimizedForGame && (currentWindow is FullscreenWindow || afterClose != AfterGameCloseOptions.None))
+            {
+                RestoreAfterGame();
+            }
+        }
+
+        private void MinimizeForGame()
+        {
+            if (currentWindow == null || currentWindow.WindowState == WindowState.Minimized)
+            {
+                return;
+            }
+
+            stateBeforeGame = currentWindow.WindowState;
+            currentWindow.WindowState = WindowState.Minimized;
+            minimizedForGame = true;
+        }
+
+        private void RestoreAfterGame()
+        {
+            minimizedForGame = false;
+            if (currentWindow != null && currentWindow.WindowState == WindowState.Minimized)
+            {
+                currentWindow.WindowState = currentWindow is FullscreenWindow ? WindowState.FullScreen : stateBeforeGame;
+                currentWindow.Activate();
+            }
+        }
+
         public void SwitchToDesktop()
         {
             session.SwitchMode(ApplicationMode.Desktop);
@@ -130,6 +198,7 @@ namespace Playnite.UI
 
         private void ReplaceWindow(Window window)
         {
+            minimizedForGame = false;
             var old = currentWindow;
             currentWindow = window;
             lifetime.MainWindow = window;

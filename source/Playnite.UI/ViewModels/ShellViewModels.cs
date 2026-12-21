@@ -5,6 +5,7 @@ using Playnite.SDK;
 using Playnite.SDK.Events;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 using ObservableObject = CommunityToolkit.Mvvm.ComponentModel.ObservableObject;
 
@@ -18,6 +19,8 @@ namespace Playnite.UI.ViewModels
         void SwitchToDesktop();
         void SwitchToFullscreen();
         void Exit();
+        /// <summary>A settings editor over the live settings; call Save on it when done.</summary>
+        SettingsViewModel CreateSettings();
     }
 
     public partial class DesktopViewModel : ObservableObject
@@ -34,6 +37,8 @@ namespace Playnite.UI.ViewModels
 
         [RelayCommand]
         private void OpenFullscreen() => shell.SwitchToFullscreen();
+
+        public SettingsViewModel CreateSettings() => shell.CreateSettings();
 
         [RelayCommand]
         private void Exit() => shell.Exit();
@@ -56,6 +61,15 @@ namespace Playnite.UI.ViewModels
         [ObservableProperty]
         private FullscreenMenuItem selectedMenuItem;
 
+        [ObservableProperty]
+        private SettingsViewModel settings;
+
+        [ObservableProperty]
+        private bool isSettingsOpen;
+
+        [ObservableProperty]
+        private ChoiceSetting selectedSetting;
+
         public FullscreenViewModel(LibraryViewModel library, IAppShell shell)
         {
             Library = library;
@@ -64,6 +78,7 @@ namespace Playnite.UI.ViewModels
             {
                 new(ResourceProvider.GetString(LOC.BackToDesktopMode), new RelayCommand(shell.SwitchToDesktop)),
                 new(ResourceProvider.GetString(LOC.MenuReloadLibrary), library.UpdateLibraryCommand),
+                new(ResourceProvider.GetString(LOC.SettingsLabel), new RelayCommand(OpenSettings)),
                 new(ResourceProvider.GetString(LOC.ExitAppLabel), new RelayCommand(shell.Exit)),
                 new(ResourceProvider.GetString(LOC.MenuSuspendSystem), new RelayCommand(() => Computer.Sleep())),
                 new(ResourceProvider.GetString(LOC.MenuRestartSystem), new RelayCommand(Computer.Restart)),
@@ -71,9 +86,51 @@ namespace Playnite.UI.ViewModels
             };
         }
 
+        public void OpenSettings()
+        {
+            Settings = shell.CreateSettings();
+            SelectedSetting = Settings.Items[0];
+            IsSettingsOpen = true;
+        }
+
+        public void CloseSettings()
+        {
+            IsSettingsOpen = false;
+            Settings?.Save();
+        }
+
         /// <summary>Handles a navigation input from controller or keyboard. Returns true if used.</summary>
         public bool HandleInput(ControllerInput input)
         {
+            if (IsSettingsOpen)
+            {
+                var items = Settings.Items;
+                var index = SelectedSetting == null ? 0 : items.ToList().IndexOf(SelectedSetting);
+                switch (input)
+                {
+                    case ControllerInput.DPadUp:
+                        SelectedSetting = items[Math.Max(0, index - 1)];
+                        return true;
+                    case ControllerInput.DPadDown:
+                        SelectedSetting = items[Math.Min(items.Count - 1, index + 1)];
+                        return true;
+                    case ControllerInput.DPadLeft:
+                        SelectedSetting?.Step(-1);
+                        return true;
+                    case ControllerInput.DPadRight:
+                    case ControllerInput.A:
+                        SelectedSetting?.Step(1);
+                        return true;
+                    case ControllerInput.B:
+                    case ControllerInput.Start:
+                    case ControllerInput.Guide:
+                        CloseSettings();
+                        return true;
+                }
+
+                return true;
+            }
+
             if (IsMenuOpen)
             {
                 var index = SelectedMenuItem == null ? 0 : MenuItems.IndexOf(SelectedMenuItem);
