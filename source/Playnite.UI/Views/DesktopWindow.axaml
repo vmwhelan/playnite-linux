@@ -205,13 +205,13 @@
         </DockPanel>
       </Border>
 
-      <!-- Left sidebar, as upstream: the library view (and statistics, once there is one) -->
+      <!-- Left sidebar, as upstream: library and statistics -->
       <Border DockPanel.Dock="Left" Width="46" Background="#40000000" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0">
         <StackPanel>
-          <ToggleButton Classes="side" IsChecked="True" ToolTip.Tip="Library">
+          <ToggleButton Classes="side" IsChecked="{Binding IsLibraryVisible, Mode=OneWay}" Command="{Binding ShowLibraryViewCommand}" ToolTip.Tip="Library">
             <TextBlock Classes="icon" Text="&#xef65;" FontSize="22" />
           </ToggleButton>
-          <ToggleButton Classes="side" IsEnabled="False" ToolTip.Tip="Statistics (not available yet)" ToolTip.ShowOnDisabled="True">
+          <ToggleButton Classes="side" IsChecked="{Binding IsStatisticsVisible, Mode=OneWay}" Command="{Binding ShowStatisticsViewCommand}" ToolTip.Tip="Statistics">
             <TextBlock Classes="icon" Text="&#xe983;" FontSize="22" />
           </ToggleButton>
         </StackPanel>
@@ -228,8 +228,13 @@
       </Border>
 
       <!-- Explorer panel: pick a field, click a value to show only those games -->
-      <Border DockPanel.Dock="Left" Width="240" IsVisible="{Binding IsExplorerVisible}"
-              Background="#990A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0">
+      <Border DockPanel.Dock="Left" Width="240" Background="#990A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0">
+        <Border.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="IsExplorerVisible" />
+            <Binding Path="IsLibraryVisible" />
+          </MultiBinding>
+        </Border.IsVisible>
         <DockPanel>
           <ComboBox DockPanel.Dock="Top" Margin="10,10,10,6" HorizontalAlignment="Stretch"
                     ItemsSource="{Binding Library.Filters.Groups}" SelectedItem="{Binding ExplorerGroup}">
@@ -264,8 +269,13 @@
       </Border>
 
       <!-- Filter panel -->
-      <Border DockPanel.Dock="Right" Width="270" IsVisible="{Binding IsFilterPanelVisible}"
-              Background="#990A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="1,0,0,0">
+      <Border DockPanel.Dock="Right" Width="270" Background="#990A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="1,0,0,0">
+        <Border.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="IsFilterPanelVisible" />
+            <Binding Path="IsLibraryVisible" />
+          </MultiBinding>
+        </Border.IsVisible>
         <DockPanel DataContext="{Binding Library.Filters}" x:DataType="vm:LibraryFilters">
           <DockPanel DockPanel.Dock="Top" Margin="16,12,12,8">
             <Button DockPanel.Dock="Right" Content="Clear" Padding="10,3" Command="{Binding ClearCommand}" IsEnabled="{Binding IsActive}" />
@@ -309,6 +319,12 @@
       </Border>
 
       <Panel>
+      <!-- Statistics (left sidebar) -->
+      <Panel IsVisible="{Binding IsStatisticsVisible}">
+        <views:StatisticsView DataContext="{Binding Statistics}" />
+      </Panel>
+
+      <Panel IsVisible="{Binding IsLibraryVisible}">
         <!-- Empty library -->
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="460"
                     IsVisible="{Binding Library.IsEmpty}">
@@ -431,23 +447,21 @@
           </ListBox>
         </DockPanel>
 
-        <!-- List view: a table -->
-        <DockPanel IsVisible="{Binding IsListView}">
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,190,120,110,110,110" Margin="26,10,26,4">
-            <Button Classes="header" Content="Name" Click="OnSortHeader" Tag="Name" />
-            <TextBlock Grid.Column="1" Text="Platform" Classes="label" />
-            <TextBlock Grid.Column="2" Text="Library" Classes="label" />
-            <Button Grid.Column="3" Classes="header" Content="Time played" Click="OnSortHeader" Tag="Playtime" />
-            <Button Grid.Column="4" Classes="header" Content="Last played" Click="OnSortHeader" Tag="LastPlayed" />
-            <Button Grid.Column="5" Classes="header" Content="Added" Click="OnSortHeader" Tag="RecentlyAdded" />
-          </Grid>
-          <ListBox x:Name="GameTable" Classes="games" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}" Padding="12,0">
-            <ListBox.Styles>
-              <Style Selector="ListBoxItem">
-                <Setter Property="Padding" Value="14,6" />
-              </Style>
-            </ListBox.Styles>
-            <ListBox.DataTemplates>
+        <!-- List view: a table with upstream's columns (right-click a header to choose them) -->
+        <ScrollViewer IsVisible="{Binding IsListView}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" x:Name="TableScroller" SizeChanged="OnTableScrollerSize">
+          <DockPanel x:Name="TablePanel" Margin="12,0,0,0">
+            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1" Margin="0,6,0,0">
+              <views:GameTableHeader x:Name="TableHeader" HorizontalAlignment="Left" Margin="14,0,0,0"
+                                     Columns="{Binding ListColumns}" Library="{Binding Library}" />
+            </Border>
+            <ListBox x:Name="GameTable" Classes="games" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                  <Setter Property="Padding" Value="14,0" />
+                  <Setter Property="Height" Value="30" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.DataTemplates>
                 <DataTemplate x:DataType="vm:GameGroupHeader">
                   <Button Classes="groupheader" Click="OnGroupHeader" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -458,23 +472,14 @@
                   </Button>
                 </DataTemplate>
 
-              <DataTemplate x:DataType="vm:GameViewModel">
-                <Grid ColumnDefinitions="*,190,120,110,110,110" Background="Transparent">
-                  <StackPanel Orientation="Horizontal" Spacing="8" Classes.notinstalled="{Binding !IsInstalled}">
-                    <Image Source="{Binding Icon}" Width="20" Height="20" RenderOptions.BitmapInterpolationMode="HighQuality" VerticalAlignment="Center" />
-                    <TextBlock Text="★" Foreground="#FFD166" IsVisible="{Binding IsFavorite}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <TextBlock Grid.Column="1" Text="{Binding Platforms}" Classes="dim" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="2" Text="{Binding Source}" Classes="dim" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="3" Text="{Binding PlaytimeText}" Classes="dim" />
-                  <TextBlock Grid.Column="4" Text="{Binding LastPlayedText}" Classes="dim" />
-                  <TextBlock Grid.Column="5" Text="{Binding AddedText}" Classes="dim" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.DataTemplates>
-          </ListBox>
-        </DockPanel>
+                <DataTemplate x:DataType="vm:GameViewModel">
+                  <views:GameRow HorizontalAlignment="Left" Columns="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).ListColumns}" />
+                </DataTemplate>
+              </ListBox.DataTemplates>
+            </ListBox>
+          </DockPanel>
+        </ScrollViewer>
+      </Panel>
       </Panel>
     </DockPanel>
   </Panel>

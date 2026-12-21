@@ -49,7 +49,11 @@ Early. What works today:
 
   Fullscreen mode has its own controller-friendly settings list.
 - **Desktop mode**: laid out like upstream's default theme (same colors, blurred
-  game background): Details, Grid and List views, a filter panel (installed,
+  game background): Details, Grid and List views (the list has upstream's
+  columns: right-click a header to pick them, drag edges to resize, drag headers
+  to reorder, click to sort; they're kept in `config.json` as upstream does),
+  a statistics page (overview, most played, completion status, libraries, also
+  for one genre/platform/...), a filter panel (installed,
   favorites, hidden, library, platform, genre, developer, publisher, category,
   features, tags, completion), search and sort, grouping (by library, source,
   platform, genre, year, last played, time played, score, install drive and
@@ -105,7 +109,7 @@ Early. What works today:
   Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
 
 Not yet: more metadata sources (SteamGridDB, PCGamingWiki, HowLongToBeat), Bottles, themes,
-statistics, the addon browser.
+the addon browser.
 
 ## Build and run
 

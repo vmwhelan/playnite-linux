@@ -1,0 +1,186 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Playnite.UI.ViewModels"
+             x:Class="Playnite.UI.Views.StatisticsView"
+             x:DataType="vm:StatisticsViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="#660A0E1E" />
+      <Setter Property="BorderBrush" Value="#30FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="16,12" />
+      <Setter Property="Margin" Value="0,0,16,16" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="MaxHeight" Value="340" />
+    </Style>
+    <Style Selector="TextBlock.cardtitle">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+    <Style Selector="TextBlock.num">
+      <Setter Property="TextAlignment" Value="Right" />
+    </Style>
+    <Style Selector="Border.section">
+      <Setter Property="BorderBrush" Value="#30FFFFFF" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Margin" Value="0,8,16,14" />
+      <Setter Property="Padding" Value="0,0,0,6" />
+    </Style>
+    <Style Selector="Border.section > TextBlock">
+      <Setter Property="FontSize" Value="17" />
+    </Style>
+    <Style Selector="Button.gamelink">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.gamelink:pointerover TextBlock.gamename">
+      <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.DataTemplates>
+    <!-- One set of statistics: overview, most played, completion status, libraries -->
+    <DataTemplate x:DataType="vm:GameStats">
+      <WrapPanel Orientation="Horizontal">
+        <Border Classes="card">
+          <StackPanel MinWidth="240">
+            <TextBlock Classes="cardtitle" Text="Overview" />
+            <Grid ColumnDefinitions="*,Auto,56" RowDefinitions="Auto,Auto,Auto,Auto,Auto,16,Auto,Auto,16,Auto" RowSpacing="5" ColumnSpacing="12">
+              <TextBlock Text="All" />
+              <TextBlock Grid.Column="1" Classes="num" Text="{Binding TotalCount}" />
+              <TextBlock Grid.Row="1" Text="Installed" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Classes="num" Text="{Binding Installed.ValueText}" />
+              <TextBlock Grid.Row="1" Grid.Column="2" Classes="num dim" Text="{Binding Installed.PercentageText}" />
+              <TextBlock Grid.Row="2" Text="Uninstalled" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Classes="num" Text="{Binding NotInstalled.ValueText}" />
+              <TextBlock Grid.Row="2" Grid.Column="2" Classes="num dim" Text="{Binding NotInstalled.PercentageText}" />
+              <TextBlock Grid.Row="3" Text="Hidden" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Classes="num" Text="{Binding Hidden.ValueText}" />
+              <TextBlock Grid.Row="3" Grid.Column="2" Classes="num dim" Text="{Binding Hidden.PercentageText}" />
+              <TextBlock Grid.Row="4" Text="Favorite" />
+              <TextBlock Grid.Row="4" Grid.Column="1" Classes="num" Text="{Binding Favorite.ValueText}" />
+              <TextBlock Grid.Row="4" Grid.Column="2" Classes="num dim" Text="{Binding Favorite.PercentageText}" />
+              <TextBlock Grid.Row="6" Text="Total play time" />
+              <TextBlock Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Classes="num" Text="{Binding TotalPlayTime}" />
+              <TextBlock Grid.Row="7" Text="Average play time" />
+              <TextBlock Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="2" Classes="num" Text="{Binding AveragePlayTime}" />
+              <TextBlock Grid.Row="9" Text="Total install size" />
+              <TextBlock Grid.Row="9" Grid.Column="1" Grid.ColumnSpan="2" Classes="num" Text="{Binding TotalInstallSize}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Width="400">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="cardtitle" Text="Most played" />
+            <TextBlock DockPanel.Dock="Top" Classes="dim" Text="No play time recorded yet." IsVisible="{Binding !HasTopPlayed}" />
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding TopPlayed}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StatItem">
+                    <Button Classes="gamelink" Click="OnGame" Margin="0,0,12,8" ToolTip.Tip="Show in the library">
+                      <StackPanel Spacing="3">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Classes="dim" Text="{Binding PercentageText}" Margin="12,0,0,0" />
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" />
+                          <TextBlock Classes="gamename" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                        </DockPanel>
+                        <ProgressBar Value="{Binding Percentage}" Maximum="100" Height="4" MinHeight="4" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+
+        <Border Classes="card" Width="300">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="cardtitle" Text="Completion status" />
+            <TextBlock DockPanel.Dock="Top" Classes="dim" Text="No game has a completion status." IsVisible="{Binding !HasCompletionStates}" TextWrapping="Wrap" />
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding CompletionStates}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StatItem">
+                    <StackPanel Spacing="3" Margin="0,0,12,8">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Classes="dim" Text="{Binding PercentageText}" Margin="12,0,0,0" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                      <ProgressBar Value="{Binding Percentage}" Maximum="100" Height="4" MinHeight="4" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+
+        <Border Classes="card" Width="300">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="cardtitle" Text="Library" />
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding Libraries}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StatItem">
+                    <StackPanel Spacing="3" Margin="0,0,12,8">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Classes="dim" Text="{Binding PercentageText}" Margin="12,0,0,0" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                      <ProgressBar Value="{Binding Percentage}" Maximum="100" Height="4" MinHeight="4" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </WrapPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <ScrollViewer>
+    <StackPanel Margin="24,16,8,24">
+      <DockPanel Margin="0,0,16,16">
+        <CheckBox DockPanel.Dock="Right" Content="Include hidden games" IsChecked="{Binding IncludeHidden}" VerticalAlignment="Center" />
+        <TextBlock Text="Statistics" FontSize="24" VerticalAlignment="Center" />
+      </DockPanel>
+
+      <Border Classes="section"><TextBlock Text="All games" /></Border>
+      <ContentControl Content="{Binding GlobalStats}" />
+
+      <Border Classes="section"><TextBlock Text="Filtered" /></Border>
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,14">
+            <TextBlock Text="Only games with" VerticalAlignment="Center" Classes="dim" />
+            <ComboBox ItemsSource="{Binding FilterFields.Groups}" SelectedItem="{Binding SelectedField}" PlaceholderText="Choose a field" MinWidth="180">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:FilterGroup">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox ItemsSource="{Binding SelectedField.Options, FallbackValue={x:Null}}" SelectedItem="{Binding SelectedValue}"
+                      PlaceholderText="Choose a value" MinWidth="240" MaxDropDownHeight="420" IsEnabled="{Binding SelectedField, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:FilterOption">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <ContentControl Content="{Binding FilteredStats}" />
+        </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,4 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui"
+        xmlns:views="using:Playnite.UI.Views"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Styles.Resources>
     <!-- Colors of upstream Playnite's default desktop theme. -->
@@ -158,5 +159,18 @@
   </Style>
   <Style Selector="ToggleButton.side:checked TextBlock.icon">
     <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+  </Style>
+
+  <!-- List view headers -->
+  <Style Selector="Border.colheader">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="#38FFFFFF" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+  </Style>
+  <Style Selector="Border.colheader:pointerover">
+    <Setter Property="Background" Value="#18FFFFFF" />
+  </Style>
+  <Style Selector="views|GameRow.notinstalled TextBlock">
+    <Setter Property="Opacity" Value="0.6" />
   </Style>
 </Styles>

@@ -128,18 +128,17 @@ namespace Playnite.UI.ViewModels
         public DateTime? LastActivity => Game.LastActivity;
         public DateTime? Added => Game.Added;
 
-        public string PlaytimeText
-        {
-            get
-            {
-                var time = TimeSpan.FromSeconds(Game.Playtime);
-                if (time.TotalMinutes < 1)
-                {
-                    return "Not played";
-                }
+        public string PlaytimeText => FormatPlaytime(Game.Playtime);
 
-                return time.TotalHours >= 1 ? $"{(int)time.TotalHours} h {time.Minutes} min" : $"{time.Minutes} min";
+        public static string FormatPlaytime(ulong seconds)
+        {
+            var time = TimeSpan.FromSeconds(seconds);
+            if (time.TotalMinutes < 1)
+            {
+                return "Not played";
             }
+
+            return time.TotalHours >= 1 ? $"{(int)time.TotalHours} h {time.Minutes} min" : $"{time.Minutes} min";
         }
 
         public string LastPlayedText => Game.LastActivity?.ToString("d") ?? "Never";
@@ -192,7 +191,8 @@ namespace Playnite.UI.ViewModels
                     items?.Where(a => a != null).Select(a => new DetailValue(a.Name, group, a.Id)).ToArray() ?? System.Array.Empty<DetailValue>();
 
                 Add(V.PlayTime, "Time Played", Text(Game.Playtime > 0 ? PlaytimeText : "Not Played"));
-                Add(V.LastPlayed, "Recent Activity", Text(RecentActivityText));
+                Add(V.LastPlayed, "Last Played", Text(LastPlayedRelativeText));
+                Add(V.RecentActivity, "Recent Activity", Text(RecentActivityText));
                 Add(V.PlayTime, "Play Count", Text(Game.PlayCount > 0 ? Game.PlayCount.ToString() : null));
                 Add(V.InstallDirectory, "Installation Folder",
                     Game.IsInstalled && !Game.InstallDirectory.IsNullOrWhiteSpace() ? new DetailValue(Game.InstallDirectory, Folder: Game.InstallDirectory) : null);
@@ -220,22 +220,87 @@ namespace Playnite.UI.ViewModels
             }
         }
 
-        /// <summary>Upstream's "Recent Activity": Today, Yesterday, or the date.</summary>
-        public string RecentActivityText
-        {
-            get
-            {
-                if (Game.LastActivity is not System.DateTime last)
-                {
-                    return "Never";
-                }
+        /// <summary>Upstream's "Recent Activity": the later of last played and added, as Today, Yesterday or the date.</summary>
+        public string RecentActivityText => RelativeDate(Game.RecentActivity) ?? string.Empty;
 
-                var days = (System.DateTime.Today - last.Date).TotalDays;
-                return days <= 0 ? "Today" : days == 1 ? "Yesterday" : last.ToString("d");
+        /// <summary>Last played as upstream shows it: Today, Yesterday, the date, or Never.</summary>
+        public string LastPlayedRelativeText => RelativeDate(Game.LastActivity) ?? "Never";
+
+        private static string RelativeDate(System.DateTime? date)
+        {
+            if (date is not System.DateTime value)
+            {
+                return null;
             }
+
+            var days = (System.DateTime.Today - value.Date).TotalDays;
+            return days <= 0 ? "Today" : days == 1 ? "Yesterday" : value.ToString("d");
         }
 
         public string ReleaseDateText => Game.ReleaseDate?.ToString() ?? string.Empty;
+
+        /// <summary>Names libraries by plugin id; set by the library view model.</summary>
+        public static Func<Guid, string> LibraryNameLookup { get; set; } = _ => string.Empty;
+
+        public string LibraryNameText => LibraryNameLookup(Game.PluginId);
+
+        /// <summary>What the list view shows in a column, as upstream's list view does.</summary>
+        public string FieldText(LibrarySort field) => field switch
+        {
+            LibrarySort.Name => Name,
+            LibrarySort.Platform => Platforms,
+            LibrarySort.Library => LibraryNameText,
+            LibrarySort.Developer => Join(Game.Developers),
+            LibrarySort.Publisher => Join(Game.Publishers),
+            LibrarySort.ReleaseDate => ReleaseDateText,
+            LibrarySort.Genre => GenresText,
+            LibrarySort.Category => Join(Game.Categories),
+            LibrarySort.Features => Join(Game.Features),
+            LibrarySort.Tag => Join(Game.Tags),
+            LibrarySort.Installed => Game.IsInstalled ? "Installed" : "Uninstalled",
+            LibrarySort.InstallFolder => Game.InstallDirectory ?? string.Empty,
+            LibrarySort.InstallSize => InstallSizeText,
+            LibrarySort.RomPath => Game.Roms?.FirstOrDefault()?.Path ?? string.Empty,
+            LibrarySort.LastPlayed => LastPlayedRelativeText,
+            LibrarySort.RecentActivity => RecentActivityText,
+            LibrarySort.Playtime => Game.Playtime > 0 ? PlaytimeText : "Not Played",
+            LibrarySort.PlayCount => Game.PlayCount.ToString(),
+            LibrarySort.CompletionStatus => Game.CompletionStatus?.Name ?? string.Empty,
+            LibrarySort.Series => Join(Game.Series),
+            LibrarySort.Version => Game.Version ?? string.Empty,
+            LibrarySort.AgeRating => Join(Game.AgeRatings),
+            LibrarySort.Region => Join(Game.Regions),
+            LibrarySort.Source => Source,
+            LibrarySort.RecentlyAdded => AddedText,
+            LibrarySort.Modified => Game.Modified?.ToString("d") ?? string.Empty,
+            LibrarySort.UserScore => Game.UserScore?.ToString() ?? string.Empty,
+            LibrarySort.CriticScore => Game.CriticScore?.ToString() ?? string.Empty,
+            LibrarySort.CommunityScore => Game.CommunityScore?.ToString() ?? string.Empty,
+            _ => string.Empty
+        };
+
+        /// <summary>The value games are sorted by; null sorts last. Null for Name (sorted by sorting name).</summary>
+        public static Func<GameViewModel, IComparable> SortValue(LibrarySort field)
+        {
+            static IComparable TextOrNull(string text) => text.IsNullOrWhiteSpace() ? null : text;
+            return field switch
+            {
+                LibrarySort.Name => null,
+                LibrarySort.LastPlayed => a => a.Game.LastActivity,
+                LibrarySort.RecentActivity => a => a.Game.RecentActivity,
+                LibrarySort.Playtime => a => a.Game.Playtime,
+                LibrarySort.PlayCount => a => a.Game.PlayCount,
+                LibrarySort.RecentlyAdded => a => a.Game.Added,
+                LibrarySort.Modified => a => a.Game.Modified,
+                LibrarySort.ReleaseDate => a => a.Game.ReleaseDate,
+                LibrarySort.InstallSize => a => a.Game.InstallSize,
+                LibrarySort.Installed => a => a.Game.IsInstalled ? 0 : 1,
+                LibrarySort.UserScore => a => a.Game.UserScore,
+                LibrarySort.CriticScore => a => a.Game.CriticScore,
+                LibrarySort.CommunityScore => a => a.Game.CommunityScore,
+                _ => a => TextOrNull(a.FieldText(field))
+            };
+        }
 
         private static string Join<T>(System.Collections.Generic.IEnumerable<T> items) where T : DatabaseObject =>
             items == null ? string.Empty : string.Join(", ", items.Where(a => a != null).Select(a => a.Name));

@@ -16,23 +16,68 @@ using ObservableObject = CommunityToolkit.Mvvm.ComponentModel.ObservableObject;
 
 namespace Playnite.UI.ViewModels
 {
+    /// <summary>What the library is sorted by: upstream's sort fields (also the list view's columns).</summary>
     public enum LibrarySort
     {
         Name,
         LastPlayed,
         Playtime,
-        RecentlyAdded
+        RecentlyAdded,
+        Platform,
+        Library,
+        Developer,
+        Publisher,
+        ReleaseDate,
+        Genre,
+        Category,
+        Features,
+        Tag,
+        Installed,
+        InstallFolder,
+        InstallSize,
+        RomPath,
+        RecentActivity,
+        PlayCount,
+        CompletionStatus,
+        Series,
+        Version,
+        AgeRating,
+        Region,
+        Source,
+        Modified,
+        UserScore,
+        CriticScore,
+        CommunityScore
     }
 
     public static class LibrarySortNames
     {
-        public static readonly Avalonia.Data.Converters.FuncValueConverter<LibrarySort, string> Converter = new(sort => sort switch
+        public static readonly Avalonia.Data.Converters.FuncValueConverter<LibrarySort, string> Converter = new(Name);
+
+        public static string Name(LibrarySort sort) => sort switch
         {
             LibrarySort.LastPlayed => "Last played",
             LibrarySort.Playtime => "Time played",
-            LibrarySort.RecentlyAdded => "Recently added",
-            _ => "Name"
-        });
+            LibrarySort.RecentlyAdded => "Date added",
+            LibrarySort.ReleaseDate => "Release date",
+            LibrarySort.InstallFolder => "Installation folder",
+            LibrarySort.InstallSize => "Install size",
+            LibrarySort.RomPath => "Image, ROM or ISO path",
+            LibrarySort.RecentActivity => "Recent activity",
+            LibrarySort.PlayCount => "Play count",
+            LibrarySort.CompletionStatus => "Completion status",
+            LibrarySort.AgeRating => "Age rating",
+            LibrarySort.Modified => "Date modified",
+            LibrarySort.UserScore => "User score",
+            LibrarySort.CriticScore => "Critic score",
+            LibrarySort.CommunityScore => "Community score",
+            _ => sort.ToString()
+        };
+
+        /// <summary>Dates, counts and scores start with the largest; text starts at A.</summary>
+        public static bool DescendingByDefault(LibrarySort sort) => sort is LibrarySort.LastPlayed or LibrarySort.Playtime
+            or LibrarySort.RecentlyAdded or LibrarySort.RecentActivity or LibrarySort.PlayCount or LibrarySort.InstallSize
+            or LibrarySort.Modified or LibrarySort.UserScore or LibrarySort.CriticScore or LibrarySort.CommunityScore;
     }
 
     /// <summary>Search, filter and sort over the library, shared by desktop and fullscreen modes.</summary>
@@ -58,6 +103,34 @@ namespace Playnite.UI.ViewModels
         private Guid selectOnRefresh;
 
         public ObservableCollection<GameViewModel> Games { get; } = new();
+
+        /// <summary>Every game, whatever the search and filters.</summary>
+        public IReadOnlyList<GameViewModel> AllGames => library.Games;
+
+        public Playnite.Database.GameDatabase Database => library.Database;
+
+        /// <summary>Selects a game, clearing the search and filters if they hide it.</summary>
+        public void Reveal(GameViewModel game)
+        {
+            if (game == null)
+            {
+                return;
+            }
+
+            if (!Games.Contains(game))
+            {
+                SearchText = string.Empty;
+                Filters.Clear();
+                InstalledOnly = false;
+            }
+
+            if (!Games.Contains(game) && game.IsHidden)
+            {
+                Filters.Hidden = true;
+            }
+
+            SelectedGame = Games.FirstOrDefault(a => a.Id == game.Id);
+        }
 
         /// <summary>What the desktop lists show: games, with group headers when grouped.</summary>
         public ObservableCollection<object> DisplayItems { get; } = new();
@@ -129,8 +202,8 @@ namespace Playnite.UI.ViewModels
             this.importer = importer;
             this.installer = installer;
             Filters = new LibraryFilters(library.Database);
-            Grouping = new GameGrouping(library.Database, id =>
-                importer?.Libraries.FirstOrDefault(a => a.Id == id)?.Name ?? KnownLibraryName(id));
+            Grouping = new GameGrouping(library.Database, LibraryName);
+            GameViewModel.LibraryNameLookup = id => id == Guid.Empty ? "Playnite" : LibraryName(id) ?? string.Empty;
             Filters.Changed += Refresh;
             if (installer != null)
             {
@@ -150,9 +223,10 @@ namespace Playnite.UI.ViewModels
         partial void OnInstalledOnlyChanged(bool value) => Refresh();
         partial void OnSortChanged(LibrarySort value)
         {
-            if (SortDescending != (value != LibrarySort.Name))
+            var descending = LibrarySortNames.DescendingByDefault(value);
+            if (SortDescending != descending)
             {
-                SortDescending = value != LibrarySort.Name; // refreshes
+                SortDescending = descending; // refreshes
             }
             else
             {
@@ -187,6 +261,9 @@ namespace Playnite.UI.ViewModels
         }
 
         /// <summary>Names of upstream's libraries, for games from a library brought over from Windows.</summary>
+        /// <summary>The name of the library a game was imported from (upstream's Library column).</summary>
+        public string LibraryName(Guid id) => importer?.Libraries.FirstOrDefault(a => a.Id == id)?.Name ?? KnownLibraryName(id);
+
         private static string KnownLibraryName(Guid id)
         {
             var extension = BuiltinExtensions.GetExtensionFromId(id);
@@ -307,13 +384,17 @@ namespace Playnite.UI.ViewModels
             var byName = StringComparer.CurrentCultureIgnoreCase;
             IOrderedEnumerable<GameViewModel> Order<TKey>(Func<GameViewModel, TKey> key) =>
                 SortDescending ? query.OrderByDescending(key) : query.OrderBy(key);
-            query = Sort switch
+            if (Sort == LibrarySort.Name)
             {
-                LibrarySort.LastPlayed => Order(a => a.LastActivity ?? DateTime.MinValue).ThenBy(a => a.SortingName, byName),
-                LibrarySort.Playtime => Order(a => a.PlaytimeSeconds).ThenBy(a => a.SortingName, byName),
-                LibrarySort.RecentlyAdded => Order(a => a.Added ?? DateTime.MinValue).ThenBy(a => a.SortingName, byName),
-                _ => SortDescending ? query.OrderByDescending(a => a.SortingName, byName) : query.OrderBy(a => a.SortingName, byName)
-            };
+                query = SortDescending ? query.OrderByDescending(a => a.SortingName, byName) : query.OrderBy(a => a.SortingName, byName);
+            }
+            else if (GameViewModel.SortValue(Sort) is { } key)
+            {
+                // Games without the value go last either way, then by name.
+                query = query.OrderBy(a => key(a) == null ? 1 : 0)
+                    .ThenBy(key, SortDescending ? GameSortComparer.Descending : GameSortComparer.Ascending)
+                    .ThenBy(a => a.SortingName, byName);
+            }
 
             var selected = SelectedGame;
             var result = query.ToList();
@@ -666,6 +747,29 @@ namespace Playnite.UI.ViewModels
 
             var index = SelectedGame == null ? 0 : Games.IndexOf(SelectedGame) + offset;
             SelectedGame = Games[Math.Clamp(index, 0, Games.Count - 1)];
+        }
+    }
+
+    /// <summary>Compares sort values: text by culture, ignoring case; numbers and dates as themselves.</summary>
+    public sealed class GameSortComparer : IComparer<IComparable>
+    {
+        public static readonly GameSortComparer Ascending = new(false);
+        public static readonly GameSortComparer Descending = new(true);
+        private readonly bool descending;
+
+        private GameSortComparer(bool descending) => this.descending = descending;
+
+        public int Compare(IComparable x, IComparable y)
+        {
+            if (x == null || y == null)
+            {
+                return 0; // nulls are already ordered last
+            }
+
+            var result = x is string a && y is string b
+                ? StringComparer.CurrentCultureIgnoreCase.Compare(a, b)
+                : x.CompareTo(y);
+            return descending ? -result : result;
         }
     }
 }

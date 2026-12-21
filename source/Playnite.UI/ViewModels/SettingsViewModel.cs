@@ -503,7 +503,7 @@ namespace Playnite.UI.ViewModels
                 },
                 settings.PlaytimeImportMode, v => settings.PlaytimeImportMode = (PlaytimeImportMode)v);
             var downloadMetadata = Toggle(SectionLibrary, "Download metadata for new games",
-                "After a library update, get descriptions, genres and artwork from the Steam Store for games that have none.",
+                "After a library update, get descriptions, genres and artwork for new games that have none, from the sources in Settings › Metadata.",
                 settings.Linux.DownloadMetadataForNewGames, v => settings.Linux.DownloadMetadataForNewGames = v);
             var libraryToggles = libraries.Select(library =>
             {
@@ -603,6 +603,7 @@ namespace Playnite.UI.ViewModels
             Field("Library", () => visibility.Library, v => visibility.Library = v);
             Field("Time played", () => visibility.PlayTime, v => visibility.PlayTime = v);
             Field("Last played", () => visibility.LastPlayed, v => visibility.LastPlayed = v);
+            Field("Recent activity", () => visibility.RecentActivity, v => visibility.RecentActivity = v);
             Field("Completion status", () => visibility.CompletionStatus, v => visibility.CompletionStatus = v);
             Field("Platform", () => visibility.Platform, v => visibility.Platform = v);
             Field("Genres", () => visibility.Genres, v => visibility.Genres = v);

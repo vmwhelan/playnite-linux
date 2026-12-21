@@ -31,6 +31,9 @@ namespace Playnite.UI.ViewModels
 
         public LibraryViewModel Library { get; }
 
+        /// <summary>The list view's columns (shown, order, widths), kept in the settings.</summary>
+        public ListColumns ListColumns { get; }
+
         /// <summary>Details (list + overview), Grid (covers) or List (table), as in upstream.</summary>
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsDetailsView), nameof(IsGridView), nameof(IsListView))]
@@ -38,6 +41,39 @@ namespace Playnite.UI.ViewModels
 
         [ObservableProperty]
         private bool isFilterPanelVisible;
+
+        /// <summary>The statistics view (left sidebar) instead of the library.</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsLibraryVisible))]
+        private bool isStatisticsVisible;
+
+        public bool IsLibraryVisible => !IsStatisticsVisible;
+
+        private StatisticsViewModel statistics;
+
+        public StatisticsViewModel Statistics => statistics ??= new StatisticsViewModel(Library);
+
+        partial void OnIsStatisticsVisibleChanged(bool value)
+        {
+            if (value)
+            {
+                Statistics.Calculate();
+                OnPropertyChanged(nameof(Statistics));
+            }
+        }
+
+        [RelayCommand]
+        private void ShowLibraryView() => IsStatisticsVisible = false;
+
+        [RelayCommand]
+        private void ShowStatisticsView() => IsStatisticsVisible = true;
+
+        /// <summary>From the statistics: back to the library with that game selected.</summary>
+        public void ShowGame(GameViewModel game)
+        {
+            IsStatisticsVisible = false;
+            Library.Reveal(game);
+        }
 
         /// <summary>Upstream's explorer panel: browse by one field (library, platform, genre...).</summary>
         [ObservableProperty]
@@ -100,6 +136,7 @@ namespace Playnite.UI.ViewModels
             this.shell = shell;
             this.settings = settings;
             viewType = settings?.ViewSettings.GamesViewType ?? DesktopView.Details;
+            ListColumns = new ListColumns(settings?.ViewSettings);
             isFilterPanelVisible = settings?.FilterPanelVisible ?? false;
             isExplorerVisible = settings?.ExplorerPanelVisible ?? false;
             explorerGroup = library.Filters.Groups.FirstOrDefault();

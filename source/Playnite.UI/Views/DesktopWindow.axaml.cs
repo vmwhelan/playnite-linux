@@ -209,13 +209,9 @@ namespace Playnite.UI.Views
 
         private void OnStopMetadata(object sender, RoutedEventArgs e) => Model?.Library.CancelMetadataDownload();
 
-        private void OnSortHeader(object sender, RoutedEventArgs e)
-        {
-            if ((sender as Control)?.Tag is string tag && Enum.TryParse<LibrarySort>(tag, out var sort) && Model != null)
-            {
-                Model.Library.Sort = sort;
-            }
-        }
+        /// <summary>Rows span the window even when the columns are narrower (selection, hover).</summary>
+        private void OnTableScrollerSize(object sender, SizeChangedEventArgs e) =>
+            TablePanel.MinWidth = Math.Max(0, e.NewSize.Width - TablePanel.Margin.Left - 1);
 
         private void Edit(GameViewModel game)
         {

@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Playnite.Libraries;
 using Playnite.SDK.Models;
 using Playnite.SDK.Plugins;
@@ -177,6 +178,8 @@ namespace Playnite.UI.Snapshots
             Pump(300);
             desktopModel.IsFilterPanelVisible = false;
             desktopModel.ViewType = SDK.DesktopView.Details;
+            ok &= ListColumnsTest(desktopModel, desktop, outDir);
+            ok &= StatisticsTest(desktopModel, desktop, outDir);
             ok &= GroupingTest(desktopModel, desktop, outDir);
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
@@ -317,6 +320,84 @@ namespace Playnite.UI.Snapshots
         }
 
         /// <summary>Group by, collapsing groups, and the explorer panel.</summary>
+        private static bool StatisticsTest(DesktopViewModel model, DesktopWindow window, string outDir)
+        {
+            var ok = true;
+            var library = model.Library;
+            model.ShowStatisticsViewCommand.Execute(null);
+            var stats = model.Statistics;
+            var visible = library.AllGames.Count(a => !a.IsHidden);
+            ok &= Check(model.IsStatisticsVisible && !model.IsLibraryVisible, "the sidebar switches to statistics");
+            ok &= Check(stats.GlobalStats.TotalCount == (ulong)visible, $"statistics count the games that aren't hidden ({stats.GlobalStats.TotalCount})");
+            ok &= Check(stats.GlobalStats.Installed.Value + stats.GlobalStats.NotInstalled.Value == stats.GlobalStats.TotalCount, "installed and uninstalled add up");
+            var top = stats.GlobalStats.TopPlayed;
+            ok &= Check(top.Count > 0 && top.Zip(top.Skip(1)).All(a => a.First.Value >= a.Second.Value), "most played is sorted by play time");
+
+            stats.SelectedField = stats.FilterFields.Groups.First(a => a.Title == "Genre");
+            stats.SelectedValue = stats.SelectedField.Options.First(a => a.Name == "Puzzle");
+            var puzzle = library.AllGames.Count(a => !a.IsHidden && a.GenresText.Contains("Puzzle"));
+            ok &= Check(stats.FilteredStats.TotalCount == (ulong)puzzle, $"filtered statistics count only Puzzle games ({stats.FilteredStats.TotalCount} of {puzzle})");
+            Snapshot(window, Path.Combine(outDir, "desktop-statistics.png"));
+
+            stats.IncludeHidden = true;
+            ok &= Check(stats.GlobalStats.TotalCount == (ulong)library.AllGames.Count, "including hidden games counts them too");
+            stats.IncludeHidden = false;
+
+            var game = top[0].Game;
+            model.ShowGame(game);
+            ok &= Check(model.IsLibraryVisible && library.SelectedGame?.Id == game.Id, "a most-played game opens in the library");
+            return ok;
+        }
+
+        private static bool ListColumnsTest(DesktopViewModel model, DesktopWindow window, string outDir)
+        {
+            var ok = true;
+            var library = model.Library;
+            var columns = model.ListColumns;
+            model.ViewType = SDK.DesktopView.List;
+            ok &= Check(string.Join(",", columns.Visible.Select(a => a.Header)) == "Icon,Name,Release Date,Genre,Last Played,Time Played,Library",
+                "list view starts with upstream's default columns");
+
+            // Long names stay inside their column.
+            var name = columns.Visible.First(a => a.Header == "Name");
+            columns.SetWidth(name, 150);
+            columns.SetVisible(ListColumns.All.First(a => a.Header == "Developer"), true);
+            ok &= Check(columns.Visible.Last().Header == "Developer" && columns.WidthOf(name) == 150, "columns can be added and resized");
+            columns.SetWidth(name, 3);
+            ok &= Check(columns.WidthOf(name) == ListColumns.MinWidth, "a column can't be made narrower than upstream's minimum");
+            columns.SetWidth(name, 150);
+            columns.Move(columns.Visible.Last(), 2);
+            ok &= Check(columns.Visible[2].Header == "Developer", "a column can be moved");
+            Snapshot(window, Path.Combine(outDir, "desktop-list.png"));
+            var row = window.GetVisualDescendants().OfType<GameRow>().FirstOrDefault(a => a.IsEffectivelyVisible);
+            ok &= Check(row != null && row.Children.OfType<TextBlock>().All(a => a.ClipToBounds && a.TextTrimming != TextTrimming.None),
+                "cell text is trimmed and clipped to its column");
+
+            // Header clicks sort, a second click reverses.
+            library.Sort = LibrarySort.Developer;
+            ok &= Check(!library.SortDescending && library.Games.First().FieldText(LibrarySort.Developer) != string.Empty,
+                "sorting by a text column starts at A, games with a value first");
+            library.Sort = LibrarySort.CriticScore;
+            ok &= Check(library.SortDescending, "score columns start with the highest");
+            library.Sort = LibrarySort.Name;
+
+            columns.SetVisible(ListColumns.All.First(a => a.Header == "Developer"), false);
+            columns.SetWidth(name, 300);
+            foreach (var column in columns.Visible.ToList())
+            {
+                columns.SetVisible(column, false);
+            }
+
+            ok &= Check(columns.Visible.Count == 1, "the last column can't be hidden");
+            foreach (var field in new[] { "Icon", "Name", "Release Date", "Genre", "Last Played", "Time Played", "Library" })
+            {
+                columns.SetVisible(ListColumns.All.First(a => a.Header == field), true);
+            }
+
+            model.ViewType = SDK.DesktopView.Details;
+            return ok;
+        }
+
         private static bool GroupingTest(DesktopViewModel model, DesktopWindow window, string outDir)
         {
             var library = model.Library;
