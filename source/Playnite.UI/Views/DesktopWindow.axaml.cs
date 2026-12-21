@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Playnite.UI.ViewModels;
 using System;
+using System.Threading.Tasks;
 using System.Linq;
 
 namespace Playnite.UI.Views
@@ -404,13 +405,13 @@ namespace Playnite.UI.Views
             }
         }
 
-        private async void EditById(Guid gameId)
+        private async void EditById(Guid gameId) => await EditAndWait(gameId);
+
+        /// <summary>Opens the editor; true when it was saved.</summary>
+        private async Task<bool> EditAndWait(Guid gameId)
         {
             var editor = Model?.Library.CreateEditor(gameId);
-            if (editor != null)
-            {
-                await new EditGameWindow { DataContext = editor, Metadata = Model.Library.Metadata }.ShowDialog<bool>(this);
-            }
+            return editor != null && await new EditGameWindow { DataContext = editor, Metadata = Model.Library.Metadata }.ShowDialog<bool>(this);
         }
 
         private async void Uninstall(GameViewModel game)
@@ -470,17 +471,42 @@ namespace Playnite.UI.Views
             }
         }
 
+        /// <summary>Add Game › Manually…: a blank game in the editor, as upstream; cancelling removes it again.</summary>
         private async void OnAddGame(object sender, RoutedEventArgs e)
         {
-            var path = await EditGameWindow.PickFile(this, "Choose the game's program, script or .exe");
-            if (path == null)
+            if (Model == null)
             {
                 return;
             }
 
-            var game = Model.Library.AddGameFromFile(path);
-            // Let the user fix the guessed name and add art right away.
-            EditById(game.Id);
+            var game = Model.Library.AddBlankGame();
+            if (!await EditAndWait(game.Id))
+            {
+                Model.Library.DiscardBlankGame(game.Id);
+            }
+        }
+
+        /// <summary>Add Game › Scan Automatically…: upstream's Select Games to Import.</summary>
+        private async void OnScanAutomatically(object sender, RoutedEventArgs e) => await ShowAddGames(null);
+
+        /// <summary>Add Game › Flatpak Application… (upstream: Microsoft Store application…): the same window, listing Flatpak apps.</summary>
+        private async void OnAddFlatpak(object sender, RoutedEventArgs e) => await ShowAddGames(model => model.DetectInstalled(flatpakOnly: true));
+
+        private async Task ShowAddGames(Func<AddGamesViewModel, Task> start)
+        {
+            if (Model == null)
+            {
+                return;
+            }
+
+            var model = new AddGamesViewModel(Model.Library);
+            var window = new AddGamesWindow { DataContext = model };
+            if (start != null)
+            {
+                window.Opened += async (_, _) => await start(model);
+            }
+
+            await window.ShowDialog<int>(this);
         }
 
         private void OnFocusSearch(object sender, RoutedEventArgs e) => SearchBox.Focus();

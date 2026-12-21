@@ -1,0 +1,69 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        x:Class="Playnite.UI.Views.AddGamesWindow"
+        x:DataType="vm:AddGamesViewModel"
+        Title="Select Games to Import"
+        Width="900" Height="700" MinWidth="600" MinHeight="380"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PnPanel}">
+  <Window.Styles>
+    <Style Selector="ListBox#ProgramList ListBoxItem">
+      <Setter Property="Padding" Value="6,3" />
+    </Style>
+  </Window.Styles>
+  <DockPanel>
+    <!-- Bottom bar, as upstream: Browse, Scan Folder, Detect Installed, Hide imported | Add Games, Cancel -->
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button Classes="accent" Content="Add Games" MinWidth="90" HorizontalContentAlignment="Center" Click="OnAddGames"
+                  IsEnabled="{Binding HasChecked}" />
+          <Button Content="Cancel" MinWidth="80" HorizontalContentAlignment="Center" IsCancel="True" Click="OnCancel" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Browse…" Click="OnBrowse" ToolTip.Tip="Add one program, script, AppImage or Windows .exe" />
+          <Button Content="Scan Folder…" Click="OnScanFolder" IsEnabled="{Binding !IsBusy}"
+                  ToolTip.Tip="Find programs in a folder and its subfolders (uninstallers, setup and helper programs are skipped)" />
+          <Button Content="Detect Installed" Click="OnDetectInstalled" IsEnabled="{Binding !IsBusy}"
+                  ToolTip.Tip="List installed applications: those in your desktop's menu, Flatpak apps included" />
+          <CheckBox Content="Hide imported" IsChecked="{Binding HideImported}" Margin="6,0,0,0" VerticalAlignment="Center" />
+          <CheckBox Content="Games only" IsChecked="{Binding GamesOnly}" IsVisible="{Binding ShowGamesOnly}" VerticalAlignment="Center"
+                    ToolTip.Tip="Only applications listed under Games in your desktop's menu" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="12,0,12,6">
+      <ProgressBar DockPanel.Dock="Right" IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+      <TextBlock Text="{Binding StatusText}" Classes="dim" VerticalAlignment="Center" />
+    </DockPanel>
+
+    <Border Margin="10,10,10,6" BorderBrush="{StaticResource PnButtonBorder}" BorderThickness="1">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1" Padding="6,4">
+          <Grid ColumnDefinitions="32,2*,3*">
+            <CheckBox IsChecked="{Binding MarkAll}" IsThreeState="False" MinWidth="0" ToolTip.Tip="Check or clear all" />
+            <TextBlock Grid.Column="1" Text="Name" Classes="dim" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Text="Path" Classes="dim" VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+        <ListBox x:Name="ProgramList" ItemsSource="{Binding Rows}" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ProgramRow">
+              <Grid ColumnDefinitions="32,2*,3*">
+                <CheckBox IsChecked="{Binding Import}" MinWidth="0" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Image Source="{Binding Icon}" Width="18" Height="18" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding DisplayPath}" Classes="dim" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding DisplayPath}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+  </DockPanel>
+</Window>

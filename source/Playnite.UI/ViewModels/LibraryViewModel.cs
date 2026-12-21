@@ -641,6 +641,99 @@ namespace Playnite.UI.ViewModels
             return game;
         }
 
+        /// <summary>Upstream's Add Game › Manually…: a blank "New Game" for the editor (removed again if the edit is cancelled).</summary>
+        public Game AddBlankGame()
+        {
+            var game = new Game("New Game") { Added = DateTime.Now };
+            selectOnRefresh = game.Id;
+            library.Database.Games.Add(game);
+            return game;
+        }
+
+        /// <summary>Removes a game added by <see cref="AddBlankGame"/> whose edit was cancelled.</summary>
+        public void DiscardBlankGame(Guid id)
+        {
+            if (library.Database.Games[id] != null)
+            {
+                library.Database.Games.Remove(id);
+            }
+        }
+
+        /// <summary>Games already added from a program: their play actions' program and arguments.</summary>
+        public HashSet<string> ImportedProgramKeys() =>
+            library.Database.Games
+                .SelectMany(g => g.GameActions ?? new ObservableCollection<GameAction>())
+                .Where(a => a.Type == GameActionType.File && !a.Path.IsNullOrWhiteSpace())
+                .Select(a => ProgramKey(a.Path, a.Arguments))
+                .ToHashSet(StringComparer.Ordinal);
+
+        public static string ProgramKey(string path, string arguments) => $"{path}\n{arguments?.Trim()}";
+
+        /// <summary>Upstream's "Add Games" in Select Games to Import: one installed game per program.</summary>
+        public List<Game> AddPrograms(IEnumerable<FoundProgram> programs)
+        {
+            var db = library.Database;
+            var added = new List<Game>();
+            foreach (var program in programs)
+            {
+                var installDir = program.Kind == ProgramKind.File ? program.WorkDir : null;
+                var game = new Game(program.Name)
+                {
+                    IsInstalled = true,
+                    InstallDirectory = installDir,
+                    Added = DateTime.Now,
+                    GameActions = new ObservableCollection<GameAction>
+                    {
+                        new GameAction
+                        {
+                            Name = "Play",
+                            IsPlayAction = true,
+                            Type = GameActionType.File,
+                            Path = program.Path,
+                            Arguments = program.Arguments,
+                            WorkingDir = program.WorkDir
+                        }
+                    }
+                };
+
+                var platformId = program.Kind == ProgramKind.File && WindowsCompat.IsWindowsProgram(program.Path) ? "pc_windows" : "pc_linux";
+                var platform = db.Platforms.Add(new List<MetadataProperty> { new MetadataSpecProperty(platformId) }).FirstOrDefault();
+                if (platform != null)
+                {
+                    game.PlatformIds = new List<Guid> { platform.Id };
+                }
+
+                if (program.Kind == ProgramKind.Flatpak)
+                {
+                    game.SourceId = db.Sources.Add("Flatpak").Id;
+                }
+
+                db.Games.Add(game);
+                if (!program.IconPath.IsNullOrEmpty())
+                {
+                    try
+                    {
+                        game.Icon = db.AddFile(program.IconPath, game.Id, true, System.Threading.CancellationToken.None);
+                        db.Games.Update(game);
+                    }
+                    catch (Exception e)
+                    {
+                        Playnite.SDK.LogManager.GetLogger().Warn($"Couldn't copy the icon of {program.Name}: {e.Message}");
+                    }
+                }
+
+                added.Add(game);
+            }
+
+            if (added.Count > 0)
+            {
+                selectOnRefresh = added[0].Id;
+                StatusMessage = added.Count == 1 ? $"Added {added[0].Name}." : $"Added {added.Count} games.";
+            }
+
+            return added;
+        }
+
         /// <summary>An editor for the game's current database state; null if it was removed.</summary>
         public EditGameViewModel CreateEditor(Guid gameId)
         {

@@ -70,7 +70,13 @@ Early. What works today:
   file manager) with all
   of a game's details, links and description. The game menu (right-click or
   *More*) plays or installs, marks favorites, hides, edits, downloads metadata,
-  uninstalls and removes. Add a game from any program, script or `.exe`.
+  uninstalls and removes. *Add Game* works as upstream's: *Manually…* opens
+  the editor on a new game; *Scan Automatically…* is upstream's "Select Games
+  to Import" (browse for a program, scan a folder for programs, AppImages,
+  scripts and `.exe` files, or *Detect Installed* applications from your
+  desktop's menu, Flatpak apps included); *Flatpak Application…* takes the
+  place of upstream's Microsoft Store item. *Emulated Game…* waits for emulator
+  support.
 - **Metadata**: *Download metadata* fills empty fields (description, genres,
   developers, publishers, features, tags, series, platforms, regions, release
   date, scores, age rating, links, cover and background; install size is

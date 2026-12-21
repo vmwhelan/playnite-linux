@@ -127,6 +127,12 @@
                 <MenuItem Header="Add Game">
                   <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xec3e;" /></MenuItem.Icon>
                   <MenuItem Header="Manually…" Click="OnAddGame" InputGesture="Insert" />
+                  <MenuItem Header="Scan Automatically…" Click="OnScanAutomatically"
+                            ToolTip.Tip="Add games from a folder scan or from your installed applications" />
+                  <MenuItem Header="Emulated Game…" InputGesture="Ctrl+Q" IsEnabled="False" ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="Needs emulator support (Configure Emulators), which isn't built yet" />
+                  <MenuItem Header="Flatpak Application…" Click="OnAddFlatpak"
+                            ToolTip.Tip="Add installed Flatpak apps (upstream: Microsoft Store application…)" />
                 </MenuItem>
                 <MenuItem Header="Library">
                   <MenuItem Header="Download Metadata…" Command="{Binding Library.DownloadMetadataCommand}"

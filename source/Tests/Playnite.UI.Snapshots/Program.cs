@@ -214,6 +214,7 @@ namespace Playnite.UI.Snapshots
             ok &= LibraryLaunchAndCancelTest(session, Path.Combine(outDir, "never-starts"));
             ok &= EditTest(session, library, Path.Combine(outDir, "covers", "Nebula Drift.png"));
             ok &= MetadataPickTest(session, library, outDir);
+            ok &= AddGamesTest(session, library, outDir);
             ok &= SettingsTest(session, Path.Combine(outDir, "never-starts"));
             ok &= SettingsPagesTest(session);
             ok &= ClientShutdownTest();
@@ -725,6 +726,85 @@ namespace Playnite.UI.Snapshots
             ok &= Check((list.SelectedItem as Playnite.Metadata.MetadataSearchResult)?.Id == "2" && list.ItemCount == 2, "the current match is listed first and selected");
             pick.Window.Close();
             ok &= Check(pick.Result == null, "closing picks nothing");
+            return ok;
+        }
+
+        /// <summary>Add Game › Manually…, Scan Automatically… and Flatpak Application…, with a fake application list.</summary>
+        private static bool AddGamesTest(PlayniteSession session, LibraryViewModel library, string outDir)
+        {
+            var blank = library.AddBlankGame();
+            Pump(300);
+            var ok = Check(session.Database.Games[blank.Id]?.Name == "New Game", "Manually… starts from a blank New Game");
+            library.DiscardBlankGame(blank.Id);
+            Pump(300);
+            ok &= Check(session.Database.Games[blank.Id] == null, "cancelling the editor removes it again");
+
+            var icon = Path.Combine(outDir, "covers", "Iron Meadow.png");
+            var apps = new System.Collections.Generic.List<Playnite.Linux.FoundProgram>
+            {
+                new() { Name = "Star Racer", Path = "/usr/bin/flatpak", Arguments = "run org.example.StarRacer", Kind = Playnite.Linux.ProgramKind.Flatpak,
+                        AppId = "org.example.StarRacer", Categories = { "Game" }, IconPath = icon },
+                new() { Name = "Text Editor", Path = "/usr/bin/editor", Kind = Playnite.Linux.ProgramKind.Application, Categories = { "Utility" } },
+                new() { Name = "Mahjong", Path = "/usr/games/mahjong", Kind = Playnite.Linux.ProgramKind.Application, Categories = { "Game", "BoardGame" } },
+                new() { Name = "Sleepy", Path = "/bin/sleep", Arguments = "2", Kind = Playnite.Linux.ProgramKind.Application, Categories = { "Game" } }
+            };
+            var model = new AddGamesViewModel(library) { ApplicationSource = _ => apps };
+            var detect = model.DetectInstalled();
+            for (var i = 0; i < 40 && !detect.IsCompleted; i++)
+            {
+                Pump(50);
+            }
+
+            ok &= Check(model.Rows.Select(a => a.Name).SequenceEqual(new[] { "Star Racer", "Mahjong" }),
+                $"Detect Installed lists games, hiding one already in the library ({string.Join(", ", model.Rows.Select(a => a.Name))})");
+            model.GamesOnly = false;
+            model.HideImported = false;
+            ok &= Check(model.Rows.Count == 4 && model.Rows.Single(a => a.Name == "Sleepy").IsImported, "the filters can be turned off");
+            model.GamesOnly = true;
+            model.HideImported = true;
+            ok &= Check(model.MarkAll == false && !model.HasChecked, "nothing is checked at first");
+            model.Rows[0].Import = true;
+            ok &= Check(model.MarkAll == null && model.HasChecked, "one checked row makes the header box partial");
+
+            var window = new AddGamesWindow { DataContext = model, Width = 900, Height = 700 };
+            Snapshot(window, Path.Combine(outDir, "add-games.png"));
+            window.Close();
+
+            var added = model.AddChecked();
+            Pump(300);
+            var game = session.Database.Games[added.Single().Id];
+            ok &= Check(game.Name == "Star Racer" && game.IsInstalled && game.GameActions[0].Path == "/usr/bin/flatpak"
+                && game.GameActions[0].Arguments == "run org.example.StarRacer", "Add Games adds the checked program as a playable game");
+            ok &= Check(game.Source?.Name == "Flatpak" && game.Platforms?.Single().SpecificationId == "pc_linux" && !game.Icon.IsNullOrEmpty(),
+                "a Flatpak game gets its source, platform and icon");
+
+            var flatpak = new AddGamesViewModel(library) { ApplicationSource = _ => apps };
+            var detectFlatpak = flatpak.DetectInstalled(flatpakOnly: true);
+            for (var i = 0; i < 40 && !detectFlatpak.IsCompleted; i++)
+            {
+                Pump(50);
+            }
+
+            flatpak.HideImported = false;
+            ok &= Check(flatpak.Rows.Select(a => a.Name).SequenceEqual(new[] { "Star Racer" }) && flatpak.Rows[0].IsImported && !flatpak.ShowGamesOnly,
+                "Flatpak Application… lists only Flatpak apps, and knows which are added");
+
+            var scanDir = Path.Combine(Path.GetTempPath(), "playnite-snapshot-scan-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Path.Combine(scanDir, "Cave Story"));
+            File.WriteAllBytes(Path.Combine(scanDir, "Cave Story", "CaveStory.exe"), new byte[] { (byte)'M', (byte)'Z' });
+            File.WriteAllBytes(Path.Combine(scanDir, "Cave Story", "unins000.exe"), new byte[] { (byte)'M', (byte)'Z' });
+            var scan = new AddGamesViewModel(library);
+            var scanning = scan.ScanFolder(scanDir);
+            for (var i = 0; i < 40 && !scanning.IsCompleted; i++)
+            {
+                Pump(50);
+            }
+
+            ok &= Check(scan.Rows.Select(a => a.Name).SequenceEqual(new[] { "CaveStory" }) && !scan.ShowGamesOnly, "Scan Folder finds programs and skips uninstallers");
+            Directory.Delete(scanDir, true);
+
+            library.RemoveGame(library.Games.First(a => a.Id == game.Id), excludeFromImport: false);
+            Pump(300);
             return ok;
         }
 

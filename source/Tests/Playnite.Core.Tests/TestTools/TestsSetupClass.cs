@@ -12,6 +12,8 @@ namespace Playnite.Tests
         public static void OneTimeSetUp()
         {
             FileSystem.CreateDirectory(PlayniteTests.TempPath, true);
+            // Keep the log and any settings files out of the user's real ~/.local/share/playnite.
+            PlaynitePaths.UpdateUserDataDir(System.IO.Path.Combine(PlayniteTests.TempPath, "userdata"));
             NLogLogger.IsTraceEnabled = true;
             PlayniteSettings.ConfigureLogger();
             SDK.Data.Serialization.Init(new DataSerializer());
