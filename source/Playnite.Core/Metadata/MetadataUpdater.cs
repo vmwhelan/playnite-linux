@@ -249,7 +249,10 @@ namespace Playnite.Metadata
         public IReadOnlyList<IMetadataSource> AllSources => CurrentSources;
 
         /// <summary>Downloads metadata for one game and fills its empty fields.</summary>
-        public MetadataResult Update(Game game, CancellationToken cancelToken = default)
+        public MetadataResult Update(Game game, CancellationToken cancelToken = default) => Update(game, null, cancelToken);
+
+        /// <summary>As <see cref="Update(Game, CancellationToken)"/>, noting which sources were asked and which had the game.</summary>
+        public MetadataResult Update(Game game, MetadataReport report, CancellationToken cancelToken = default)
         {
             var found = false;
             var changed = false;
@@ -276,6 +279,7 @@ namespace Playnite.Metadata
                 }
 
                 FetchedMetadata data;
+                report?.Asked.Add(source.Name);
                 try
                 {
                     data = source.Fetch(current, cancelToken);
@@ -283,16 +287,26 @@ namespace Playnite.Metadata
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
                     logger.Error(e, $"{source.Name} metadata failed for {current.Name}");
+                    report?.Failed.Add(source.Name);
                     continue;
                 }
 
                 if (data == null)
                 {
+                    logger.Info($"{source.Name}: no match for {current.Name}");
                     continue;
                 }
 
                 found = true;
-                changed |= Apply(current, data, cancelToken);
+                if (Apply(current, data, cancelToken))
+                {
+                    changed = true;
+                    report?.Filled.Add(source.Name);
+                }
+                else
+                {
+                    report?.Found.Add(source.Name);
+                }
             }
 
             if (changed && database.Games[current.Id] != null)
@@ -301,6 +315,15 @@ namespace Playnite.Metadata
             }
 
             return changed ? MetadataResult.Updated : found ? MetadataResult.NothingNew : MetadataResult.NotFound;
+        }
+
+        /// <summary>Which sources a download asked, and what each did.</summary>
+        public sealed class MetadataReport
+        {
+            public List<string> Asked { get; } = new();
+            public List<string> Filled { get; } = new();
+            public List<string> Found { get; } = new();
+            public List<string> Failed { get; } = new();
         }
 
         /// <summary>

@@ -99,12 +99,12 @@
   <Panel x:Name="Root">
     <!-- Backdrop: the selected game's background, blurred and fading into the window -->
     <Panel VerticalAlignment="Top" Height="620" IsHitTestVisible="False" ClipToBounds="True" IsVisible="{Binding ShowBackdrop}">
-      <Image Source="{Binding Library.SelectedGame.Background}" Stretch="UniformToFill" Opacity="{Binding BackdropOpacity}"
-             IsVisible="{Binding Library.SelectedGame.ShowBackground, FallbackValue=False}">
-        <Image.Effect>
+      <views:FadeImage x:Name="Backdrop" Source="{Binding Library.SelectedGame.Background}" SourceUpdateDelay="150" Opacity="{Binding BackdropOpacity}"
+                       IsVisible="{Binding Library.SelectedGame.ShowBackground, FallbackValue=False}">
+        <views:FadeImage.Effect>
           <BlurEffect Radius="{Binding BackdropBlur}" />
-        </Image.Effect>
-      </Image>
+        </views:FadeImage.Effect>
+      </views:FadeImage>
       <Border>
         <Border.Background>
           <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">

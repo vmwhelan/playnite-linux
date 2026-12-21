@@ -90,6 +90,9 @@ Early. What works today:
     Playnite show up, and the active one is remembered. Presets marked for
     fullscreen join fullscreen mode's preset list. Filters the panel doesn't
     have yet (release year, series, scores...) are ignored when applying one.
+  - The game background fades between games as upstream's does (0.5 s), once
+    the selection rests (fullscreen 300 ms, desktop 150 ms), so scrolling
+    doesn't flash every background.
   - **Library Manager** (*Library › Library Manager…*): genres, companies,
     tags, features, platforms, series, age ratings, regions, sources,
     categories and completion statuses, with their game counts. Add, rename,
@@ -107,7 +110,9 @@ Early. What works today:
     `~/.local/bin` or a folder you scan. Each gets upstream's profiles for
     its definition, with Linux arguments; RetroArch gets one profile per
     installed core (from `libretro_directory`, `~/.config/retroarch/cores`
-    and the distribution's `libretro` folders).
+    and the distribution's `libretro` folders), started fullscreen with `-f`
+    (upstream leaves that to RetroArch's own setting, which is usually on in
+    Windows setups and off in Linux ones).
   - *Add Game › Emulated Game…* (Ctrl+Q) scans folders with upstream's scanner:
     multi-disc sets and `.cue`/`.bin` pairs become one game, names and regions
     come from the file names (`Game (USA).chd`). Choose the games and import.

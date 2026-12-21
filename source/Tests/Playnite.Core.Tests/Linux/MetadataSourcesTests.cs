@@ -207,5 +207,26 @@ namespace Playnite.Tests.Linux
             var none = new MetadataUpdater(db, new[] { new FakeSource { Id = "n" } });
             Assert.AreEqual(MetadataResult.NotFound, none.Update(new Game("Other")));
         }
+
+        [Test]
+        public void WhenTheFirstSourceHasNoMatchTheNextOneIsAsked()
+        {
+            using var temp = TempDirectory.Create();
+            using var db = new GameDatabase(Path.Combine(temp.TempPath, "db"));
+            db.OpenDatabase();
+            var game = new Game("Twisted Metal 2");
+            db.Games.Add(game);
+
+            var igdb = new FakeSource { Id = "IGDB" };
+            var launchBox = new FakeSource { Id = "LaunchBox", Data = new FetchedMetadata { Genres = { "Vehicular Combat" } } };
+            var updater = new MetadataUpdater(db, new IMetadataSource[] { igdb, launchBox }) { GetBytes = _ => null };
+            var report = new MetadataUpdater.MetadataReport();
+
+            Assert.AreEqual(MetadataResult.Updated, updater.Update(game, report));
+            Assert.AreEqual(1, igdb.Calls);
+            CollectionAssert.AreEqual(new[] { "IGDB", "LaunchBox" }, report.Asked);
+            CollectionAssert.AreEqual(new[] { "LaunchBox" }, report.Filled);
+            CollectionAssert.AreEqual(new[] { "Vehicular Combat" }, db.Games[game.Id].GenreIds.Select(a => db.Genres[a].Name));
+        }
     }
 }

@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Playnite.UI.ViewModels"
+        xmlns:views="using:Playnite.UI.Views"
         x:Class="Playnite.UI.Views.FullscreenWindow"
         x:DataType="vm:FullscreenViewModel"
         Title="Playnite Fullscreen"
@@ -69,13 +70,8 @@
 
   <Panel>
     <!-- Backdrop: selected game's background, darkened -->
-    <Image Source="{Binding Library.SelectedGame.Background}" Stretch="UniformToFill" IsVisible="{Binding ShowBackground}">
-      <Image.Transitions>
-        <Transitions>
-          <DoubleTransition Property="Opacity" Duration="0:0:0.25" />
-        </Transitions>
-      </Image.Transitions>
-    </Image>
+    <!-- Fades between games after the selection rests 300 ms, as upstream's fullscreen FadeImage -->
+    <views:FadeImage x:Name="Backdrop" Source="{Binding Library.SelectedGame.Background}" SourceUpdateDelay="300" IsVisible="{Binding ShowBackground}" />
     <Border>
       <Border.Background>
         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">

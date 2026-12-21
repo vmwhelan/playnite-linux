@@ -552,7 +552,7 @@ namespace Playnite.UI.ViewModels
 
         public void CancelMetadataDownload() => metadataCancel?.Cancel();
 
-        /// <summary>Fills empty fields from the Steam Store, one game at a time.</summary>
+        /// <summary>Fills empty fields from the metadata sources in priority order (each next one for what's still empty), one game at a time.</summary>
         public async Task DownloadMetadataFor(IReadOnlyList<GameViewModel> games)
         {
             if (Metadata == null || IsDownloadingMetadata)
@@ -570,6 +570,8 @@ namespace Playnite.UI.ViewModels
             metadataCancel = new System.Threading.CancellationTokenSource();
             var token = metadataCancel.Token;
             int updated = 0, notFound = 0, failed = 0;
+            var asked = new HashSet<string>();
+            Playnite.Metadata.MetadataUpdater.MetadataReport lastReport = null;
             try
             {
                 for (var i = 0; i < games.Count && !token.IsCancellationRequested; i++)
@@ -578,7 +580,9 @@ namespace Playnite.UI.ViewModels
                     StatusMessage = $"Downloading metadata {i + 1} of {games.Count}: {game.Name}";
                     try
                     {
-                        var result = await Task.Run(() => Metadata.Update(game.Game, token));
+                        var report = lastReport = new Playnite.Metadata.MetadataUpdater.MetadataReport();
+                        var result = await Task.Run(() => Metadata.Update(game.Game, report, token));
+                        asked.UnionWith(report.Asked);
                         if (result == Playnite.Metadata.MetadataResult.Updated)
                         {
                             updated++;
@@ -617,7 +621,7 @@ namespace Playnite.UI.ViewModels
             var parts = new List<string> { updated == 1 ? "1 game updated" : $"{updated} games updated" };
             if (notFound > 0)
             {
-                parts.Add($"{notFound} not found on the Steam Store");
+                parts.Add($"{notFound} not found in {JoinOr(asked)}");
             }
 
             if (failed > 0)
@@ -626,6 +630,29 @@ namespace Playnite.UI.ViewModels
             }
 
             StatusMessage = $"Metadata{(token.IsCancellationRequested ? " (stopped)" : string.Empty)}: {string.Join(", ", parts)}.";
+            if (games.Count == 1 && lastReport != null && !token.IsCancellationRequested)
+            {
+                // One game (the game menu): say which sources had it.
+                var name = games[0].Name;
+                StatusMessage = lastReport.Asked.Count == 0
+                    ? $"{name}: no metadata source is set up (Settings › Metadata)."
+                    : lastReport.Filled.Count > 0
+                        ? $"{name}: filled in from {string.Join(", then ", lastReport.Filled)}."
+                        : lastReport.Found.Count > 0
+                            ? $"{name}: found in {JoinOr(lastReport.Found)}, but it had nothing for the empty fields."
+                            : $"{name}: no match in {JoinOr(lastReport.Asked)}. Try Edit › Download Metadata… to search by hand.";
+            }
+        }
+
+        private static string JoinOr(IEnumerable<string> names)
+        {
+            var list = names.Distinct().ToList();
+            return list.Count switch
+            {
+                0 => "any source",
+                1 => list[0],
+                _ => string.Join(", ", list.Take(list.Count - 1)) + " or " + list[^1]
+            };
         }
 
         public static string FormatImportResult(LibraryImportResult result)

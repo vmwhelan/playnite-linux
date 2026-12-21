@@ -183,6 +183,11 @@ namespace Playnite.UI.Snapshots
             desktopModel.ViewType = SDK.DesktopView.Details;
             ok &= ListColumnsTest(desktopModel, desktop, outDir);
             ok &= StatisticsTest(desktopModel, desktop, outDir);
+            var dialog = new Window();
+            dialog.Show();
+            Pump(50);
+            ok &= Check(desktop.Icon != null && dialog.Icon != null, $"windows (dialogs too) carry Playnite's icon for the taskbar ({desktop.Icon != null}, {dialog.Icon != null})");
+            dialog.Close();
             ok &= GroupingTest(desktopModel, desktop, outDir);
             ok &= MultiSelectTest(session, desktopModel, desktop, outDir);
             ok &= FilterPresetsTest(session, desktopModel, desktop, outDir);
@@ -193,6 +198,7 @@ namespace Playnite.UI.Snapshots
             library.SelectedGame = library.Games.First(a => a.Name == "Hollow Lantern");
             Snapshot(fullscreen, Path.Combine(outDir, "fullscreen.png"));
             ok &= FullscreenTest(fullscreenModel, library, fullscreen, outDir);
+            ok &= BackgroundFadeTest(library, fullscreen);
             fullscreen.Close();
             fullscreenModel.Dispose();
 
@@ -597,6 +603,31 @@ namespace Playnite.UI.Snapshots
             db.Platforms.Remove(needed);
             window.Close();
             Pump(100);
+            return ok;
+        }
+
+        /// <summary>Fullscreen backgrounds wait until the selection rests, then fade, as upstream.</summary>
+        private static bool BackgroundFadeTest(LibraryViewModel library, FullscreenWindow window)
+        {
+            var backdrop = window.FindControl<FadeImage>("Backdrop");
+            var withBackgrounds = library.Games.Where(g => g.Game.BackgroundImage != null).Take(3).ToList();
+            if (backdrop == null || withBackgrounds.Count < 3)
+            {
+                return Check(false, $"fullscreen backdrop and 3 games with backgrounds ({withBackgrounds.Count})");
+            }
+
+            library.SelectedGame = withBackgrounds[0];
+            Pump(700);
+            var first = withBackgrounds[0].Background;
+            var ok = Check(first != null && ReferenceEquals(backdrop.Shown, first), $"the selected game's background shows (bg {first != null}, src {backdrop.Source != null}, shown {backdrop.Shown != null}, same {ReferenceEquals(backdrop.Source, first)})");
+            library.SelectedGame = withBackgrounds[1];
+            Pump(100);
+            library.SelectedGame = withBackgrounds[2];
+            Pump(100);
+            ok &= Check(ReferenceEquals(backdrop.Shown, first), "scrolling past games doesn't switch the background yet");
+            Pump(600);
+            ok &= Check(withBackgrounds[2].Background != null && ReferenceEquals(backdrop.Shown, withBackgrounds[2].Background),
+                "the game you stop on fades in");
             return ok;
         }
 

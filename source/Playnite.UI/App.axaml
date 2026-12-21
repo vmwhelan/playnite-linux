@@ -9,6 +9,10 @@
         <ColorPaletteResources x:Key="Dark" Accent="#247BA0" RegionColor="#0D1225" />
       </FluentTheme.Palettes>
     </FluentTheme>
+    <!-- Playnite's icon on every window, for the taskbar and window switcher (dialogs made in code too). -->
+    <Style Selector=":is(Window)">
+      <Setter Property="Icon" Value="avares://Playnite.UI/Assets/Images/applogo.png" />
+    </Style>
     <StyleInclude Source="avares://Playnite.UI/Styles/Common.axaml" />
   </Application.Styles>
 </Application>

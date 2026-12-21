@@ -34,6 +34,12 @@ namespace Playnite.Linux
         /// <summary>File types for a profile, where upstream's don't fit (by profile name).</summary>
         public Dictionary<string, List<string>> Extensions { get; init; } = new();
 
+        /// <summary>
+        /// Put before every profile's arguments so the emulator starts fullscreen, where upstream leaves that to the
+        /// emulator's own settings (RetroArch: Windows setups usually have fullscreen on, Linux ones start windowed).
+        /// </summary>
+        public string FullscreenArgument { get; init; }
+
         /// <summary>Upstream profiles that make no sense on Linux.</summary>
         public HashSet<string> SkipProfiles { get; init; } = new();
     }
@@ -133,7 +139,7 @@ namespace Playnite.Linux
 
         public static readonly IReadOnlyDictionary<string, LinuxEmulatorInfo> Known = new Dictionary<string, LinuxEmulatorInfo>
         {
-            ["retroarch"] = new() { Executables = new[] { "retroarch" }, Flatpak = "org.libretro.RetroArch" },
+            ["retroarch"] = new() { Executables = new[] { "retroarch" }, Flatpak = "org.libretro.RetroArch", FullscreenArgument = "-f" },
             ["rpcs3"] = new()
             {
                 Executables = new[] { "rpcs3" },
@@ -356,6 +362,11 @@ namespace Playnite.Linux
                 {
                     // Points at Windows files next to the emulator: no use on Linux.
                     continue;
+                }
+
+                if (!info.FullscreenArgument.IsNullOrEmpty())
+                {
+                    arguments = info.FullscreenArgument + " " + arguments;
                 }
 
                 result.Add(new DetectedEmulatorProfile

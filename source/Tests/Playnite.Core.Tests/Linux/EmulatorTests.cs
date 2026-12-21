@@ -90,7 +90,7 @@ namespace Playnite.Tests.Linux
 
             var retroarch = LinuxEmulators.Detect(Emulation.Definitions, env).Single();
             var snes = retroarch.Profiles.Single(a => a.Name == "Snes9x");
-            Assert.AreEqual($"-L \"{Path.Combine(cores, "snes9x_libretro.so")}\" \"{{ImagePath}}\"", snes.Arguments);
+            Assert.AreEqual($"-f -L \"{Path.Combine(cores, "snes9x_libretro.so")}\" \"{{ImagePath}}\"", snes.Arguments);
             CollectionAssert.Contains(snes.Platforms, "nintendo_super_nes");
             CollectionAssert.AreEquivalent(new[] { "Snes9x", "Mupen64Plus-Next" }, retroarch.Profiles.Select(a => a.Name));
         }
