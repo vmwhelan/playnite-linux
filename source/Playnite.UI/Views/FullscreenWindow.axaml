@@ -63,156 +63,237 @@
     <Border>
       <Border.Background>
         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-          <GradientStop Color="#CC0D1225" Offset="0" />
-          <GradientStop Color="#990D1225" Offset="0.3" />
-          <GradientStop Color="#EE0D1225" Offset="1" />
+          <GradientStop Color="#990D1225" Offset="0" />
+          <GradientStop Color="#660D1225" Offset="0.4" />
+          <GradientStop Color="#AA0D1225" Offset="1" />
         </LinearGradientBrush>
       </Border.Background>
     </Border>
 
-    <Grid RowDefinitions="100,*,90" Margin="56,0">
-      <!-- Header: filter presets, battery, clock -->
-      <DockPanel Grid.Row="0">
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="28" VerticalAlignment="Center">
-          <TextBlock Classes="dim" IsVisible="{Binding ShowBattery}">
-            <Run Text="{Binding Power.PercentCharge}" /><Run Text="%" />
-          </TextBlock>
-          <TextBlock Text="{Binding Clock.Time}" IsVisible="{Binding ShowClock}" FontSize="26" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
-          <TextBlock Text="LB" Classes="dim" FontSize="16" VerticalAlignment="Center" Margin="0,0,6,0" />
-          <ListBox ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" Background="Transparent" Focusable="False">
+    <Grid RowDefinitions="110,*,100">
+      <!-- Header (upstream): preset tabs with a dot under the current one, clock -->
+      <Border Grid.Row="0" Background="#B3142050">
+        <DockPanel Margin="72,0,72,0">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="28" VerticalAlignment="Center">
+            <TextBlock Classes="dim" IsVisible="{Binding ShowBattery}" VerticalAlignment="Center">
+              <Run Text="{Binding Power.PercentCharge}" /><Run Text="%" />
+            </TextBlock>
+            <TextBlock Text="{Binding Clock.Time}" IsVisible="{Binding ShowClock}" FontSize="26" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+            <ItemsControl ItemsSource="{Binding Presets}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="34" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FullscreenPreset">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding Name}" FontSize="25" HorizontalAlignment="Center">
+                      <TextBlock.FontWeight>
+                        <MultiBinding Converter="{x:Static vm:FullscreenConverters.SelectedWeight}">
+                          <Binding />
+                          <Binding Path="$parent[Window].((vm:FullscreenViewModel)DataContext).SelectedPreset" />
+                        </MultiBinding>
+                      </TextBlock.FontWeight>
+                    </TextBlock>
+                    <Ellipse Width="6" Height="6" Fill="White" HorizontalAlignment="Center">
+                      <Ellipse.IsVisible>
+                        <MultiBinding Converter="{x:Static vm:FullscreenConverters.IsSame}">
+                          <Binding />
+                          <Binding Path="$parent[Window].((vm:FullscreenViewModel)DataContext).SelectedPreset" />
+                        </MultiBinding>
+                      </Ellipse.IsVisible>
+                    </Ellipse>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Background="#33247BA0" CornerRadius="16" Padding="14,4" Margin="30,0,0,10" VerticalAlignment="Center"
+                    IsVisible="{Binding Library.SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <TextBlock FontSize="18"><Run Text="Search: " Foreground="#A3A3A3" /><Run Text="{Binding Library.SearchText}" /></TextBlock>
+            </Border>
+            <Border Background="#33247BA0" CornerRadius="16" Padding="14,4" Margin="0,0,0,10" VerticalAlignment="Center"
+                    IsVisible="{Binding Library.Filters.IsActive}">
+              <TextBlock FontSize="18" Text="Filtered" />
+            </Border>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+        <!-- Filter sidebar (upstream's FiltersView), opened with the right stick click -->
+        <Border Width="400" Background="#F0142050" IsVisible="{Binding IsFiltersOpen}">
+          <DockPanel Margin="16,0,16,12">
+            <TextBlock DockPanel.Dock="Top" Text="{Binding FilterTitle}" FontSize="22" FontWeight="SemiBold" Margin="6,12,6,6"
+                       IsVisible="{Binding HasFilterTitle}" />
+            <TextBlock DockPanel.Dock="Bottom" FontSize="16" Classes="dim" Margin="6,10,6,0" TextWrapping="Wrap"
+                       Text="{Binding FilterHint}" />
+            <ListBox x:Name="FilterList" ItemsSource="{Binding FilterItems}" SelectedItem="{Binding SelectedFilterItem}"
+                     Background="Transparent" Focusable="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                  <Setter Property="Padding" Value="0" />
+                  <Setter Property="Margin" Value="0,2" />
+                  <Setter Property="Focusable" Value="False" />
+                </Style>
+                <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                  <Setter Property="Background" Value="Transparent" />
+                </Style>
+                <Style Selector="Border.row">
+                  <Setter Property="BorderThickness" Value="3" />
+                  <Setter Property="BorderBrush" Value="Transparent" />
+                  <Setter Property="Padding" Value="12,6" />
+                  <Setter Property="MinHeight" Value="48" />
+                </Style>
+                <Style Selector="Border.row.focus">
+                  <Setter Property="BorderBrush" Value="#F7931E" />
+                  <Setter Property="Background" Value="#22000000" />
+                </Style>
+                <Style Selector="Border.box">
+                  <Setter Property="BorderThickness" Value="2" />
+                  <Setter Property="BorderBrush" Value="#C0FFFFFF" />
+                  <Setter Property="Padding" Value="14,5" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.DataTemplates>
+                <DataTemplate x:DataType="vm:ActionMenuItem">
+                  <Border Classes="row" Classes.focus="{Binding IsSelected}" Background="#401B2A63">
+                    <TextBlock Text="{Binding Label}" FontSize="22" VerticalAlignment="Center" />
+                  </Border>
+                </DataTemplate>
+                <DataTemplate x:DataType="vm:CheckMenuItem">
+                  <Border Classes="row" Classes.focus="{Binding IsSelected}">
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                      <Border Width="30" Height="30" BorderBrush="#80FFFFFF" BorderThickness="2" Background="#22000000">
+                        <TextBlock Text="✓" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsChecked}" />
+                      </Border>
+                      <TextBlock Text="{Binding Label}" FontSize="22" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="290" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+                <DataTemplate x:DataType="vm:SubmenuItem">
+                  <Border Classes="row" Classes.focus="{Binding IsSelected}">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" Text="›" FontSize="30" VerticalAlignment="Center" />
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Hint}" FontSize="16" Foreground="#55CDFF" VerticalAlignment="Center" Margin="0,0,12,0" />
+                      <TextBlock Text="{Binding Label}" FontSize="22" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+                <DataTemplate x:DataType="vm:PickMenuItem">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Caption}" FontSize="22" Margin="4,10,0,6" IsVisible="{Binding HasCaption}" />
+                    <Border Classes="row" Classes.focus="{Binding IsSelected}" Padding="0">
+                      <Border Classes="box">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Text="‹ ›" FontSize="20" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding ValueText}" FontSize="22" VerticalAlignment="Center" />
+                        </DockPanel>
+                      </Border>
+                    </Border>
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.DataTemplates>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <!-- Game grid: poster tiles, rows set in settings, as many columns as fit (upstream's tile panel) -->
+        <Panel Grid.Column="1">
+          <TextBlock Text="No games found" FontSize="28" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     IsVisible="{Binding Library.HasNoVisibleGames}" />
+          <ListBox x:Name="GameGrid" ItemsSource="{Binding Library.Games}" SelectedItem="{Binding Library.SelectedGame}"
+                   Background="Transparent" Focusable="False" Padding="{Binding GridPadding}"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Hidden">
             <ListBox.ItemsPanel>
               <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" Spacing="6" />
+                <WrapPanel Orientation="Horizontal" />
               </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.Styles>
               <Style Selector="ListBoxItem">
-                <Setter Property="Padding" Value="18,8" />
-                <Setter Property="CornerRadius" Value="20" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
                 <Setter Property="Focusable" Value="False" />
               </Style>
-              <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-                <Setter Property="Background" Value="#247BA0" />
+              <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent" />
+              </Style>
+              <Style Selector="ListBoxItem Border.tile">
+                <Setter Property="BorderBrush" Value="#40000000" />
+              </Style>
+              <Style Selector="ListBoxItem:selected Border.tile">
+                <Setter Property="BorderBrush" Value="White" />
               </Style>
             </ListBox.Styles>
             <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:FullscreenPreset">
-                <TextBlock Text="{Binding Name}" FontSize="22" />
+              <DataTemplate x:DataType="vm:GameViewModel">
+                <StackPanel Width="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).TileWidth}"
+                            Height="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).TileHeight}" Loaded="OnTileLoaded">
+                  <Border Classes="tile" BorderThickness="4" Margin="10,10,10,4" Background="#1B2A63"
+                          Height="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).CoverHeight}">
+                    <Panel>
+                      <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center" Margin="16"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
+                      <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                      <Border Background="#99000000" IsVisible="{Binding !IsInstalled}"
+                              Opacity="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).DarkenUninstalled, Converter={x:Static vm:FullscreenConverters.DarkenOpacity}}" />
+                      <Border Background="#E0247BA0" CornerRadius="6" Padding="8,3" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Top"
+                              IsVisible="{Binding IsBusy}">
+                        <TextBlock Text="{Binding PrimaryActionText}" FontSize="15" />
+                      </Border>
+                    </Panel>
+                  </Border>
+                  <TextBlock Text="{Binding Name}" FontSize="17" TextTrimming="CharacterEllipsis" Margin="12,0" HorizontalAlignment="Center"
+                             IsVisible="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).ShowGameTitles}" />
+                </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <TextBlock Text="RB" Classes="dim" FontSize="16" VerticalAlignment="Center" Margin="6,0,0,0" />
-          <Border Background="#33247BA0" CornerRadius="16" Padding="14,4" Margin="16,0,0,0"
-                  IsVisible="{Binding Library.SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <TextBlock FontSize="18"><Run Text="Search: " Foreground="#A3A3A3" /><Run Text="{Binding Library.SearchText}" /></TextBlock>
-          </Border>
-          <Border Background="#33247BA0" CornerRadius="16" Padding="14,4"
-                  IsVisible="{Binding Library.Filters.IsActive}">
-            <TextBlock FontSize="18" Text="Filtered" />
-          </Border>
-        </StackPanel>
-      </DockPanel>
+        </Panel>
+      </Grid>
 
-      <!-- Game grid -->
-      <Panel Grid.Row="1">
-        <TextBlock Text="No games found" FontSize="28" Classes="dim" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   IsVisible="{Binding Library.HasNoVisibleGames}" />
-        <ListBox x:Name="GameGrid" ItemsSource="{Binding Library.Games}" SelectedItem="{Binding Library.SelectedGame}"
-                 Background="Transparent" Focusable="False"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Hidden">
-          <ListBox.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal" />
-            </ItemsPanelTemplate>
-          </ListBox.ItemsPanel>
-          <ListBox.Styles>
-            <Style Selector="ListBoxItem">
-              <Setter Property="Padding" Value="0" />
-              <Setter Property="Margin" Value="0" />
-              <Setter Property="Background" Value="Transparent" />
-              <Setter Property="Focusable" Value="False" />
-            </Style>
-            <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-              <Setter Property="Background" Value="Transparent" />
-            </Style>
-            <Style Selector="ListBoxItem Border.tile">
-              <Setter Property="BorderBrush" Value="Transparent" />
-              <Setter Property="RenderTransform" Value="scale(0.94)" />
-              <Setter Property="Transitions">
-                <Transitions>
-                  <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
-                </Transitions>
-              </Setter>
-            </Style>
-            <Style Selector="ListBoxItem:selected Border.tile">
-              <Setter Property="BorderBrush" Value="White" />
-              <Setter Property="RenderTransform" Value="scale(1.0)" />
-            </Style>
-          </ListBox.Styles>
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:GameViewModel">
-              <StackPanel Width="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).TileWidth}" Spacing="4" Loaded="OnTileLoaded">
-                <Border Classes="tile cover" BorderThickness="4" CornerRadius="10"
-                        Height="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).TileHeight}">
-                  <Panel>
-                    <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center" Margin="16"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
-                    <Image Source="{Binding Cover}" Stretch="UniformToFill" />
-                    <Border Background="#99000000" IsVisible="{Binding !IsInstalled}"
-                            Opacity="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).DarkenUninstalled, Converter={x:Static vm:FullscreenConverters.DarkenOpacity}}" />
-                    <Border Background="#E0247BA0" CornerRadius="6" Padding="8,3" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Top"
-                            IsVisible="{Binding IsBusy}">
-                      <TextBlock Text="{Binding PrimaryActionText}" FontSize="15" />
-                    </Border>
-                  </Panel>
-                </Border>
-                <TextBlock Text="{Binding Name}" FontSize="17" TextTrimming="CharacterEllipsis" Margin="8,0"
-                           IsVisible="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).ShowGameTitles}" />
-              </StackPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </Panel>
-
-      <!-- Footer: selected game and button prompts -->
-      <DockPanel Grid.Row="2" VerticalAlignment="Center">
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="26">
-          <StackPanel Orientation="Horizontal" IsVisible="{Binding Library.CanPlaySelected}">
-            <Border Classes="glyph" Background="#3355CDFF"><TextBlock Text="X" /></Border>
-            <TextBlock Classes="prompt" Text="{Binding Library.SelectedGame.PrimaryActionText, FallbackValue=Play}" />
+      <!-- Footer: button prompts, as upstream -->
+      <Border Grid.Row="2" Background="#B3142050">
+        <DockPanel Margin="72,0">
+          <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Spacing="2" MaxWidth="600">
+            <TextBlock Text="{Binding Library.StatusMessage}" Classes="dim" FontSize="16" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" IsVisible="{Binding Library.SelectedGame.CanStopTracking, FallbackValue=False}">
-            <Border Classes="glyph"><TextBlock Text="X" /></Border>
-            <TextBlock Classes="prompt" Text="{Binding Library.SelectedGame.StopText, FallbackValue=Stop}" />
+          <StackPanel Orientation="Horizontal" Spacing="44" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" IsVisible="{Binding !Library.SelectedGame.CanStopTracking, FallbackValue=True}">
+              <Border Classes="glyph"><TextBlock Text="X" /></Border>
+              <TextBlock Classes="prompt" Text="{Binding Library.SelectedGame.PrimaryActionText, FallbackValue=Play}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" IsVisible="{Binding Library.SelectedGame.CanStopTracking, FallbackValue=False}">
+              <Border Classes="glyph"><TextBlock Text="X" /></Border>
+              <TextBlock Classes="prompt" Text="{Binding Library.SelectedGame.StopText, FallbackValue=Stop}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Border Classes="glyph"><TextBlock Text="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).ConfirmGlyph}" /></Border>
+              <TextBlock Classes="prompt" Text="Details" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Border Classes="glyph"><TextBlock Text="☰" /></Border>
+              <TextBlock Classes="prompt" Text="Game Options" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Border Classes="glyph"><TextBlock Text="Y" /></Border>
+              <TextBlock Classes="prompt" Text="Search" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Border Classes="glyph"><TextBlock Text="R3" FontSize="12" /></Border>
+              <TextBlock Classes="prompt" Text="Filter" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Border Classes="glyph"><Path Data="M7,3 h8 v7 h-8 z M3,6 h8 v7 h-8 z" Stroke="White" StrokeThickness="1.5" Width="18" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+              <TextBlock Classes="prompt" Text="Menu" />
+            </StackPanel>
           </StackPanel>
-          <StackPanel Orientation="Horizontal">
-            <Border Classes="glyph"><TextBlock Text="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).ConfirmGlyph}" /></Border>
-            <TextBlock Classes="prompt" Text="Details" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal">
-            <Border Classes="glyph"><TextBlock Text="☰" /></Border>
-            <TextBlock Classes="prompt" Text="Options" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal">
-            <Border Classes="glyph"><TextBlock Text="Y" /></Border>
-            <TextBlock Classes="prompt" Text="Search" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal">
-            <Border Classes="glyph"><Path Data="M7,3 h8 v7 h-8 z M3,6 h8 v7 h-8 z" Stroke="White" StrokeThickness="1.5" Width="18" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-            <TextBlock Classes="prompt" Text="Filters" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal">
-            <Border Classes="glyph"><TextBlock Text="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).BackGlyph}" /></Border>
-            <TextBlock Classes="prompt" Text="Menu" />
-          </StackPanel>
-        </StackPanel>
-        <StackPanel VerticalAlignment="Center" Spacing="2">
-          <TextBlock Text="{Binding Library.SelectedGame.Name, FallbackValue=''}" FontSize="26" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding Library.StatusMessage}" Classes="dim" FontSize="16" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
-      </DockPanel>
+        </DockPanel>
+      </Border>
     </Grid>
 
     <!-- Game details -->
@@ -303,14 +384,13 @@
       </Border>
     </Border>
 
-    <!-- Settings and filters: up/down picks a row, left/right changes it -->
+    <!-- Settings: up/down picks a row, left/right changes it -->
     <Border Background="#AA000000" IsVisible="{Binding IsChoiceListOpen}">
       <Border Classes="panel" Width="980" HorizontalAlignment="Center" VerticalAlignment="Stretch" Margin="0,48">
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Text="{Binding ChoiceListTitle}" FontSize="30" FontWeight="Bold" Margin="12,4,12,16" />
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="12,12,12,0" Spacing="40">
             <TextBlock FontSize="18" Classes="dim" Text="{Binding ChangeDoneHint}" />
-            <TextBlock FontSize="18" Classes="dim" Text="Y  Clear filters" IsVisible="{Binding IsFiltersOpen}" />
           </StackPanel>
           <ListBox x:Name="SettingsList" Classes="menu" ItemsSource="{Binding ChoiceItems}" SelectedItem="{Binding SelectedSetting}"
                    Background="Transparent" Focusable="False">

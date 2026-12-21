@@ -19,6 +19,12 @@ namespace Playnite.UI.ViewModels
     {
         /// <summary>"Darken not-installed games" on: the dark layer shows.</summary>
         public static readonly Avalonia.Data.Converters.FuncValueConverter<bool, double> DarkenOpacity = new(on => on ? 1 : 0);
+
+        public static readonly Avalonia.Data.Converters.FuncMultiValueConverter<object, bool> IsSame =
+            new(values => { var list = values.ToList(); return list.Count == 2 && list[0] != null && ReferenceEquals(list[0], list[1]); });
+
+        public static readonly Avalonia.Data.Converters.FuncMultiValueConverter<object, Avalonia.Media.FontWeight> SelectedWeight =
+            new(values => { var list = values.ToList(); return list.Count == 2 && list[0] != null && ReferenceEquals(list[0], list[1]) ? Avalonia.Media.FontWeight.SemiBold : Avalonia.Media.FontWeight.Normal; });
     }
 
     /// <summary>A quick filter in the header, like upstream's default filter presets.</summary>
@@ -39,9 +45,10 @@ namespace Playnite.UI.ViewModels
     /// <summary>
     /// Fullscreen mode, modeled on upstream's default fullscreen theme: filter presets on top,
     /// a grid of large tiles, button prompts below, and overlays for game details, the game
-    /// menu, the main menu, filters, search and settings. Controller mapping follows upstream:
-    /// A details, X play/install, Start game menu, Back filters, Y search, Guide main menu,
-    /// LB/RB presets, LT/RT page.
+    /// menu, the main menu, filters, search and settings. Controller mapping follows upstream's
+    /// fullscreen mode: A details, X play/install, Start game options, Y search, Back/View main
+    /// menu, right stick click filters, left stick click filter presets, LB/RB previous/next
+    /// preset, B back. Additions: Guide also opens the main menu, LT/RT page through the grid.
     /// </summary>
     public partial class FullscreenViewModel : ObservableObject, IDisposable
     {
@@ -55,7 +62,13 @@ namespace Playnite.UI.ViewModels
         public IReadOnlyList<FullscreenPreset> Presets { get; }
         public OnScreenKeyboard Keyboard { get; } = new OnScreenKeyboard();
 
-        public int Columns => Math.Clamp(appSettings?.Fullscreen.Columns ?? 4, 2, 10);
+        /// <summary>Tiles per row; the view sets it from what fits, as upstream's tile panel does.</summary>
+        [ObservableProperty]
+        private int columns = 4;
+
+        /// <summary>Cover shape (Settings › Appearance › Grid View), used for the tiles too, as upstream does.</summary>
+        public double CoverAspect => appSettings == null ? 0.75 :
+            Math.Max(1, appSettings.GridItemWidthRatio) / (double)Math.Max(1, appSettings.GridItemHeightRatio);
         public int Rows => Math.Clamp(appSettings?.Fullscreen.Rows ?? 2, 1, 5);
         public bool ShowGameTitles => appSettings?.Fullscreen.ShowGameTitles ?? false;
         public bool ShowClock => appSettings?.Fullscreen.ShowClock ?? true;
@@ -102,6 +115,16 @@ namespace Playnite.UI.ViewModels
         [ObservableProperty]
         private double tileHeight = 310;
 
+        /// <summary>Height of the cover inside a tile (the tile also holds spacing and the title).</summary>
+        [ObservableProperty]
+        private double coverHeight = 290;
+
+        /// <summary>Centers the columns and leaves a quarter row above, as upstream's tile panel.</summary>
+        [ObservableProperty]
+        private Avalonia.Thickness gridPadding;
+
+        public string FilterHint => $"{ConfirmGlyph}  Select      ◀ ▶  Change      {BackGlyph}  Back";
+
         public bool IsDetailsOpen => Overlay == FullscreenOverlay.Details;
         public bool IsGameMenuOpen => Overlay == FullscreenOverlay.GameMenu;
         public bool IsMenuOpen => Overlay == FullscreenOverlay.MainMenu;
@@ -109,10 +132,10 @@ namespace Playnite.UI.ViewModels
         public bool IsSearchOpen => Overlay == FullscreenOverlay.Search;
         public bool IsSettingsOpen => Overlay == FullscreenOverlay.Settings;
         public bool IsListMenuOpen => IsGameMenuOpen || IsMenuOpen;
-        public bool IsChoiceListOpen => IsFiltersOpen || IsSettingsOpen;
+        public bool IsChoiceListOpen => IsSettingsOpen;
         public bool IsGridActive => Overlay == FullscreenOverlay.None;
         public string ListMenuTitle => IsGameMenuOpen ? Library.SelectedGame?.Name ?? "Game" : "Menu";
-        public string ChoiceListTitle => IsFiltersOpen ? "Filters" : "Settings";
+        public string ChoiceListTitle => "Settings";
 
         /// <summary>Asks the view to scroll the game details text (+1 down, -1 up).</summary>
         public event Action<int> ScrollDetailsRequested;
@@ -136,11 +159,11 @@ namespace Playnite.UI.ViewModels
 
             Presets = new List<FullscreenPreset>
             {
+                // Upstream's default presets.
                 new("All", l => Reset(l, LibrarySort.Name)),
-                new("Installed", l => { Reset(l, LibrarySort.Name); l.Filters.Installed = true; }),
-                new("Recently played", l => { Reset(l, LibrarySort.LastPlayed); l.Filters.Installed = true; }),
                 new("Favorites", l => { Reset(l, LibrarySort.Name); l.Filters.Favorites = true; }),
-                new("Most played", l => Reset(l, LibrarySort.Playtime)),
+                new("Most Played", l => Reset(l, LibrarySort.Playtime)),
+                new("Recently Played", l => { Reset(l, LibrarySort.LastPlayed); l.Filters.Installed = true; }),
             };
 
             selectedPreset = Presets[0];
@@ -190,49 +213,145 @@ namespace Playnite.UI.ViewModels
             OnPropertyChanged(string.Empty);
         }
 
-        public void OpenFilters()
+        // Filter sidebar (upstream's FiltersView): a stack of lists, submenus push onto it.
+        private readonly Stack<(IReadOnlyList<FilterMenuItem> items, FilterMenuItem selected, string title)> filterStack = new();
+
+        [ObservableProperty]
+        private IReadOnlyList<FilterMenuItem> filterItems = Array.Empty<FilterMenuItem>();
+
+        [ObservableProperty]
+        private FilterMenuItem selectedFilterItem;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasFilterTitle))]
+        private string filterTitle;
+
+        public bool HasFilterTitle => !FilterTitle.IsNullOrEmpty();
+
+        partial void OnSelectedFilterItemChanged(FilterMenuItem oldValue, FilterMenuItem newValue)
         {
-            ChoiceItems = BuildFilterChoices();
-            SelectedSetting = ChoiceItems.FirstOrDefault();
+            if (oldValue != null) oldValue.IsSelected = false;
+            if (newValue != null) newValue.IsSelected = true;
+        }
+
+        public void OpenFilters() => OpenFilters(focusPresets: false);
+
+        /// <param name="focusPresets">Start on the preset picker (left stick click, as upstream).</param>
+        public void OpenFilters(bool focusPresets)
+        {
+            filterStack.Clear();
+            FilterTitle = null;
+            FilterItems = BuildFilterMenu();
+            SelectedFilterItem = focusPresets ? FilterItems.Last() : FilterItems[0];
             Overlay = FullscreenOverlay.Filters;
             OnPropertyChanged(nameof(IsChoiceListOpen));
             OnPropertyChanged(nameof(ChoiceListTitle));
         }
 
-        /// <summary>The filter panel as controller-friendly choices: one value per list.</summary>
-        private IReadOnlyList<ChoiceSetting> BuildFilterChoices()
+        private IReadOnlyList<FilterMenuItem> BuildFilterMenu()
         {
             var filters = Library.Filters;
-            var items = new List<ChoiceSetting>
+            var items = new List<FilterMenuItem>
             {
-                new("Filters", "Show", null, new[]
-                    {
-                        new SettingOption("All games", 0), new SettingOption("Installed", 1), new SettingOption("Not installed", 2)
-                    },
-                    filters.Installed == filters.NotInstalled ? 0 : filters.Installed ? 1 : 2,
-                    v => { filters.Installed = (int)v == 1; filters.NotInstalled = (int)v == 2; }),
-                ChoiceSetting.Toggle("Filters", "Favorites only", null, filters.Favorites, v => filters.Favorites = v),
-                new("Filters", "Sort by", null,
-                    Library.SortOptions.Select(a => new SettingOption(LibrarySortNames.Converter.Convert(a, typeof(string), null, null) as string, a)).ToList(),
-                    Library.Sort, v => Library.Sort = (LibrarySort)v),
+                new ActionMenuItem("Clear", () =>
+                {
+                    filters.Clear();
+                    filters.MatchAll = false;
+                    FilterItems = BuildFilterMenu();
+                    SelectedFilterItem = FilterItems[0];
+                }),
+                new CheckMenuItem("Installed", () => filters.Installed, v => filters.Installed = v),
+                new CheckMenuItem("Not installed", () => filters.NotInstalled, v => filters.NotInstalled = v),
+                new CheckMenuItem("Favorite", () => filters.Favorites, v => filters.Favorites = v),
+                new CheckMenuItem("Hidden", () => filters.Hidden, v => filters.Hidden = v),
+                new CheckMenuItem("Match all filters", () => filters.MatchAll, v => filters.MatchAll = v),
             };
 
-            foreach (var group in filters.Groups.Where(a => a.HasOptions && a.Title is "Library" or "Platform" or "Genre" or "Category" or "Completion"))
-            {
-                var options = new List<SettingOption> { new SettingOption("Any", Guid.Empty) };
-                options.AddRange(group.Options.Select(a => new SettingOption($"{a.Name} ({a.Count})", a.Id)));
-                var current = group.Options.FirstOrDefault(a => a.IsChecked)?.Id ?? Guid.Empty;
-                var captured = group;
-                items.Add(new ChoiceSetting("Filters", group.Title, null, options, current, v =>
+            FilterMenuItem GroupMenu(FilterGroup group, string label = null) =>
+                new SubmenuItem(label ?? group.Title, () => group.Options
+                    .Select(o => (FilterMenuItem)new CheckMenuItem($"{o.Name}  ({o.Count})", () => o.IsChecked, v => o.IsChecked = v))
+                    .DefaultIfEmpty(new ActionMenuItem("Nothing to filter by", () => { }))
+                    .ToList())
                 {
-                    foreach (var option in captured.Options)
+                    Hint = group.IsActive ? $"{group.Options.Count(a => a.IsChecked)} selected" : null
+                };
+
+            var main = new[] { "Library", "Platform", "Category" };
+            items.AddRange(filters.Groups.Where(g => main.Contains(g.Title)).Select(g => GroupMenu(g)));
+            var additional = filters.Groups.Where(g => !main.Contains(g.Title)).ToList();
+            items.Add(new SubmenuItem("Additional filters", () => additional.Select(g => GroupMenu(g)).ToList())
+            {
+                Hint = additional.Any(a => a.IsActive) ? "active" : null
+            });
+
+            items.Add(new PickMenuItem("Sort By",
+                Library.SortOptions.Select(a => new SettingOption(LibrarySortNames.Converter.Convert(a, typeof(string), null, null) as string, a)).ToList(),
+                () => Library.Sort, v => Library.Sort = (LibrarySort)v));
+            items.Add(new PickMenuItem("Order",
+                new[] { new SettingOption("Ascending", false), new SettingOption("Descending", true) },
+                () => Library.SortDescending, v => Library.SortDescending = (bool)v) { Caption = null });
+            items.Add(new PickMenuItem("Filter presets",
+                Presets.Select(a => new SettingOption(a.Name, a)).ToList(),
+                () => SelectedPreset, v =>
+                {
+                    SelectedPreset = (FullscreenPreset)v;
+                    // The preset changed every filter: show them anew.
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                     {
-                        option.IsChecked = option.Id == (Guid)v;
-                    }
+                        if (IsFiltersOpen && filterStack.Count == 0)
+                        {
+                            FilterItems = BuildFilterMenu();
+                            SelectedFilterItem = FilterItems.Last();
+                        }
+                    });
                 }));
+            return items;
+        }
+
+        private bool HandleFilterMenu(ControllerInput input)
+        {
+            var items = FilterItems;
+            var index = SelectedFilterItem == null ? 0 : items.ToList().IndexOf(SelectedFilterItem);
+            switch (input)
+            {
+                case ControllerInput.DPadUp:
+                    SelectedFilterItem = items[Math.Max(0, index - 1)];
+                    return true;
+                case ControllerInput.DPadDown:
+                    SelectedFilterItem = items[Math.Min(items.Count - 1, index + 1)];
+                    return true;
+                case ControllerInput.DPadLeft:
+                case ControllerInput.DPadRight:
+                    SelectedFilterItem?.Step(input == ControllerInput.DPadLeft ? -1 : 1);
+                    return true;
+                case ControllerInput.A:
+                    var children = SelectedFilterItem?.Activate();
+                    if (children != null)
+                    {
+                        filterStack.Push((FilterItems, SelectedFilterItem, FilterTitle));
+                        FilterTitle = SelectedFilterItem.Label;
+                        FilterItems = children;
+                        SelectedFilterItem = children.FirstOrDefault();
+                    }
+
+                    return true;
+                case ControllerInput.B when filterStack.Count > 0:
+                    var (parent, selected, title) = filterStack.Pop();
+                    // Rebuild the root so "n selected" hints are current.
+                    FilterItems = filterStack.Count == 0 ? BuildFilterMenu() : parent;
+                    FilterTitle = title;
+                    SelectedFilterItem = FilterItems.FirstOrDefault(a => a.Label == selected.Label) ?? FilterItems[0];
+                    return true;
+                case ControllerInput.B:
+                case ControllerInput.RightStick:
+                case ControllerInput.Start:
+                case ControllerInput.Guide:
+                    CloseOverlay();
+                    Library.SelectedGame ??= Library.Games.FirstOrDefault();
+                    return true;
             }
 
-            return items;
+            return true;
         }
 
         public void OpenMainMenu()
@@ -337,8 +456,9 @@ namespace Playnite.UI.ViewModels
                 case FullscreenOverlay.GameMenu:
                     return HandleListMenu(input);
                 case FullscreenOverlay.Settings:
-                case FullscreenOverlay.Filters:
                     return HandleChoices(input);
+                case FullscreenOverlay.Filters:
+                    return HandleFilterMenu(input);
                 case FullscreenOverlay.Search:
                     return HandleSearch(input);
                 case FullscreenOverlay.Details:
@@ -390,7 +510,13 @@ namespace Playnite.UI.ViewModels
                     OpenGameMenu();
                     return true;
                 case ControllerInput.Back:
+                    OpenMainMenu();
+                    return true;
+                case ControllerInput.RightStick:
                     OpenFilters();
+                    return true;
+                case ControllerInput.LeftStick:
+                    OpenFilters(focusPresets: true);
                     return true;
                 case ControllerInput.Y:
                     OpenSearch();
@@ -398,11 +524,9 @@ namespace Playnite.UI.ViewModels
                 case ControllerInput.B:
                     if (!Library.SearchText.IsNullOrEmpty())
                     {
-                        Keyboard.Text = string.Empty; // B clears an active search first
-                        return true;
+                        Keyboard.Text = string.Empty; // B clears an active search
                     }
 
-                    OpenMainMenu();
                     return true;
                 case ControllerInput.Guide:
                     OpenMainMenu();
@@ -435,6 +559,7 @@ namespace Playnite.UI.ViewModels
                     return true;
                 case ControllerInput.B:
                 case ControllerInput.Start:
+                case ControllerInput.Back:
                 case ControllerInput.Guide:
                     CloseOverlay();
                     return true;
@@ -468,32 +593,11 @@ namespace Playnite.UI.ViewModels
                 case ControllerInput.A:
                     SelectedSetting?.Step(1);
                     return true;
-                case ControllerInput.Y when IsFiltersOpen:
-                    if (SelectedPreset == Presets[0])
-                    {
-                        Presets[0].Apply(Library);
-                    }
-                    else
-                    {
-                        SelectedPreset = Presets[0];
-                    }
-
-                    OpenFilters();
-                    return true;
                 case ControllerInput.B:
                 case ControllerInput.Start:
                 case ControllerInput.Back:
                 case ControllerInput.Guide:
-                    if (IsSettingsOpen)
-                    {
-                        CloseSettings();
-                    }
-                    else
-                    {
-                        CloseOverlay();
-                        Library.SelectedGame ??= Library.Games.FirstOrDefault();
-                    }
-
+                    CloseSettings();
                     return true;
             }
 

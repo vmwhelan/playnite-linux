@@ -624,24 +624,61 @@ namespace Playnite.UI.Snapshots
         model.HandleInput(SDK.Events.ControllerInput.B);
         Check(model.IsGridActive, "B closes the game menu");
 
-        model.HandleInput(SDK.Events.ControllerInput.B);
-        Check(model.IsMenuOpen, "B opens the main menu");
+        model.HandleInput(SDK.Events.ControllerInput.Back);
+        Check(model.IsMenuOpen, "Back (View) opens the main menu");
         Snapshot(window, Path.Combine(outDir, "fullscreen-menu.png"));
         model.HandleInput(SDK.Events.ControllerInput.B);
+        Check(model.IsGridActive, "B closes the main menu");
+        model.HandleInput(SDK.Events.ControllerInput.B);
+        Check(model.IsGridActive, "B on the grid does nothing");
 
         model.HandleInput(SDK.Events.ControllerInput.RightShoulder);
-        Check(model.SelectedPreset?.Name == "Installed" && library.Games.All(a => a.IsInstalled), "RB switches to the Installed preset");
+        Check(model.SelectedPreset?.Name == "Favorites" && library.Games.All(a => a.IsFavorite), "RB switches to the Favorites preset");
         model.HandleInput(SDK.Events.ControllerInput.LeftShoulder);
         Check(model.SelectedPreset?.Name == "All", "LB goes back to All");
 
-        model.HandleInput(SDK.Events.ControllerInput.Back);
-        Check(model.IsFiltersOpen, "Back opens filters");
-        model.HandleInput(SDK.Events.ControllerInput.DPadRight); // Show: Installed
-        Check(library.Filters.Installed && !library.Filters.NotInstalled, "filter row changes the library filter");
-        Snapshot(window, Path.Combine(outDir, "fullscreen-filters.png"));
-        model.HandleInput(SDK.Events.ControllerInput.Y);
-        Check(!library.Filters.Installed, "Y clears filters");
+        model.HandleInput(SDK.Events.ControllerInput.RightStick);
+        Check(model.IsFiltersOpen && model.SelectedFilterItem?.Label == "Clear", "right stick opens filters on Clear");
+        model.HandleInput(SDK.Events.ControllerInput.DPadDown);
+        model.HandleInput(SDK.Events.ControllerInput.A); // Installed
+        Check(library.Filters.Installed && library.Games.All(a => a.IsInstalled), "Installed check box filters");
+        model.HandleInput(SDK.Events.ControllerInput.DPadDown);
+        model.HandleInput(SDK.Events.ControllerInput.DPadDown);
+        model.HandleInput(SDK.Events.ControllerInput.DPadDown);
+        model.HandleInput(SDK.Events.ControllerInput.DPadDown);
+        model.HandleInput(SDK.Events.ControllerInput.DPadDown);
+        Check(model.SelectedFilterItem?.Label == "Library", "Library row after the check boxes");
+        model.HandleInput(SDK.Events.ControllerInput.DPadDown); // Platform
+        model.HandleInput(SDK.Events.ControllerInput.A);
+        Check(model.FilterTitle == "Platform" && model.FilterItems.All(a => a is CheckMenuItem), "A opens the platform list");
+        model.HandleInput(SDK.Events.ControllerInput.A);
+        var platformFilter = library.Filters.Groups.First(g => g.Title == "Platform");
+        Check(platformFilter.IsActive, "checking a platform filters");
+        Snapshot(window, Path.Combine(outDir, "fullscreen-filters-platform.png"));
         model.HandleInput(SDK.Events.ControllerInput.B);
+        Check(model.IsFiltersOpen && model.SelectedFilterItem?.Label == "Platform", "B goes back to the sidebar");
+        var sortRow = model.FilterItems.OfType<PickMenuItem>().First(a => a.Label == "Sort By");
+        model.SelectedFilterItem = sortRow;
+        model.HandleInput(SDK.Events.ControllerInput.DPadRight);
+        Check(library.Sort != LibrarySort.Name && library.SortDescending, "Sort By changes the sort");
+        model.HandleInput(SDK.Events.ControllerInput.DPadLeft);
+        Check(library.Sort == LibrarySort.Name && !library.SortDescending, "and back to Name, ascending");
+        model.SelectedFilterItem = model.FilterItems[0];
+        model.HandleInput(SDK.Events.ControllerInput.A);
+        Check(!library.Filters.Installed && !platformFilter.IsActive, "Clear clears filters");
+        Snapshot(window, Path.Combine(outDir, "fullscreen-filters.png"));
+        model.HandleInput(SDK.Events.ControllerInput.B);
+        Check(model.IsGridActive, "B closes filters");
+
+        model.HandleInput(SDK.Events.ControllerInput.LeftStick);
+        Check(model.IsFiltersOpen && model.SelectedFilterItem?.Label == "Filter presets", "left stick opens filter presets");
+        model.HandleInput(SDK.Events.ControllerInput.DPadRight);
+        Pump(50);
+        Check(model.SelectedPreset?.Name == "Favorites", "preset picker changes the preset");
+        model.HandleInput(SDK.Events.ControllerInput.DPadLeft);
+        Pump(50);
+        model.HandleInput(SDK.Events.ControllerInput.RightStick);
+        Check(model.IsGridActive && model.SelectedPreset?.Name == "All", "right stick closes filters");
 
         model.HandleInput(SDK.Events.ControllerInput.Y);
         Check(model.IsSearchOpen, "Y opens search");

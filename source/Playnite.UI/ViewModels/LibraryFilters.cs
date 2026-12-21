@@ -56,11 +56,20 @@ namespace Playnite.UI.ViewModels
 
         public bool IsActive => Options.Any(a => a.IsChecked);
 
-        /// <summary>A game passes when the group has nothing checked, or it has any checked value.</summary>
-        public bool Matches(Game game)
+        /// <summary>
+        /// A game passes when the group has nothing checked, or it has any checked value
+        /// (all of them with upstream's "match all filters").
+        /// </summary>
+        public bool Matches(Game game, bool matchAll = false)
         {
             var selected = Options.Where(a => a.IsChecked).Select(a => a.Id).ToList();
-            return selected.Count == 0 || (selector(game) ?? Enumerable.Empty<Guid>()).Any(selected.Contains);
+            if (selected.Count == 0)
+            {
+                return true;
+            }
+
+            var values = (selector(game) ?? Enumerable.Empty<Guid>()).ToHashSet();
+            return matchAll ? selected.All(values.Contains) : selected.Any(values.Contains);
         }
 
         public void Rebuild(IEnumerable<Game> games)
@@ -158,6 +167,12 @@ namespace Playnite.UI.ViewModels
         partial void OnFavoritesChanged(bool value) => RaiseChanged();
         partial void OnHiddenChanged(bool value) => RaiseChanged();
 
+        /// <summary>Upstream's "match all filters": checked values in a list must all apply.</summary>
+        [ObservableProperty]
+        private bool matchAll;
+
+        partial void OnMatchAllChanged(bool value) => RaiseChanged();
+
         public bool IsActive => Installed || NotInstalled || Favorites || Hidden || Groups.Any(a => a.IsActive);
 
         private bool suspend;
@@ -191,7 +206,7 @@ namespace Playnite.UI.ViewModels
                 return false;
             }
 
-            return Groups.All(a => a.Matches(game));
+            return Groups.All(a => a.Matches(game, MatchAll));
         }
 
         /// <summary>Refreshes the lists from the games in the library (keeps what's checked).</summary>

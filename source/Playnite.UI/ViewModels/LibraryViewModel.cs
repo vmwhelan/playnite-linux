@@ -91,6 +91,10 @@ namespace Playnite.UI.ViewModels
         [ObservableProperty]
         private LibrarySort sort = LibrarySort.Name;
 
+        /// <summary>Sort direction; picking a sort field sets its usual one (names A–Z, the rest newest/most first).</summary>
+        [ObservableProperty]
+        private bool sortDescending;
+
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(PlayCommand))]
         [NotifyCanExecuteChangedFor(nameof(CancelLaunchCommand))]
@@ -144,7 +148,19 @@ namespace Playnite.UI.ViewModels
 
         partial void OnSearchTextChanged(string value) => Refresh();
         partial void OnInstalledOnlyChanged(bool value) => Refresh();
-        partial void OnSortChanged(LibrarySort value) => Refresh();
+        partial void OnSortChanged(LibrarySort value)
+        {
+            if (SortDescending != (value != LibrarySort.Name))
+            {
+                SortDescending = value != LibrarySort.Name; // refreshes
+            }
+            else
+            {
+                Refresh();
+            }
+        }
+
+        partial void OnSortDescendingChanged(bool value) => Refresh();
 
         partial void OnGroupByChanged(GroupableField value)
         {
@@ -270,12 +286,15 @@ namespace Playnite.UI.ViewModels
                 query = query.Where(a => TextMatching.MatchTextFilter(SearchText, a.Name, true));
             }
 
+            var byName = StringComparer.CurrentCultureIgnoreCase;
+            IOrderedEnumerable<GameViewModel> Order<TKey>(Func<GameViewModel, TKey> key) =>
+                SortDescending ? query.OrderByDescending(key) : query.OrderBy(key);
             query = Sort switch
             {
-                LibrarySort.LastPlayed => query.OrderByDescending(a => a.LastActivity ?? DateTime.MinValue),
-                LibrarySort.Playtime => query.OrderByDescending(a => a.PlaytimeSeconds),
-                LibrarySort.RecentlyAdded => query.OrderByDescending(a => a.Added ?? DateTime.MinValue),
-                _ => query.OrderBy(a => a.SortingName, StringComparer.CurrentCultureIgnoreCase)
+                LibrarySort.LastPlayed => Order(a => a.LastActivity ?? DateTime.MinValue).ThenBy(a => a.SortingName, byName),
+                LibrarySort.Playtime => Order(a => a.PlaytimeSeconds).ThenBy(a => a.SortingName, byName),
+                LibrarySort.RecentlyAdded => Order(a => a.Added ?? DateTime.MinValue).ThenBy(a => a.SortingName, byName),
+                _ => SortDescending ? query.OrderByDescending(a => a.SortingName, byName) : query.OrderBy(a => a.SortingName, byName)
             };
 
             var selected = SelectedGame;

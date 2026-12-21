@@ -64,12 +64,24 @@ Early. What works today:
   other games are matched by exact name.
 - **Fullscreen mode**: controller-first UI (SDL2) with a keyboard fallback, laid
   out like upstream's default fullscreen theme. It has:
-  - a grid of tiles (rows and columns set in settings) and filter presets (All,
-    Installed, Recently played, Favorites, Most played);
+  - a grid of poster tiles, shaped like the covers (Settings › Appearance), with
+    the number of rows from settings and as many columns as fit, and upstream's
+    filter presets (All, Favorites, Most Played, Recently Played) as tabs;
   - a game details screen and a per-game options menu;
-  - filters, sorting, and search with an on-screen keyboard;
+  - upstream's filter sidebar: Clear, Installed, Not installed, Favorite,
+    Hidden, Match all filters, Library ›, Platform ›, Category ›, Additional
+    filters ›, Sort By, sort order and Filter presets;
+  - search with an on-screen keyboard;
   - a main menu with settings, library update, random game, switch to desktop,
     exit, suspend, restart and power off.
+
+  Controls, as upstream: **A** details, **X** play or install, **Start/Menu** game
+  options, **Y** search, **View/Back** main menu, **right stick click** filters,
+  **left stick click** filter presets, **LB/RB** previous/next preset, **B** back.
+  Also **Guide** opens the main menu and **LT/RT** page through the grid. With
+  *Swap A and B* (Settings › Input) A and B trade places. Keyboard: Enter, Esc,
+  arrows, X, Y, F (filters), R (presets), F1 (menu), F2/F3 or Q/E (presets),
+  Tab or M (game options), Page Up/Down.
 - **Launching**: native programs, URLs and URIs (`xdg-open`), shell scripts,
   emulators, and Windows `.exe`/`.bat`/`.msi` through
   [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (Proton) or

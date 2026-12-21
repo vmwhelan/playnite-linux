@@ -63,9 +63,20 @@ namespace Playnite.UI.Views
                 return;
             }
 
-            var titleSpace = model.ShowGameTitles ? 30 : 0;
-            model.TileWidth = Math.Floor((GameGrid.Bounds.Width - 4) / model.Columns);
-            model.TileHeight = Math.Max(120, Math.Floor(GameGrid.Bounds.Height / model.Rows) - titleSpace - 4);
+            // Upstream: a row is the height / (rows + ½), tiles take the cover's shape, as many
+            // columns as fit are centered, and a quarter row is left above the first row.
+            var size = GameGrid.Bounds;
+            var rowHeight = Math.Floor(size.Height / (model.Rows + 0.5));
+            var titleSpace = model.ShowGameTitles ? 28 : 0;
+            var coverHeight = rowHeight - 14 - titleSpace;
+            var tileWidth = Math.Floor(coverHeight * model.CoverAspect) + 20;
+            var columns = Math.Max(1, (int)Math.Floor((size.Width - 8) / tileWidth));
+            var side = Math.Floor((size.Width - columns * tileWidth) / 2);
+            model.CoverHeight = coverHeight;
+            model.TileWidth = tileWidth;
+            model.TileHeight = rowHeight;
+            model.Columns = columns;
+            model.GridPadding = new Thickness(side, Math.Floor(rowHeight / 4), 0, Math.Floor(rowHeight / 4));
         }
 
         private void OnModelChanged(object sender, PropertyChangedEventArgs e)
@@ -75,7 +86,10 @@ namespace Playnite.UI.Views
                 case nameof(FullscreenViewModel.SelectedSetting) when model.SelectedSetting != null:
                     SettingsList.ScrollIntoView(model.SelectedSetting);
                     break;
-                case "" or null or nameof(FullscreenViewModel.Columns) or nameof(FullscreenViewModel.Rows):
+                case nameof(FullscreenViewModel.SelectedFilterItem) when model.SelectedFilterItem != null:
+                    FilterList.ScrollIntoView(model.SelectedFilterItem);
+                    break;
+                case "" or null or nameof(FullscreenViewModel.Rows):
                     UpdateTileSize();
                     break;
                 case nameof(FullscreenViewModel.Overlay) when model.IsDetailsOpen:
@@ -150,12 +164,14 @@ namespace Playnite.UI.Views
                     Key.Enter => ControllerInput.A,
                     Key.Space or Key.X => ControllerInput.X,
                     Key.Escape or Key.Back => ControllerInput.B,
-                    Key.Y or Key.F3 => ControllerInput.Y,
-                    Key.F or Key.F2 => ControllerInput.Back,
+                    // Upstream's keys: Y search, F filters, R presets, F1 menu, F2/F3 previous/next preset.
+                    Key.Y => ControllerInput.Y,
+                    Key.F => ControllerInput.RightStick,
+                    Key.R => ControllerInput.LeftStick,
                     Key.Apps or Key.M or Key.Tab => ControllerInput.Start,
-                    Key.F1 => ControllerInput.Guide,
-                    Key.Q => ControllerInput.LeftShoulder,
-                    Key.E => ControllerInput.RightShoulder,
+                    Key.F1 => ControllerInput.Back,
+                    Key.Q or Key.F2 => ControllerInput.LeftShoulder,
+                    Key.E or Key.F3 => ControllerInput.RightShoulder,
                     Key.PageUp => ControllerInput.TriggerLeft,
                     Key.PageDown => ControllerInput.TriggerRight,
                     _ => ControllerInput.None
