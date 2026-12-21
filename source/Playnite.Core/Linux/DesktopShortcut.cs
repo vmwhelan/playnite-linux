@@ -103,17 +103,45 @@ namespace Playnite.Linux
             return path;
         }
 
-        /// <summary>The program and arguments that start this copy of Playnite.</summary>
-        public static IReadOnlyList<string> GetCommand()
+        /// <summary>The program and arguments that start this copy of Playnite (shortcuts, autostart, Sunshine).</summary>
+        public static IReadOnlyList<string> GetCommand() =>
+            CommandFor(Environment.ProcessPath, typeof(object).Assembly.Location, AppContext.BaseDirectory);
+
+        /// <summary>Where the program looks for .NET by itself (besides DOTNET_ROOT, which launchers like Sunshine don't set).</summary>
+        public static readonly string[] SystemDotnetFolders = { "/usr/share/dotnet", "/usr/lib/dotnet", "/usr/lib64/dotnet" };
+
+        /// <summary>
+        /// The command for a process: "dotnet Playnite.UI.dll" for a development run; the program itself, with
+        /// DOTNET_ROOT set when the .NET runtime it uses is somewhere it wouldn't find on its own (a per-user
+        /// install in ~/.dotnet): started from a desktop entry, autostart or Sunshine it would otherwise just
+        /// print "You must install .NET" and quit.
+        /// </summary>
+        public static IReadOnlyList<string> CommandFor(string processPath, string coreLibraryPath, string baseDirectory)
         {
-            var process = Environment.ProcessPath;
-            if (process != null && Path.GetFileNameWithoutExtension(process) == "dotnet")
+            if (processPath != null && Path.GetFileNameWithoutExtension(processPath) == "dotnet")
             {
-                return new[] { process, Path.Combine(AppContext.BaseDirectory, "Playnite.UI.dll") };
+                return new[] { processPath, Path.Combine(baseDirectory, "Playnite.UI.dll") };
             }
 
-            return new[] { process ?? "playnite" };
+            var program = processPath ?? "playnite";
+            var runtimeDir = string.IsNullOrEmpty(coreLibraryPath) ? null : Path.GetDirectoryName(coreLibraryPath);
+            if (runtimeDir == null || PathsEqual(runtimeDir, baseDirectory))
+            {
+                return new[] { program }; // self-contained: the runtime ships with the program
+            }
+
+            // .../dotnet/shared/Microsoft.NETCore.App/<version>/System.Private.CoreLib.dll
+            var root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(runtimeDir)));
+            if (root == null || SystemDotnetFolders.Any(a => PathsEqual(a, root)))
+            {
+                return new[] { program };
+            }
+
+            return new[] { "env", $"DOTNET_ROOT={root}", program };
         }
+
+        private static bool PathsEqual(string a, string b) =>
+            string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.Ordinal);
 
         private static string SingleLine(string text) => Regex.Replace(text ?? string.Empty, @"[\r\n\t]+", " ").Trim();
     }

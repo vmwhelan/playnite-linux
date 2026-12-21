@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.IO;
 
 namespace Playnite.Linux
@@ -28,17 +29,8 @@ namespace Playnite.Linux
         public static bool IsEnabled(string path = null) => File.Exists(path ?? FilePath);
 
         /// <summary>The command that starts this copy of Playnite.</summary>
-        public static string GetCommand()
-        {
-            var process = Environment.ProcessPath;
-            if (process != null && Path.GetFileNameWithoutExtension(process) == "dotnet")
-            {
-                // Started as "dotnet Playnite.UI.dll" (a development build).
-                return $"\"{process}\" \"{Path.Combine(AppContext.BaseDirectory, "Playnite.UI.dll")}\"";
-            }
-
-            return $"\"{process}\"";
-        }
+        public static string GetCommand() =>
+            string.Join(" ", DesktopShortcut.GetCommand().Select(a => a.Contains(' ') || a.Contains('"') ? $"\"{a.Replace("\"", "\\\"")}\"" : a));
 
         public static string CreateEntry(string command)
         {

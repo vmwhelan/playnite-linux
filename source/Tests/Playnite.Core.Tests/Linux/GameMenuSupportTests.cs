@@ -66,5 +66,22 @@ namespace Playnite.Tests.Linux
                 Assert.IsNull(InstallSize.Calculate(Path.Combine(temp.TempPath, "missing")));
             }
         }
+
+        [Test]
+        public void LaunchCommandSetsDotnetRootForAPerUserRuntime()
+        {
+            const string app = "/home/u/playnite/Playnite.UI";
+            CollectionAssert.AreEqual(new[] { "env", "DOTNET_ROOT=/home/u/.dotnet", app },
+                DesktopShortcut.CommandFor(app, "/home/u/.dotnet/shared/Microsoft.NETCore.App/10.0.6/System.Private.CoreLib.dll", "/home/u/playnite/"),
+                "Sunshine, autostart and desktop entries don't have DOTNET_ROOT");
+            CollectionAssert.AreEqual(new[] { app },
+                DesktopShortcut.CommandFor(app, "/usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.6/System.Private.CoreLib.dll", "/home/u/playnite/"),
+                "a system-wide runtime is found anyway");
+            CollectionAssert.AreEqual(new[] { app },
+                DesktopShortcut.CommandFor(app, "/home/u/playnite/System.Private.CoreLib.dll", "/home/u/playnite/"),
+                "self-contained");
+            CollectionAssert.AreEqual(new[] { "/usr/bin/dotnet", "/home/u/playnite/Playnite.UI.dll" },
+                DesktopShortcut.CommandFor("/usr/bin/dotnet", "/usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.6/System.Private.CoreLib.dll", "/home/u/playnite/"));
+        }
     }
 }
