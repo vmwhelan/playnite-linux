@@ -38,6 +38,29 @@
       <Setter Property="Foreground" Value="{StaticResource PnTextDim}" />
       <Setter Property="FontSize" Value="12" />
     </Style>
+    <Style Selector="Button.groupheader">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="{StaticResource PnSeparator}" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="6,8,6,6" />
+    </Style>
+    <Style Selector="ListBoxItem.groupheader">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBoxItem.groupheader:selected /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem.groupheader:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.explorer">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="Margin" Value="0,1" />
+    </Style>
+    <Style Selector="Button.explorer.selected">
+      <Setter Property="Background" Value="{StaticResource PnSelection}" />
+    </Style>
   </Window.Styles>
 
   <Panel>
@@ -99,6 +122,8 @@
           </StackPanel>
 
           <StackPanel Orientation="Horizontal" Spacing="4">
+            <ToggleButton Classes="view" Content="Explorer" IsChecked="{Binding IsExplorerVisible}" ToolTip.Tip="Browse the library by library, platform, genre…" />
+            <Border Width="1" Classes="separator" Margin="10,4" />
             <ToggleButton Classes="view" Content="Details" IsChecked="{Binding IsDetailsView, Mode=OneWay}" Command="{Binding ShowDetailsCommand}" />
             <ToggleButton Classes="view" Content="Grid" IsChecked="{Binding IsGridView, Mode=OneWay}" Command="{Binding ShowGridCommand}" />
             <ToggleButton Classes="view" Content="List" IsChecked="{Binding IsListView, Mode=OneWay}" Command="{Binding ShowListCommand}" />
@@ -108,6 +133,14 @@
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:LibrarySort">
                   <TextBlock Text="{Binding Converter={x:Static vm:LibrarySortNames.Converter}}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox ItemsSource="{Binding Library.GroupingOptions}" SelectedItem="{Binding Library.SelectedGrouping}" MinWidth="150"
+                      ToolTip.Tip="Group by">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:GroupingOption">
+                  <TextBlock Text="{Binding Name}" />
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
@@ -122,6 +155,42 @@
             <Run Text="{Binding Library.Games.Count}" /><Run Text=" of " /><Run Text="{Binding Library.TotalCount}" /><Run Text=" games" />
           </TextBlock>
           <TextBlock Text="{Binding Library.StatusMessage}" Classes="dim" FontSize="12" />
+        </DockPanel>
+      </Border>
+
+      <!-- Explorer panel: pick a field, click a value to show only those games -->
+      <Border DockPanel.Dock="Left" Width="240" IsVisible="{Binding IsExplorerVisible}"
+              Background="#990A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0">
+        <DockPanel>
+          <ComboBox DockPanel.Dock="Top" Margin="10,10,10,6" HorizontalAlignment="Stretch"
+                    ItemsSource="{Binding Library.Filters.Groups}" SelectedItem="{Binding ExplorerGroup}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:FilterGroup">
+                <TextBlock Text="{Binding Title}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="6,0,6,10">
+              <Button Classes="explorer" Classes.selected="{Binding !ExplorerGroup.IsActive}" Click="OnExplorerAll"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                <TextBlock Text="All" />
+              </Button>
+              <ItemsControl ItemsSource="{Binding ExplorerGroup.Options}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FilterOption">
+                    <Button Classes="explorer" Classes.selected="{Binding IsChecked}" Click="OnExplorerItem"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Classes="dim" Margin="8,0,0,0" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
         </DockPanel>
       </Border>
 
@@ -193,20 +262,30 @@
         <DockPanel IsVisible="{Binding IsDetailsView}">
           <Border DockPanel.Dock="Left" Width="300" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0"
                   Background="#550A0E1E" IsVisible="{Binding !Library.IsEmpty}">
-            <ListBox x:Name="DetailsList" Classes="games" ItemsSource="{Binding Library.Games}" SelectedItem="{Binding Library.SelectedGame}">
+            <ListBox x:Name="DetailsList" Classes="games" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}">
               <ListBox.Styles>
                 <Style Selector="ListBoxItem">
                   <Setter Property="Padding" Value="14,7" />
                 </Style>
               </ListBox.Styles>
-              <ListBox.ItemTemplate>
+              <ListBox.DataTemplates>
+                <DataTemplate x:DataType="vm:GameGroupHeader">
+                  <Button Classes="groupheader" Click="OnGroupHeader" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Chevron}" Foreground="{StaticResource PnGlyph}" Width="12" />
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Count}" Classes="dim" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+
                 <DataTemplate x:DataType="vm:GameViewModel">
                   <StackPanel Orientation="Horizontal" Spacing="8" Classes.notinstalled="{Binding !IsInstalled}" Background="Transparent">
                     <TextBlock Text="▶" FontSize="10" Foreground="{StaticResource PnGlyph}" VerticalAlignment="Center" IsVisible="{Binding IsRunning}" />
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
                 </DataTemplate>
-              </ListBox.ItemTemplate>
+              </ListBox.DataTemplates>
             </ListBox>
           </Border>
           <views:GameOverview DataContext="{Binding Library.SelectedGame}"
@@ -219,7 +298,7 @@
                   IsVisible="{Binding Library.SelectedGame, Converter={x:Static ObjectConverters.IsNotNull}}">
             <views:GameOverview DataContext="{Binding Library.SelectedGame}" Compact="True" />
           </Border>
-          <ListBox x:Name="GameGrid" Classes="games" ItemsSource="{Binding Library.Games}" SelectedItem="{Binding Library.SelectedGame}" Padding="12">
+          <ListBox x:Name="GameGrid" Classes="games" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}" Padding="12">
             <ListBox.ItemsPanel>
               <ItemsPanelTemplate>
                 <WrapPanel Orientation="Horizontal" />
@@ -233,7 +312,17 @@
                 <Setter Property="CornerRadius" Value="8" />
               </Style>
             </ListBox.Styles>
-            <ListBox.ItemTemplate>
+            <ListBox.DataTemplates>
+                <DataTemplate x:DataType="vm:GameGroupHeader">
+                  <Button Classes="groupheader" Click="OnGroupHeader" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Width="{Binding $parent[ListBox].Bounds.Width, Converter={x:Static vm:GameGroupHeader.RowWidth}}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Chevron}" Foreground="{StaticResource PnGlyph}" Width="12" />
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Count}" Classes="dim" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+
               <DataTemplate x:DataType="vm:GameViewModel">
                 <StackPanel Width="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).GridTileWidth}" Spacing="6" Loaded="OnTileLoaded" Background="Transparent">
                   <Border Classes="cover" Height="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).GridCoverHeight}">
@@ -268,7 +357,7 @@
                              IsVisible="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).ShowGridNames}" />
                 </StackPanel>
               </DataTemplate>
-            </ListBox.ItemTemplate>
+            </ListBox.DataTemplates>
           </ListBox>
         </DockPanel>
 
@@ -282,13 +371,23 @@
             <Button Grid.Column="4" Classes="header" Content="Last played" Click="OnSortHeader" Tag="LastPlayed" />
             <Button Grid.Column="5" Classes="header" Content="Added" Click="OnSortHeader" Tag="RecentlyAdded" />
           </Grid>
-          <ListBox x:Name="GameTable" Classes="games" ItemsSource="{Binding Library.Games}" SelectedItem="{Binding Library.SelectedGame}" Padding="12,0">
+          <ListBox x:Name="GameTable" Classes="games" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}" Padding="12,0">
             <ListBox.Styles>
               <Style Selector="ListBoxItem">
                 <Setter Property="Padding" Value="14,6" />
               </Style>
             </ListBox.Styles>
-            <ListBox.ItemTemplate>
+            <ListBox.DataTemplates>
+                <DataTemplate x:DataType="vm:GameGroupHeader">
+                  <Button Classes="groupheader" Click="OnGroupHeader" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Chevron}" Foreground="{StaticResource PnGlyph}" Width="12" />
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Count}" Classes="dim" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+
               <DataTemplate x:DataType="vm:GameViewModel">
                 <Grid ColumnDefinitions="*,190,120,110,110,110" Background="Transparent">
                   <StackPanel Orientation="Horizontal" Spacing="8" Classes.notinstalled="{Binding !IsInstalled}">
@@ -302,7 +401,7 @@
                   <TextBlock Grid.Column="5" Text="{Binding AddedText}" Classes="dim" />
                 </Grid>
               </DataTemplate>
-            </ListBox.ItemTemplate>
+            </ListBox.DataTemplates>
           </ListBox>
         </DockPanel>
       </Panel>

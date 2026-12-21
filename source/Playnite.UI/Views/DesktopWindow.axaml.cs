@@ -17,13 +17,17 @@ namespace Playnite.UI.Views
             {
                 list.DoubleTapped += (_, e) =>
                 {
-                    if ((e.Source as Control)?.FindAncestorOfType<ListBoxItem>(true) != null)
+                    if ((e.Source as Control)?.FindAncestorOfType<ListBoxItem>(true)?.DataContext is GameViewModel)
                     {
                         Model?.Library.PlayCommand.Execute(null);
                     }
                 };
                 list.KeyDown += OnListKeyDown;
                 list.ContextRequested += OnListContextRequested;
+                // Group header rows look like headers and can't stay selected.
+                list.ContainerPrepared += (_, e) =>
+                    e.Container.Classes.Set("groupheader", e.Container.DataContext is GameGroupHeader || list.Items.Count > e.Index && list.Items[e.Index] is GameGroupHeader);
+                list.SelectionChanged += OnListSelectionChanged;
             }
 
             KeyDown += (_, e) =>
@@ -57,6 +61,42 @@ namespace Playnite.UI.Views
         }
 
         private DesktopViewModel Model => DataContext as DesktopViewModel;
+
+        /// <summary>Keyboard selection landing on a group header moves on to the nearest game.</summary>
+        private void OnListSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (sender is not ListBox list || list.SelectedItem is not GameGroupHeader || Model == null)
+            {
+                return;
+            }
+
+            var items = list.Items.Cast<object>().ToList();
+            var index = list.SelectedIndex;
+            var previous = e.RemovedItems.OfType<GameViewModel>().FirstOrDefault();
+            var goingUp = previous != null && items.IndexOf(previous) > index;
+            var next = goingUp
+                ? items.Take(index).OfType<GameViewModel>().LastOrDefault() ?? items.Skip(index).OfType<GameViewModel>().FirstOrDefault()
+                : items.Skip(index).OfType<GameViewModel>().FirstOrDefault() ?? items.Take(index).OfType<GameViewModel>().LastOrDefault();
+            list.SelectedItem = next ?? previous;
+        }
+
+        private void OnGroupHeader(object sender, RoutedEventArgs e)
+        {
+            if ((sender as Control)?.DataContext is GameGroupHeader header)
+            {
+                Model?.Library.ToggleGroup(header);
+            }
+        }
+
+        private void OnExplorerAll(object sender, RoutedEventArgs e) => Model?.ExplorerSelect(null);
+
+        private void OnExplorerItem(object sender, RoutedEventArgs e)
+        {
+            if ((sender as Control)?.DataContext is FilterOption option)
+            {
+                Model?.ExplorerSelect(option);
+            }
+        }
 
         private void OnListKeyDown(object sender, KeyEventArgs e)
         {

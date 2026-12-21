@@ -172,6 +172,7 @@ namespace Playnite.UI.Snapshots
             Pump(300);
             desktopModel.IsFilterPanelVisible = false;
             desktopModel.ViewType = SDK.DesktopView.Details;
+            ok &= GroupingTest(desktopModel, desktop, outDir);
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
             var fullscreen = new FullscreenWindow { DataContext = fullscreenModel, Width = 1600, Height = 900 };
@@ -308,6 +309,44 @@ namespace Playnite.UI.Snapshots
             {
                 Pump(100);
             }
+        }
+
+        /// <summary>Group by, collapsing groups, and the explorer panel.</summary>
+        private static bool GroupingTest(DesktopViewModel model, DesktopWindow window, string outDir)
+        {
+            var library = model.Library;
+            library.GroupBy = SDK.Models.GroupableField.Genre;
+            var headers = library.DisplayItems.OfType<GameGroupHeader>().ToList();
+            var ok = Check(headers.Count > 1 && headers.Last().Title == "No genre" || headers.All(a => a.Title != "No genre"),
+                $"games grouped by genre, no-genre group last ({string.Join(", ", headers.Select(a => a.Title))})");
+            ok &= Check(library.DisplayItems.First() is GameGroupHeader, "list starts with a group header");
+            var action = headers.FirstOrDefault(a => a.Title == "Action");
+            ok &= Check(action != null && action.Count == library.Games.Count(g => g.GenresText.Contains("Action")), "group counts its games");
+            library.SelectedGame = library.Games.First(a => a.Name == "Nebula Drift");
+            Snapshot(window, Path.Combine(outDir, "desktop-grouped.png"));
+
+            library.ToggleGroup(action);
+            ok &= Check(action.IsCollapsed || library.DisplayItems.OfType<GameGroupHeader>().First(a => a.Key == action.Key).IsCollapsed, "header collapses");
+            var afterCollapse = library.DisplayItems.SkipWhile(a => !(a is GameGroupHeader h && h.Key == action.Key)).Skip(1).FirstOrDefault();
+            ok &= Check(afterCollapse is null or GameGroupHeader, "collapsed group hides its games");
+            library.ToggleGroup(library.DisplayItems.OfType<GameGroupHeader>().First(a => a.Key == action.Key));
+
+            model.ViewType = SDK.DesktopView.Grid;
+            library.GroupBy = SDK.Models.GroupableField.InstallationStatus;
+            ok &= Check(library.DisplayItems.OfType<GameGroupHeader>().Select(a => a.Title).SequenceEqual(new[] { "Installed", "Not installed" }), "installation status groups");
+            model.IsExplorerVisible = true;
+            model.ExplorerGroup = library.Filters.Groups.First(a => a.Title == "Platform");
+            model.ExplorerSelect(model.ExplorerGroup.Options.First(a => a.Name == "PC (Linux)"));
+            ok &= Check(library.Games.All(a => a.Platforms.Contains("PC (Linux)")), "explorer shows only the picked platform");
+            Snapshot(window, Path.Combine(outDir, "desktop-grid-grouped-explorer.png"));
+            model.ExplorerSelect(null);
+            ok &= Check(!library.Filters.IsActive, "explorer 'All' clears it");
+
+            model.IsExplorerVisible = false;
+            library.GroupBy = SDK.Models.GroupableField.None;
+            ok &= Check(library.DisplayItems.SequenceEqual(library.Games), "no grouping lists just the games");
+            model.ViewType = SDK.DesktopView.Details;
+            return ok;
         }
 
         /// <summary>Save and Cancel, start at login, metadata fields and sorting names.</summary>

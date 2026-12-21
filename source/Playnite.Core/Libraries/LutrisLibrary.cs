@@ -1,3 +1,4 @@
+using Playnite.Common;
 using Microsoft.Data.Sqlite;
 using Playnite.SDK;
 using Playnite.SDK.Models;
@@ -11,10 +12,11 @@ using System.Threading;
 namespace Playnite.Libraries
 {
     /// <summary>
-    /// Installed games from Lutris (native or Flatpak), read from its pga.db
-    /// without modifying it, and started through Lutris so its runners, Wine
-    /// versions and per-game settings apply. Lutris entries for Steam games are
-    /// skipped, as SteamLibrary imports those.
+    /// Games from Lutris (native or Flatpak), read from its pga.db without modifying it,
+    /// and started through Lutris so its runners, Wine versions and per-game settings
+    /// apply. Besides installed games this lists games owned on the stores connected in
+    /// Lutris (GOG, Epic, EA app, Ubisoft Connect, Battle.net, Amazon, itch.io, Humble),
+    /// which install through Lutris. Steam games are skipped, as SteamLibrary imports those.
     /// </summary>
     public class LutrisLibrary : LocalLibraryPlugin
     {
@@ -63,23 +65,70 @@ namespace Playnite.Libraries
 
         public override bool IsAvailable => Location != null;
 
+        /// <summary>Lutris service ids whose owned games another library already lists (e.g. Heroic's Epic).</summary>
+        public Func<IEnumerable<string>> SkipOwnedServices { get; set; } = () => Enumerable.Empty<string>();
+
+        /// <summary>Store names for Lutris service ids.</summary>
+        public static readonly IReadOnlyDictionary<string, string> ServiceNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["gog"] = "GOG",
+            ["egs"] = "Epic",
+            ["ea_app"] = "EA app",
+            ["origin"] = "EA app",
+            ["ubisoft"] = "Ubisoft Connect",
+            ["battlenet"] = "Battle.net",
+            ["amazon"] = "Amazon",
+            ["itchio"] = "itch.io",
+            ["humblebundle"] = "Humble",
+            ["steam"] = "Steam",
+        };
+
+        public static string ServiceName(string service) =>
+            service.IsNullOrEmpty() ? "Lutris" : ServiceNames.TryGetValue(service, out var name) ? name : service;
+
+        /// <summary>Game id of a store game: "service:appid", stable whether or not it is installed.</summary>
+        public static string ServiceGameId(string service, string appId) => $"{service}:{appId}";
+
+        private SqliteConnection Open()
+        {
+            var builder = new SqliteConnectionStringBuilder
+            {
+                DataSource = Path.Combine(Location.Value.dataDir, "pga.db"),
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = false
+            };
+            var connection = new SqliteConnection(builder.ToString());
+            connection.Open();
+            return connection;
+        }
+
+        private static HashSet<string> Columns(SqliteConnection connection, string table)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = $"PRAGMA table_info({table})";
+            using var reader = command.ExecuteReader();
+            var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read())
+            {
+                columns.Add(reader.GetString(1));
+            }
+
+            return columns;
+        }
+
         protected override IEnumerable<GameMetadata> Scan(CancellationToken cancelToken)
         {
             var (dataDir, _) = Location.Value;
             var games = new List<GameMetadata>();
-            var builder = new SqliteConnectionStringBuilder
-            {
-                DataSource = Path.Combine(dataDir, "pga.db"),
-                Mode = SqliteOpenMode.ReadOnly,
-                Pooling = false
-            };
+            var installedServiceGames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            using (var connection = new SqliteConnection(builder.ToString()))
+            using (var connection = Open())
             {
-                connection.Open();
+                var hasService = Columns(connection, "games").Contains("service_id");
                 using var command = connection.CreateCommand();
                 command.CommandText =
-                    "SELECT id, name, slug, runner, platform, directory, playtime, lastplayed, configpath " +
+                    "SELECT id, name, slug, runner, platform, directory, playtime, lastplayed, configpath, " +
+                    (hasService ? "service, service_id " : "NULL, NULL ") +
                     "FROM games WHERE installed = 1 AND COALESCE(runner, '') NOT IN ('', 'steam')";
                 using var reader = command.ExecuteReader();
                 while (reader.Read())
@@ -105,13 +154,22 @@ namespace Playnite.Libraries
 
                     var hours = reader.IsDBNull(6) ? 0 : Convert.ToDouble(reader.GetValue(6), System.Globalization.CultureInfo.InvariantCulture);
                     var lastPlayed = reader.IsDBNull(7) ? 0 : Convert.ToInt64(reader.GetValue(7));
+                    var service = text(9);
+                    var serviceId = text(10);
+                    var isStoreGame = !service.IsNullOrEmpty() && !serviceId.IsNullOrEmpty() && service != "steam";
+                    if (isStoreGame)
+                    {
+                        installedServiceGames.Add(ServiceGameId(service, serviceId));
+                    }
+
                     games.Add(new GameMetadata
                     {
-                        GameId = id,
+                        // Store games keep one id whether installed or only owned.
+                        GameId = isStoreGame ? ServiceGameId(service, serviceId) : id,
                         Name = text(1) ?? slug,
                         InstallDirectory = directory.IsNullOrEmpty() ? null : directory,
                         IsInstalled = true,
-                        Source = new MetadataNameProperty("Lutris"),
+                        Source = new MetadataNameProperty(ServiceName(isStoreGame ? service : null)),
                         Platforms = MapPlatform(text(4), text(3)),
                         Playtime = (ulong)Math.Max(0, Math.Round(hours * 3600)),
                         LastActivity = lastPlayed > 0 ? DateTimeOffset.FromUnixTimeSeconds(lastPlayed).LocalDateTime : null,
@@ -119,9 +177,144 @@ namespace Playnite.Libraries
                         CoverImage = slug.IsNullOrEmpty() ? null : FileOrNull(Path.Combine(dataDir, "coverart", $"{slug}.jpg"))
                     });
                 }
+
+                games.AddRange(ReadOwnedGames(connection, dataDir, installedServiceGames, cancelToken));
             }
 
             return games;
+        }
+
+        /// <summary>Games owned on stores connected in Lutris that aren't installed.</summary>
+        private IEnumerable<GameMetadata> ReadOwnedGames(SqliteConnection connection, string dataDir, HashSet<string> installed, CancellationToken cancelToken)
+        {
+            var columns = Columns(connection, "service_games");
+            if (!columns.Contains("service") || !columns.Contains("appid"))
+            {
+                yield break;
+            }
+
+            var skip = new HashSet<string>(SkipOwnedServices() ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase) { "steam" };
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT service, appid, name, slug, " + (columns.Contains("lutris_slug") ? "lutris_slug " : "NULL ") +
+                                  "FROM service_games";
+            using var reader = command.ExecuteReader();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read())
+            {
+                cancelToken.ThrowIfCancellationRequested();
+                string text(int i) => reader.IsDBNull(i) ? null : Convert.ToString(reader.GetValue(i), System.Globalization.CultureInfo.InvariantCulture);
+                var service = text(0);
+                var appId = text(1);
+                var name = text(2);
+                if (service.IsNullOrEmpty() || appId.IsNullOrEmpty() || name.IsNullOrWhiteSpace() || skip.Contains(service))
+                {
+                    continue;
+                }
+
+                var gameId = ServiceGameId(service, appId);
+                if (installed.Contains(gameId) || !seen.Add(gameId))
+                {
+                    continue;
+                }
+
+                var slug = text(4) ?? text(3);
+                yield return new GameMetadata
+                {
+                    GameId = gameId,
+                    Name = name,
+                    IsInstalled = false,
+                    Source = new MetadataNameProperty(ServiceName(service)),
+                    Links = text(4).IsNullOrEmpty() ? null : new List<Link> { new Link("Lutris", $"https://lutris.net/games/{text(4)}/") },
+                    CoverImage = slug.IsNullOrEmpty() ? null : FileOrNull(Path.Combine(dataDir, "coverart", $"{slug}.jpg"))
+                };
+            }
+        }
+
+        private static bool TryParseServiceGameId(string gameId, out string service, out string appId)
+        {
+            var separator = gameId?.IndexOf(':') ?? -1;
+            service = separator > 0 ? gameId[..separator] : null;
+            appId = separator > 0 ? gameId[(separator + 1)..] : null;
+            return separator > 0;
+        }
+
+        /// <summary>Lutris's own id for a game; store games are looked up by their store id.</summary>
+        private string FindLutrisId(Game game, bool installedOnly)
+        {
+            if (!TryParseServiceGameId(game.GameId, out var service, out var appId))
+            {
+                return game.GameId;
+            }
+
+            if (Location == null)
+            {
+                return null;
+            }
+
+            using var connection = Open();
+            if (!Columns(connection, "games").Contains("service_id"))
+            {
+                return null;
+            }
+
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT id FROM games WHERE service = $service AND service_id = $appId" +
+                                  (installedOnly ? " AND installed = 1" : string.Empty) + " ORDER BY installed DESC LIMIT 1";
+            command.Parameters.AddWithValue("$service", service);
+            command.Parameters.AddWithValue("$appId", appId);
+            return Convert.ToString(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private void StartLutris(string uri)
+        {
+            if (Location?.flatpak == true)
+            {
+                ProcessStarter.StartProcess("flatpak", $"run {flatpakId} {uri}");
+            }
+            else
+            {
+                ProcessStarter.StartProcess("lutris", uri);
+            }
+        }
+
+        /// <summary>Owned store games install through Lutris's install page for the game.</summary>
+        public override bool CanInstall(Game game) => !game.IsInstalled && TryParseServiceGameId(game.GameId, out _, out _) && IsAvailable;
+
+        public override void Install(Game game)
+        {
+            // "lutris:<game slug>" opens Lutris's installer choice for the game, the store's included.
+            var slug = FindSlug(game);
+            StartLutris(slug.IsNullOrEmpty() ? string.Empty : $"lutris:{slug}");
+        }
+
+        public override bool? IsGameInstalled(Game game)
+        {
+            try
+            {
+                return !FindLutrisId(game, installedOnly: true).IsNullOrEmpty();
+            }
+            catch (Exception e)
+            {
+                logger.Warn(e, "Failed to read the Lutris database.");
+                return null;
+            }
+        }
+
+        private string FindSlug(Game game)
+        {
+            if (!TryParseServiceGameId(game.GameId, out var service, out var appId) || Location == null)
+            {
+                return null;
+            }
+
+            using var connection = Open();
+            var columns = Columns(connection, "service_games");
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT {(columns.Contains("lutris_slug") ? "COALESCE(lutris_slug, slug)" : "slug")} FROM service_games " +
+                                  "WHERE service = $service AND appid = $appId LIMIT 1";
+            command.Parameters.AddWithValue("$service", service);
+            command.Parameters.AddWithValue("$appId", appId);
+            return Convert.ToString(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
         }
 
         public static bool IsSteamLauncher(string exe, string args)
@@ -196,7 +389,7 @@ namespace Playnite.Libraries
         public override AutomaticPlayController GetPlayController(Game game)
         {
             var flatpak = Location?.flatpak == true;
-            var uri = $"lutris:rungameid/{game.GameId}";
+            var uri = $"lutris:rungameid/{FindLutrisId(game, installedOnly: true) ?? game.GameId}";
             var trackDir = !game.InstallDirectory.IsNullOrEmpty() && Directory.Exists(game.InstallDirectory);
             return new AutomaticPlayController(game)
             {

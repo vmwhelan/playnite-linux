@@ -46,6 +46,11 @@ namespace Playnite.Libraries
         {
             yield return new SteamLibrary();
             yield return new LutrisLibrary();
+            yield return new HeroicLibrary(HeroicStore.Epic);
+            yield return new HeroicLibrary(HeroicStore.Gog);
+            yield return new HeroicLibrary(HeroicStore.Amazon);
+            yield return new HeroicLibrary(HeroicStore.Sideload);
+            yield return new ItchLibrary();
         }
 
         public LibraryImportResult ImportAll(CancellationToken cancelToken = default)

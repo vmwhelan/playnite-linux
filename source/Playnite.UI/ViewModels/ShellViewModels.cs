@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Playnite.Common;
 using Playnite.SDK;
 using Playnite.SDK.Events;
+using Playnite.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -38,6 +39,57 @@ namespace Playnite.UI.ViewModels
         [ObservableProperty]
         private bool isFilterPanelVisible;
 
+        /// <summary>Upstream's explorer panel: browse by one field (library, platform, genre...).</summary>
+        [ObservableProperty]
+        private bool isExplorerVisible;
+
+        [ObservableProperty]
+        private FilterGroup explorerGroup;
+
+        partial void OnIsExplorerVisibleChanged(bool value)
+        {
+            if (settings != null)
+            {
+                settings.ExplorerPanelVisible = value;
+            }
+        }
+
+        partial void OnExplorerGroupChanged(FilterGroup oldValue, FilterGroup newValue)
+        {
+            // The explorer shows one field at a time; leaving a field drops its selection.
+            oldValue?.Clear();
+            Library.Refresh();
+        }
+
+        /// <summary>Shows only the games with this value (null: all).</summary>
+        public void ExplorerSelect(FilterOption option)
+        {
+            var group = ExplorerGroup;
+            if (group == null)
+            {
+                return;
+            }
+
+            group.Clear();
+            if (option != null)
+            {
+                option.IsChecked = true;
+            }
+            else
+            {
+                Library.Refresh();
+            }
+        }
+
+        /// <summary>Persisted group-by.</summary>
+        private void OnLibraryGroupingChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(LibraryViewModel.GroupBy) && settings != null)
+            {
+                settings.ViewSettings.GroupingOrder = Library.GroupBy;
+            }
+        }
+
         public bool IsDetailsView => ViewType == DesktopView.Details;
         public bool IsGridView => ViewType == DesktopView.Grid;
         public bool IsListView => ViewType == DesktopView.List;
@@ -49,6 +101,10 @@ namespace Playnite.UI.ViewModels
             this.settings = settings;
             viewType = settings?.ViewSettings.GamesViewType ?? DesktopView.Details;
             isFilterPanelVisible = settings?.FilterPanelVisible ?? false;
+            isExplorerVisible = settings?.ExplorerPanelVisible ?? false;
+            explorerGroup = library.Filters.Groups.FirstOrDefault();
+            library.GroupBy = settings?.ViewSettings.GroupingOrder ?? GroupableField.None;
+            library.PropertyChanged += OnLibraryGroupingChanged;
             if (settings != null)
             {
                 // Live preview while the settings window is open.

@@ -77,6 +77,15 @@ namespace Playnite.UI.Services
                 steam.ApiKey = () => settings.Linux.SteamApiKey;
             }
 
+            // A store imported from Heroic isn't listed again from Lutris's store connection.
+            var heroic = session.Importer.Libraries.OfType<HeroicLibrary>().ToList();
+            foreach (var lutris in session.Importer.Libraries.OfType<LutrisLibrary>())
+            {
+                lutris.SkipOwnedServices = () => heroic
+                    .Where(a => a.LutrisService != null && a.IsAvailable && settings.Linux.IsLibraryEnabled(a.Id))
+                    .Select(a => a.LutrisService);
+            }
+
             session.Launcher = new GameLauncher(session.Database, session.Importer);
             session.Installer = new GameInstaller(session.Database, session.Importer);
             return session;

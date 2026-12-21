@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Playnite.Libraries;
 using Playnite.Linux;
+using Playnite.SDK;
 using Playnite.SDK.Models;
 using Playnite.UI.Services;
 using System;
@@ -57,6 +58,28 @@ namespace Playnite.UI.ViewModels
         private Guid selectOnRefresh;
 
         public ObservableCollection<GameViewModel> Games { get; } = new();
+
+        /// <summary>What the desktop lists show: games, with group headers when grouped.</summary>
+        public ObservableCollection<object> DisplayItems { get; } = new();
+
+        public GameGrouping Grouping { get; }
+        public IReadOnlyList<GroupingOption> GroupingOptions => GameGrouping.Options;
+
+        /// <summary>Upstream's "group by" (persisted by the desktop view).</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsGrouped), nameof(SelectedGrouping))]
+        private GroupableField groupBy = GroupableField.None;
+
+        public bool IsGrouped => GroupBy != GroupableField.None;
+
+        public GroupingOption SelectedGrouping
+        {
+            get => GroupingOptions.FirstOrDefault(a => a.Field == GroupBy) ?? GroupingOptions[0];
+            set => GroupBy = value?.Field ?? GroupableField.None;
+        }
+
+        private readonly HashSet<string> collapsedGroups = new();
+        private Dictionary<string, GameGroupHeader> headers = new();
         public IReadOnlyList<LibrarySort> SortOptions { get; } = Enum.GetValues<LibrarySort>();
 
         [ObservableProperty]
@@ -102,6 +125,8 @@ namespace Playnite.UI.ViewModels
             this.importer = importer;
             this.installer = installer;
             Filters = new LibraryFilters(library.Database);
+            Grouping = new GameGrouping(library.Database, id =>
+                importer?.Libraries.FirstOrDefault(a => a.Id == id)?.Name ?? KnownLibraryName(id));
             Filters.Changed += Refresh;
             if (installer != null)
             {
@@ -120,6 +145,101 @@ namespace Playnite.UI.ViewModels
         partial void OnSearchTextChanged(string value) => Refresh();
         partial void OnInstalledOnlyChanged(bool value) => Refresh();
         partial void OnSortChanged(LibrarySort value) => Refresh();
+
+        partial void OnGroupByChanged(GroupableField value)
+        {
+            collapsedGroups.Clear();
+            Refresh();
+        }
+
+        /// <summary>Names of upstream's libraries, for games from a library brought over from Windows.</summary>
+        private static string KnownLibraryName(Guid id)
+        {
+            var extension = BuiltinExtensions.GetExtensionFromId(id);
+            return extension switch
+            {
+                BuiltinExtension.Unknown => null,
+                BuiltinExtension.UplayLibrary => "Ubisoft Connect",
+                BuiltinExtension.OriginLibrary => "EA app",
+                BuiltinExtension.AmazonGamesLibrary => "Amazon",
+                BuiltinExtension.ItchioLibrary => "itch.io",
+                BuiltinExtension.PSNLibrary => "PlayStation",
+                BuiltinExtension.BattleNetLibrary => "Battle.net",
+                _ => extension.ToString().Replace("Library", string.Empty)
+            };
+        }
+
+        public void ToggleGroup(GameGroupHeader header)
+        {
+            if (!collapsedGroups.Remove(header.Key))
+            {
+                collapsedGroups.Add(header.Key);
+            }
+
+            Refresh();
+        }
+
+        public void SetAllGroupsCollapsed(bool collapsed)
+        {
+            collapsedGroups.Clear();
+            if (collapsed)
+            {
+                collapsedGroups.UnionWith(DisplayItems.OfType<GameGroupHeader>().Select(a => a.Key));
+            }
+
+            Refresh();
+        }
+
+        /// <summary>Builds the desktop list: the games, under group headers when grouped.</summary>
+        private void UpdateDisplayItems(IReadOnlyList<GameViewModel> games)
+        {
+            var items = new List<object>();
+            var newHeaders = new Dictionary<string, GameGroupHeader>();
+            if (GroupBy == GroupableField.None)
+            {
+                items.AddRange(games);
+            }
+            else
+            {
+                var groups = games
+                    .SelectMany(game => Grouping.GroupsOf(game.Game, GroupBy).Select(group => (group, game)))
+                    .GroupBy(a => a.group.Key)
+                    .Select(g => (group: g.First().group, games: g.Select(a => a.game).ToList()))
+                    .OrderBy(a => a.group.Order)
+                    .ThenBy(a => a.group.Title, StringComparer.CurrentCultureIgnoreCase);
+                foreach (var (group, members) in groups)
+                {
+                    var collapsed = collapsedGroups.Contains(group.Key);
+                    var header = headers.TryGetValue(group.Key, out var old) && old.Count == members.Count && old.Title == group.Title
+                        ? old
+                        : new GameGroupHeader(group.Key, group.Title, members.Count, collapsed);
+                    header.IsCollapsed = collapsed;
+                    newHeaders[group.Key] = header;
+                    items.Add(header);
+                    if (!collapsed)
+                    {
+                        items.AddRange(members);
+                    }
+                }
+            }
+
+            headers = newHeaders;
+            if (items.SequenceEqual(DisplayItems))
+            {
+                return;
+            }
+
+            var selected = SelectedGame;
+            DisplayItems.Clear();
+            foreach (var item in items)
+            {
+                DisplayItems.Add(item);
+            }
+
+            // Lists clear their selection when their items are replaced.
+            SelectedGame = null;
+            SelectedGame = selected;
+        }
         partial void OnSelectedGameChanged(GameViewModel value)
         {
             value?.EnsureBackground();
@@ -168,6 +288,7 @@ namespace Playnite.UI.ViewModels
 
             if (result.SequenceEqual(Games))
             {
+                UpdateDisplayItems(result);
                 SelectedGame = selected;
                 return;
             }
@@ -182,6 +303,7 @@ namespace Playnite.UI.ViewModels
             OnPropertyChanged(nameof(HasNoVisibleGames));
 
             SelectedGame = selected != null && result.Contains(selected) ? selected : result.FirstOrDefault();
+            UpdateDisplayItems(result);
         }
 
         /// <summary>The main action: play an installed game, or install one its launcher can install.</summary>

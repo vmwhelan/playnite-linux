@@ -344,8 +344,12 @@ namespace Playnite.UI.ViewModels
             var libraryToggles = libraries.Select(library =>
             {
                 var id = library.Id;
-                return Toggle(SectionLibrary, $"Import {library.Name} games",
-                    library.IsAvailable ? $"Include {library.Name} in library updates." : $"{library.Name} isn't installed.",
+                var through = library.Launcher == library.Name ? string.Empty : $" (through {library.Launcher})";
+                var description = library is LutrisLibrary
+                    ? "Lutris games, and games you own on stores connected in Lutris (GOG, Epic, EA app, Ubisoft Connect, Battle.net, Amazon, itch.io, Humble)."
+                    : $"Include {library.Name} games in library updates{through}.";
+                return Toggle(SectionLibrary, library.Name == "Heroic" ? "Import games added to Heroic" : $"Import {library.Name} games{through}",
+                    library.IsAvailable ? description : $"{library.Launcher} isn't installed (or has no games yet).",
                     linux.IsLibraryEnabled(id), v => linux.SetLibraryEnabled(id, v));
             }).ToList();
 

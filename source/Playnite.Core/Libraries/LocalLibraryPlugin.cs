@@ -21,6 +21,9 @@ namespace Playnite.Libraries
         /// <summary>Whether the launcher was found on this system.</summary>
         public abstract bool IsAvailable { get; }
 
+        /// <summary>The program the games come through, when it isn't the library itself (e.g. Heroic for Epic).</summary>
+        public virtual string Launcher => Name;
+
         /// <summary>Result of the latest GetGames call.</summary>
         public IReadOnlyList<GameMetadata> LastScan { get; private set; } = Array.Empty<GameMetadata>();
 

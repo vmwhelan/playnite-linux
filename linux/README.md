@@ -14,13 +14,24 @@ Early. What works today:
 - **Library**: the upstream game database (LiteDB 4), so a library folder copied
   from Windows Playnite opens unchanged. Settings, emulator definitions and
   localization files are shared with upstream.
-- **Library import**: installed games from Steam (every library folder, plus
-  non-Steam games added to Steam) and Lutris, with Steam's own artwork, play
-  time and last played. Runs on startup and with *Update library* (F5). Games
-  uninstalled in Steam or Lutris are flagged as not installed. Steam games
-  in a library brought over from Windows Playnite are matched, not duplicated.
-  With an optional Steam Web API key (Settings), owned games that aren't
-  installed are added too.
+- **Library import**, run on startup and with *Update library* (F5). Games
+  uninstalled in their launcher are flagged as not installed.
+  - **Steam**: every library folder, plus non-Steam games added to Steam, with
+    Steam's own artwork, play time and last played. With an optional Steam Web
+    API key (Settings), owned games that aren't installed are added too.
+  - **Lutris**: installed games, plus games you own on the stores connected in
+    Lutris: GOG, Epic, EA app, Ubisoft Connect, Battle.net, Amazon, itch.io
+    and Humble. Their Source is the store. Owned games install through Lutris.
+  - **Heroic**: Epic, GOG and Amazon games (owned and installed), and games
+    added to Heroic by hand. They start through `heroic://launch`, and are
+    installed in Heroic itself.
+  - **itch.io app**: installed and owned games, started with
+    `itch://caves/…/launch`.
+
+  Steam, Epic, GOG, Amazon and itch.io use upstream Playnite's library and game
+  ids, so games in a library brought over from Windows are matched, not
+  duplicated. EA, Ubisoft and Battle.net have no Linux client; they come in
+  through Lutris.
 - **Installing**: *Install* and *Uninstall* on Steam games hand the job to Steam
   (`steam://install`, `steam://uninstall`). Playnite watches Steam's app
   manifests and updates the game when Steam finishes.
@@ -40,7 +51,10 @@ Early. What works today:
 - **Desktop mode**: laid out like upstream's default theme (same colors, blurred
   game background): Details, Grid and List views, a filter panel (installed,
   favorites, hidden, library, platform, genre, developer, publisher, category,
-  features, tags, completion), search and sort, and the game overview with all
+  features, tags, completion), search and sort, grouping (by library, source,
+  platform, genre, year, last played, time played, score, install drive and
+  more, with collapsible groups), an explorer panel to browse by one field, and
+  the game overview with all
   of a game's details, links and description. The game menu (right-click or
   *More*) plays or installs, marks favorites, hides, edits, downloads metadata,
   uninstalls and removes. Add a game from any program, script or `.exe`.
@@ -63,8 +77,7 @@ Early. What works today:
 - **Tracking**: play time and last played, including games running under
   Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
 
-Not yet: other metadata sources (IGDB), grouping, more libraries (Heroic for Epic/GOG/Amazon, itch,
-Bottles), installing Lutris games, themes, statistics, the addon browser.
+Not yet: other metadata sources (IGDB), Bottles, themes, statistics, the addon browser.
 
 ## Build and run
 
@@ -137,9 +150,10 @@ WPF projects remain in the tree for reference but don't build on Linux.
   instead of PowerShell. Script variables become environment variables, for
   example `PLAYNITE_GAME_NAME`, `PLAYNITE_GAME_INSTALL_DIR` and
   `PLAYNITE_SELECTED_ROM_FILE`. PowerShell script extensions aren't supported.
-- **Libraries are built in, not plugins (yet).** Steam and Lutris importers
-  read local files only (`libraryfolders.vdf`, app manifests, `localconfig.vdf`,
-  `shortcuts.vdf`; Lutris's `pga.db`, opened read-only). They need no
+- **Libraries are built in, not plugins (yet).** The importers read local files
+  only: Steam's `libraryfolders.vdf`, app manifests, `localconfig.vdf` and
+  `shortcuts.vdf`; Lutris's `pga.db` and the itch app's `butler.db`, both opened
+  read-only; and Heroic's `store_cache` and install lists. They need no
   accounts or network access. The one exception is opt-in: with a Steam Web API
   key, the Steam importer asks Steam for the account's owned games.
 - **Metadata comes from the Steam Store, on request.** Upstream downloads
