@@ -33,6 +33,9 @@ namespace Playnite.UI.Views
                 list.ContainerPrepared += (_, e) =>
                     e.Container.Classes.Set("groupheader", e.Container.DataContext is GameGroupHeader || list.Items.Count > e.Index && list.Items[e.Index] is GameGroupHeader);
                 list.SelectionChanged += OnListSelectionChanged;
+                // Group headers fold on the press itself, before the list selects the row or anything moves
+                // under the pointer (a Click needs press and release on the same, unmoved button).
+                list.AddHandler(PointerPressedEvent, OnGroupHeaderPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
             }
 
             KeyDown += (_, e) =>
@@ -100,6 +103,18 @@ namespace Playnite.UI.Views
             list.SelectedItem = next ?? previous;
         }
 
+        private void OnGroupHeaderPressed(object sender, PointerPressedEventArgs e)
+        {
+            if (sender is Control list && e.GetCurrentPoint(list).Properties.IsLeftButtonPressed
+                && (e.Source as Control)?.FindAncestorOfType<Button>(true) is Button button
+                && button.Classes.Contains("groupheader") && button.DataContext is GameGroupHeader header)
+            {
+                e.Handled = true;
+                Model?.Library.ToggleGroup(header);
+            }
+        }
+
+        /// <summary>Keyboard (Enter/Space on a focused header); mouse presses are handled above.</summary>
         private void OnGroupHeader(object sender, RoutedEventArgs e)
         {
             if ((sender as Control)?.DataContext is GameGroupHeader header)

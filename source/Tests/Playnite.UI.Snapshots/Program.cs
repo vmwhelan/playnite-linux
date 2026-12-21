@@ -416,6 +416,31 @@ namespace Playnite.UI.Snapshots
             library.SelectedGame = library.Games.First(a => a.Name == "Nebula Drift");
             Snapshot(window, Path.Combine(outDir, "desktop-grouped.png"));
 
+            // A plain mouse click (press and release) on a header folds it and unfolds it again.
+            bool ClickHeader(string key)
+            {
+                Pump(300);
+                var button = window.GetVisualDescendants().OfType<Button>()
+                    .FirstOrDefault(b => b.Classes.Contains("groupheader") && b.IsEffectivelyVisible && b.DataContext is GameGroupHeader h && h.Key == key);
+                if (button == null)
+                {
+                    return false;
+                }
+
+                var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window).Value;
+                window.MouseMove(center);
+                window.MouseDown(center, Avalonia.Input.MouseButton.Left);
+                Pump(30);
+                window.MouseUp(center, Avalonia.Input.MouseButton.Left);
+                Pump(300);
+                return true;
+            }
+
+            bool Collapsed(string key) => library.DisplayItems.OfType<GameGroupHeader>().First(a => a.Key == key).IsCollapsed;
+            ok &= Check(ClickHeader(action.Key) && Collapsed(action.Key), "a click on a group header collapses it");
+            ok &= Check(ClickHeader(action.Key) && !Collapsed(action.Key), "a second click expands it");
+            ok &= Check(library.SelectedGame?.Name == "Nebula Drift", "clicking a header leaves the selected game alone");
+
             library.ToggleGroup(action);
             ok &= Check(action.IsCollapsed || library.DisplayItems.OfType<GameGroupHeader>().First(a => a.Key == action.Key).IsCollapsed, "header collapses");
             var afterCollapse = library.DisplayItems.SkipWhile(a => !(a is GameGroupHeader h && h.Key == action.Key)).Skip(1).FirstOrDefault();
