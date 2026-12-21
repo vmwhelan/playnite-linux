@@ -142,6 +142,8 @@
                             ToolTip.Tip="Rename, merge or remove genres, companies, platforms, tags and the other lists" />
                   <MenuItem Header="Configure Emulators…" Click="OnConfigureEmulators"
                             ToolTip.Tip="Emulators, their profiles, and the folders scanned for emulated games" />
+                  <MenuItem Header="Sync with ES-DE" Command="{Binding Library.SyncEsDeCommand}"
+                            ToolTip.Tip="Bring in ES-DE's play time, favorites, completed and hidden flags, scraped info and collections for its games (ES-DE's files aren't changed)" />
                 </MenuItem>
                 <MenuItem Header="Update Game Library">
                   <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xefd1;" /></MenuItem.Icon>

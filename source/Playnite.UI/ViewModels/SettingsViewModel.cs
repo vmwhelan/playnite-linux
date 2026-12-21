@@ -524,6 +524,9 @@ namespace Playnite.UI.ViewModels
             var downloadMetadata = Toggle(SectionLibrary, "Download metadata for new games",
                 "After a library update, get descriptions, genres and artwork for new games that have none, from the sources in Settings › Metadata.",
                 settings.Linux.DownloadMetadataForNewGames, v => settings.Linux.DownloadMetadataForNewGames = v);
+            var syncEsDe = Toggle(SectionLibrary, "Bring in ES-DE's game data",
+                "On library updates, games in ES-DE's ROM folder get its play time, favorites, completed and hidden flags, scraped descriptions, and collections (as categories). Playnite never changes ES-DE's files.",
+                settings.Linux.SyncEsDe, v => settings.Linux.SyncEsDe = v);
             var libraryToggles = libraries.Select(library =>
             {
                 var id = library.Id;
@@ -727,7 +730,7 @@ namespace Playnite.UI.ViewModels
                     new SettingsPage("Details View", detailsItems),
                     new SettingsPage("Grid View", gridItems)),
                 new SettingsPage("Fullscreen", fullscreenItems.Take(fullscreenItems.Count - 1).ToList()),
-                new SettingsPage("Libraries", new SettingItem[] { updateFrequency }.Concat(libraryToggles).ToList(), "Libraries"),
+                new SettingsPage("Libraries", new SettingItem[] { updateFrequency }.Concat(libraryToggles).Append(syncEsDe).ToList(), "Libraries"),
                 new SettingsPage("Metadata", MetadataFields, "Metadata"),
                 new SettingsPage("Sorting", sortingItems, "Sorting"),
                 new SettingsPage("Windows Games", new SettingItem[] { runner, proton }),

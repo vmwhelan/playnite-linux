@@ -177,6 +177,7 @@ namespace Playnite.UI.ViewModels
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(UpdateLibraryCommand))]
         [NotifyCanExecuteChangedFor(nameof(UpdateEmulatedCommand))]
+        [NotifyCanExecuteChangedFor(nameof(SyncEsDeCommand))]
         private bool isUpdating;
 
         [ObservableProperty]
@@ -537,6 +538,37 @@ namespace Playnite.UI.ViewModels
             catch (Exception e)
             {
                 StatusMessage = $"Emulated folder scan failed: {e.Message}";
+            }
+            finally
+            {
+                IsUpdating = false;
+            }
+        }
+
+        /// <summary>Library › Sync with ES-DE: its play time, flags, scraped info and collections for the games in its ROM folder.</summary>
+        [RelayCommand(CanExecute = nameof(CanUpdateLibrary))]
+        private async Task SyncEsDe()
+        {
+            var esDe = Playnite.Linux.EsDe.FindDataFolder();
+            if (esDe == null)
+            {
+                StatusMessage = "ES-DE isn't set up (no ~/ES-DE folder).";
+                return;
+            }
+
+            IsUpdating = true;
+            StatusMessage = "Reading ES-DE's gamelists…";
+            try
+            {
+                var roms = Playnite.Linux.EsDe.FindRomFolder(esDe);
+                var changed = await Task.Run(() => Playnite.Linux.EsDe.Sync(library.Database, esDe, roms, library.Database.Games.ToList()));
+                StatusMessage = changed == 0
+                    ? "Everything ES-DE knows is in Playnite already."
+                    : $"Updated {changed} game{(changed == 1 ? "" : "s")} from ES-DE.";
+            }
+            catch (Exception e)
+            {
+                StatusMessage = $"ES-DE sync failed: {e.Message}";
             }
             finally
             {

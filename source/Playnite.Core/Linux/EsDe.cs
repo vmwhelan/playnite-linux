@@ -1,5 +1,6 @@
 using Playnite.Common;
 using Playnite.Database;
+using Playnite.SDK;
 using Playnite.SDK.Models;
 using System;
 using System.Collections.Generic;
@@ -22,12 +23,39 @@ namespace Playnite.Linux
         public string AlternativeEmulator { get; set; }
     }
 
+    /// <summary>A game's entry in an ES-DE gamelist.xml: scraped fields, flags and play statistics.</summary>
+    public class EsDeGameEntry
+    {
+        /// <summary>Full path of the ROM (or .m3u, or game folder).</summary>
+        public string Path { get; set; }
+        public string Name { get; set; }
+        public string Description { get; set; }
+        /// <summary>0 to 1, as ES-DE stores it.</summary>
+        public double? Rating { get; set; }
+        public DateTime? ReleaseDate { get; set; }
+        public string Developer { get; set; }
+        public string Publisher { get; set; }
+        public string Genre { get; set; }
+        public bool Favorite { get; set; }
+        public bool Hidden { get; set; }
+        public bool Completed { get; set; }
+        public ulong PlayCount { get; set; }
+        /// <summary>Seconds.</summary>
+        public ulong PlayTime { get; set; }
+        public DateTime? LastPlayed { get; set; }
+        /// <summary>The emulator picked for just this game ("Mesen", "Snes9x - Current").</summary>
+        public string AlternativeEmulator { get; set; }
+    }
+
     /// <summary>
     /// ES-DE (EmulationStation Desktop Edition): its ROM folders, one per system, and the emulator chosen
     /// for each. Playnite reads them to set up emulated game scans; it never writes to ES-DE's files.
     /// </summary>
     public static class EsDe
     {
+        /// <summary>Whether library updates bring in ES-DE's gamelists and collections (Settings › Library).</summary>
+        public static Func<bool> SyncEnabled { get; set; } = () => true;
+
         /// <summary>ES-DE system folder names and the platforms they hold.</summary>
         public static readonly IReadOnlyDictionary<string, string> SystemPlatforms = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -168,10 +196,12 @@ namespace Playnite.Linux
                 return result;
             }
 
+            var custom = ReadCustomSystems(dataFolder);
             foreach (var folder in Directory.EnumerateDirectories(romFolder).OrderBy(a => a, StringComparer.OrdinalIgnoreCase))
             {
                 var name = Path.GetFileName(folder);
-                if (!SystemPlatforms.TryGetValue(name, out var platform) || !HasGames(folder))
+                var platform = PlatformOf(name, custom);
+                if (platform == null || !HasGames(folder))
                 {
                     continue;
                 }
@@ -214,10 +244,7 @@ namespace Playnite.Linux
 
             try
             {
-                // ES-DE writes two root elements (alternativeEmulator, gameList), so wrap before parsing.
-                var text = Regex.Replace(File.ReadAllText(gamelistPath), "<\\?xml[^>]*\\?>", string.Empty);
-                var root = XElement.Parse("<root>" + text + "</root>");
-                return root.Element("alternativeEmulator")?.Element("label")?.Value?.Trim();
+                return ParseGamelist(gamelistPath).Element("alternativeEmulator")?.Element("label")?.Value?.Trim();
             }
             catch (Exception)
             {
@@ -247,22 +274,11 @@ namespace Playnite.Linux
                 return (null, null);
             }
 
-            if (!system.AlternativeEmulator.IsNullOrEmpty())
+            // "Azahar (Standalone)", "RPCS3 ISO (Standalone)", "Mupen64Plus-Next": match by emulator or core name.
+            var picked = MatchLabel(system.AlternativeEmulator, candidates);
+            if (picked.Emulator != null)
             {
-                // "Azahar (Standalone)", "RPCS3 ISO (Standalone)", "Mupen64Plus-Next": match by emulator or core name.
-                var label = system.AlternativeEmulator;
-                var picked = candidates.FirstOrDefault(c => c.Emulator.BuiltInConfigId != LinuxEmulators.RetroArchId
-                    && label.StartsWith(c.Emulator.Name, StringComparison.OrdinalIgnoreCase));
-                if (picked.Emulator == null)
-                {
-                    picked = candidates.FirstOrDefault(c => c.Emulator.BuiltInConfigId == LinuxEmulators.RetroArchId
-                        && label.StartsWith(c.Profile.Name, StringComparison.OrdinalIgnoreCase));
-                }
-
-                if (picked.Emulator != null)
-                {
-                    return picked;
-                }
+                return picked;
             }
 
             var standalone = candidates.FirstOrDefault(c => c.Emulator.BuiltInConfigId != LinuxEmulators.RetroArchId);
@@ -284,6 +300,385 @@ namespace Playnite.Linux
             }
 
             return candidates[0];
+        }
+
+        private static XElement ParseGamelist(string path)
+        {
+            // ES-DE writes two root elements (alternativeEmulator, gameList), so wrap before parsing.
+            var text = Regex.Replace(File.ReadAllText(path), "<\\?xml[^>]*\\?>", string.Empty);
+            return XElement.Parse("<root>" + text + "</root>");
+        }
+
+        /// <summary>ES-DE's dates: 19980923T000000.</summary>
+        public static DateTime? ParseDate(string value)
+        {
+            return !value.IsNullOrWhiteSpace() && DateTime.TryParseExact(value.Trim(), "yyyyMMdd'T'HHmmss",
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var date) && date.Year > 1900
+                ? date
+                : null;
+        }
+
+        /// <summary>The games in a system's gamelist.xml, by the full path of their ROM. Empty if there's none.</summary>
+        public static Dictionary<string, EsDeGameEntry> ReadGamelist(string gamelistPath, string systemFolder)
+        {
+            var result = new Dictionary<string, EsDeGameEntry>(StringComparer.Ordinal);
+            if (!File.Exists(gamelistPath))
+            {
+                return result;
+            }
+
+            XElement root;
+            try
+            {
+                root = ParseGamelist(gamelistPath);
+            }
+            catch (Exception e)
+            {
+                LogManager.GetLogger().Warn($"Couldn't read ES-DE gamelist {gamelistPath}: {e.Message}");
+                return result;
+            }
+
+            var list = root.Element("gameList");
+            foreach (var item in (list?.Elements("game") ?? Enumerable.Empty<XElement>()).Concat(list?.Elements("folder") ?? Enumerable.Empty<XElement>()))
+            {
+                var relative = item.Element("path")?.Value?.Trim();
+                if (relative.IsNullOrEmpty())
+                {
+                    continue;
+                }
+
+                string Text(string name) => item.Element(name)?.Value?.Trim() is string v && v.Length > 0 ? v : null;
+                bool Flag(string name) => string.Equals(Text(name), "true", StringComparison.OrdinalIgnoreCase);
+                ulong Number(string name) => ulong.TryParse(Text(name), out var n) ? n : 0;
+                var path = System.IO.Path.GetFullPath(System.IO.Path.Combine(systemFolder, relative.StartsWith("./") ? relative.Substring(2) : relative));
+                result[path] = new EsDeGameEntry
+                {
+                    Path = path,
+                    Name = Text("name"),
+                    Description = Text("desc"),
+                    Rating = double.TryParse(Text("rating"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) && r > 0 ? r : null,
+                    ReleaseDate = ParseDate(Text("releasedate")),
+                    Developer = Text("developer"),
+                    Publisher = Text("publisher"),
+                    Genre = Text("genre"),
+                    Favorite = Flag("favorite"),
+                    Hidden = Flag("hidden"),
+                    Completed = Flag("completed"),
+                    PlayCount = Number("playcount"),
+                    PlayTime = Number("playtime"),
+                    LastPlayed = ParseDate(Text("lastplayed")),
+                    AlternativeEmulator = Text("altemulator")
+                };
+            }
+
+            return result;
+        }
+
+        /// <summary>ES-DE's custom collections (collections/custom-NAME.cfg): collection name and the full paths of its games.</summary>
+        public static Dictionary<string, HashSet<string>> ReadCollections(string dataFolder, string romFolder)
+        {
+            var result = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            var dir = System.IO.Path.Combine(dataFolder ?? string.Empty, "collections");
+            if (dataFolder == null || !Directory.Exists(dir))
+            {
+                return result;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(dir, "custom-*.cfg"))
+            {
+                var name = System.IO.Path.GetFileNameWithoutExtension(file).Substring("custom-".Length);
+                var paths = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var line in File.ReadAllLines(file).Select(a => a.Trim()).Where(a => a.Length > 0))
+                {
+                    var path = line.Replace("%ROMPATH%", romFolder ?? string.Empty);
+                    if (System.IO.Path.IsPathRooted(path))
+                    {
+                        paths.Add(System.IO.Path.GetFullPath(path));
+                    }
+                }
+
+                if (name.Length > 0 && paths.Count > 0)
+                {
+                    result[name] = paths;
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Systems added in ES-DE's custom_systems/es_systems.xml: folder name and the platform of the ES-DE
+        /// system it says it is (&lt;platform&gt;), for folders this list doesn't know.
+        /// </summary>
+        public static Dictionary<string, string> ReadCustomSystems(string dataFolder)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var file = System.IO.Path.Combine(dataFolder ?? string.Empty, "custom_systems", "es_systems.xml");
+            if (dataFolder == null || !File.Exists(file))
+            {
+                return result;
+            }
+
+            try
+            {
+                foreach (var system in XElement.Parse(Regex.Replace(File.ReadAllText(file), "<\\?xml[^>]*\\?>", string.Empty)).DescendantsAndSelf("system"))
+                {
+                    var path = system.Element("path")?.Value?.Trim();
+                    var folder = path.IsNullOrEmpty() ? system.Element("name")?.Value?.Trim() : System.IO.Path.GetFileName(path.TrimEnd('/', '\\'));
+                    // <platform> may list several ("snes, sfc"); the first known one counts.
+                    var platform = (system.Element("platform")?.Value ?? system.Element("name")?.Value ?? string.Empty)
+                        .Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(a => SystemPlatforms.TryGetValue(a, out var id) ? id : null)
+                        .FirstOrDefault(a => a != null);
+                    if (!folder.IsNullOrEmpty() && platform != null)
+                    {
+                        result[folder] = platform;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                LogManager.GetLogger().Warn($"Couldn't read ES-DE custom systems {file}: {e.Message}");
+            }
+
+            return result;
+        }
+
+        /// <summary>The platform of an ES-DE system folder: ES-DE's own systems, then custom ones.</summary>
+        public static string PlatformOf(string folderName, IReadOnlyDictionary<string, string> customSystems) =>
+            customSystems != null && customSystems.TryGetValue(folderName, out var custom) ? custom
+            : SystemPlatforms.TryGetValue(folderName, out var known) ? known
+            : null;
+
+        /// <summary>ES-DE's names for RetroArch cores that upstream's profiles call something else.</summary>
+        public static readonly IReadOnlyDictionary<string, string> LabelAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["LRPS2"] = "PCSX2",
+            ["Mednafen PSX"] = "Beetle PSX",
+            ["Mednafen PSX HW"] = "Beetle PSX HW",
+        };
+
+        /// <summary>
+        /// The emulator profile an ES-DE label names: a standalone emulator ("Azahar (Standalone)") by name, else a
+        /// RetroArch profile by core name ("Mupen64Plus-Next", "Snes9x - Current").
+        /// </summary>
+        public static (Emulator Emulator, CustomEmulatorProfile Profile) MatchLabel(string label, IReadOnlyList<(Emulator Emulator, CustomEmulatorProfile Profile)> candidates)
+        {
+            if (label.IsNullOrEmpty())
+            {
+                return (null, null);
+            }
+
+            var picked = candidates.FirstOrDefault(c => c.Emulator.BuiltInConfigId != LinuxEmulators.RetroArchId
+                && label.StartsWith(c.Emulator.Name, StringComparison.OrdinalIgnoreCase));
+            if (picked.Emulator == null)
+            {
+                var core = LabelAliases.TryGetValue(label, out var alias) ? alias : label;
+                // Longest name first: "Snes9x 2010" isn't "Snes9x".
+                picked = candidates.Where(c => c.Emulator.BuiltInConfigId == LinuxEmulators.RetroArchId)
+                    .OrderByDescending(c => c.Profile.Name?.Length ?? 0)
+                    .FirstOrDefault(c => !c.Profile.Name.IsNullOrEmpty() && core.StartsWith(c.Profile.Name, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return picked;
+        }
+
+        /// <summary>Every emulator profile for a platform (by Playnite's platform id).</summary>
+        public static List<(Emulator Emulator, CustomEmulatorProfile Profile)> ProfilesFor(IEnumerable<Guid> platformIds, IEnumerable<Emulator> emulators)
+        {
+            var ids = platformIds?.ToHashSet() ?? new HashSet<Guid>();
+            return emulators
+                .SelectMany(e => (e.CustomProfiles ?? new System.Collections.ObjectModel.ObservableCollection<CustomEmulatorProfile>())
+                    .Where(p => p.Platforms?.Any(ids.Contains) == true)
+                    .Select(p => (Emulator: e, Profile: p)))
+                .ToList();
+        }
+
+        /// <summary>The full ROM paths of an emulated game.</summary>
+        public static IEnumerable<string> RomPaths(Game game) =>
+            (game.Roms ?? new System.Collections.ObjectModel.ObservableCollection<GameRom>())
+                .Select(r => r.Path?.Replace("{InstallDir}", game.InstallDirectory?.TrimEnd('/') ?? string.Empty))
+                .Where(a => !a.IsNullOrEmpty() && System.IO.Path.IsPathRooted(a))
+                .Select(a => System.IO.Path.GetFullPath(a));
+
+        /// <summary>
+        /// Brings ES-DE's data for a game into Playnite. Scraped fields only fill what's empty; favorite, hidden
+        /// and completed are added (never cleared); play count, time and last played take the larger value, so
+        /// time played in either program counts. A new game also gets the emulator picked for it in ES-DE and
+        /// its collections as categories. True if the game changed.
+        /// </summary>
+        public static bool ApplyEntry(Game game, EsDeGameEntry entry, GameDatabase database, bool isNew, IEnumerable<string> collections = null)
+        {
+            var changed = false;
+            if (entry != null)
+            {
+                var stem = System.IO.Path.GetFileNameWithoutExtension(entry.Path);
+                if (isNew && !entry.Name.IsNullOrEmpty() && entry.Name != stem && entry.Name != game.Name)
+                {
+                    // Scraped or edited in ES-DE (an unscraped entry is just the file name).
+                    game.Name = entry.Name;
+                    changed = true;
+                }
+
+                if (game.Description.IsNullOrWhiteSpace() && !entry.Description.IsNullOrEmpty())
+                {
+                    game.Description = entry.Description;
+                    changed = true;
+                }
+
+                if (game.ReleaseDate == null && entry.ReleaseDate is DateTime date)
+                {
+                    game.ReleaseDate = new ReleaseDate(date);
+                    changed = true;
+                }
+
+                if (game.CommunityScore == null && entry.Rating is double rating)
+                {
+                    game.CommunityScore = (int)Math.Round(Math.Clamp(rating, 0, 1) * 100);
+                    changed = true;
+                }
+
+                List<Guid> Names(string value, Func<string, Guid> add) =>
+                    value.Split(new[] { " / ", ",", ";" }, StringSplitOptions.RemoveEmptyEntries).Select(a => a.Trim()).Where(a => a.Length > 0).Select(add).Distinct().ToList();
+
+                if (!game.DeveloperIds.HasItems() && !entry.Developer.IsNullOrEmpty())
+                {
+                    game.DeveloperIds = Names(entry.Developer, n => database.Companies.Add(n).Id);
+                    changed = true;
+                }
+
+                if (!game.PublisherIds.HasItems() && !entry.Publisher.IsNullOrEmpty())
+                {
+                    game.PublisherIds = Names(entry.Publisher, n => database.Companies.Add(n).Id);
+                    changed = true;
+                }
+
+                if (!game.GenreIds.HasItems() && !entry.Genre.IsNullOrEmpty())
+                {
+                    game.GenreIds = Names(entry.Genre, n => database.Genres.Add(n).Id);
+                    changed = true;
+                }
+
+                if (entry.Favorite && !game.Favorite)
+                {
+                    game.Favorite = changed = true;
+                }
+
+                if (entry.Hidden && !game.Hidden)
+                {
+                    game.Hidden = changed = true;
+                }
+
+                if (entry.Completed)
+                {
+                    var completed = database.CompletionStatuses.FirstOrDefault(a => string.Equals(a.Name, "Completed", StringComparison.OrdinalIgnoreCase));
+                    var settings = database.GetCompletionStatusSettings();
+                    if (completed != null && game.CompletionStatusId != completed.Id
+                        && (game.CompletionStatusId == Guid.Empty || game.CompletionStatusId == settings.DefaultStatus || game.CompletionStatusId == settings.PlayedStatus))
+                    {
+                        game.CompletionStatusId = completed.Id;
+                        changed = true;
+                    }
+                }
+
+                if (entry.PlayTime > game.Playtime)
+                {
+                    game.Playtime = entry.PlayTime;
+                    changed = true;
+                }
+
+                if (entry.PlayCount > game.PlayCount)
+                {
+                    game.PlayCount = entry.PlayCount;
+                    changed = true;
+                }
+
+                if (entry.LastPlayed is DateTime played && (game.LastActivity == null || played > game.LastActivity))
+                {
+                    game.LastActivity = played;
+                    changed = true;
+                }
+
+                if (isNew && !entry.AlternativeEmulator.IsNullOrEmpty())
+                {
+                    var action = game.GameActions?.FirstOrDefault(a => a.Type == GameActionType.Emulator);
+                    var (emulator, profile) = MatchLabel(entry.AlternativeEmulator, ProfilesFor(game.PlatformIds, database.Emulators));
+                    if (action != null && profile != null && action.EmulatorProfileId != profile.Id)
+                    {
+                        action.EmulatorId = emulator.Id;
+                        action.EmulatorProfileId = profile.Id;
+                        changed = true;
+                    }
+                }
+            }
+
+            foreach (var collection in collections ?? Enumerable.Empty<string>())
+            {
+                var id = database.Categories.Add(collection).Id;
+                if (game.CategoryIds?.Contains(id) != true)
+                {
+                    game.CategoryIds = (game.CategoryIds ?? new List<Guid>()).Append(id).ToList();
+                    changed = true;
+                }
+            }
+
+            return changed;
+        }
+
+        /// <summary>
+        /// ES-DE's gamelists and collections for every game whose ROM is in ES-DE's ROM folder
+        /// (<paramref name="newGames"/> also get the per-game emulator). Returns the number of games changed.
+        /// </summary>
+        public static int Sync(GameDatabase database, string dataFolder, string romFolder, IEnumerable<Game> games, ICollection<Guid> newGames = null)
+        {
+            if (dataFolder == null || romFolder == null || !Directory.Exists(romFolder))
+            {
+                return 0;
+            }
+
+            var root = System.IO.Path.GetFullPath(romFolder).TrimEnd('/') + "/";
+            var gamelists = new Dictionary<string, Dictionary<string, EsDeGameEntry>>(StringComparer.Ordinal);
+            var collections = ReadCollections(dataFolder, romFolder);
+            var changedCount = 0;
+            using (database.BufferedUpdate())
+            {
+                foreach (var game in games.ToList())
+                {
+                    var roms = RomPaths(game).Where(a => a.StartsWith(root, StringComparison.Ordinal)).ToList();
+                    if (roms.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    EsDeGameEntry entry = null;
+                    foreach (var rom in roms)
+                    {
+                        var system = rom.Substring(root.Length).Split('/')[0];
+                        if (!gamelists.TryGetValue(system, out var list))
+                        {
+                            list = gamelists[system] = ReadGamelist(System.IO.Path.Combine(dataFolder, "gamelists", system, "gamelist.xml"), System.IO.Path.Combine(root, system));
+                        }
+
+                        // Multi-disc games: ES-DE may list the .m3u, a disc, or the game's folder.
+                        entry = list.TryGetValue(rom, out var found) ? found
+                            : list.TryGetValue(System.IO.Path.GetDirectoryName(rom) ?? string.Empty, out var folder) ? folder
+                            : null;
+                        if (entry != null)
+                        {
+                            break;
+                        }
+                    }
+
+                    var inCollections = collections.Where(c => roms.Any(c.Value.Contains)).Select(c => c.Key).ToList();
+                    if (ApplyEntry(game, entry, database, newGames?.Contains(game.Id) == true, inCollections))
+                    {
+                        database.Games.Update(game);
+                        changedCount++;
+                    }
+                }
+            }
+
+            return changedCount;
         }
 
         /// <summary>Artwork ES-DE downloaded for a ROM: cover, and a background (fan art, else a screenshot).</summary>

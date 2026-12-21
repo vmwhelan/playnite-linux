@@ -131,6 +131,20 @@ Early. What works today:
     that system in ES-DE if it's set up here; otherwise a standalone emulator,
     otherwise RetroArch with ES-DE's default core. Covers and fan art ES-DE
     downloaded come along. ES-DE's files are only read.
+    - Systems added in ES-DE's `custom_systems/es_systems.xml` are found too,
+      as the platform their `<platform>` names.
+    - ES-DE's emulator names are matched to the profiles here, RetroArch
+      cores included ("LRPS2" is the PCSX2 core, "Snes9x - Current" is Snes9x).
+    - **Game data** (Settings › Libraries › *Bring in ES-DE's game data*, on
+      by default): on library updates, and from *Library › Sync with ES-DE*,
+      games whose ROMs are in ES-DE's ROM folder take from its gamelists:
+      - play time, play count and last played (the larger value wins, so time
+        played in either program counts once);
+      - favorite, hidden and completed (added, never cleared);
+      - scraped name, description, release date, rating, developer, publisher
+        and genres (only into empty fields; the name only for new games);
+      - the emulator picked for just that game in ES-DE (new games);
+      - ES-DE custom collections, as categories.
   - Scan configurations included in bulk scans are checked for new ROMs by
     *Update Game Library › Update All* (F5) and *› Emulated Folders*.
   - In the game editor, emulator actions pick the emulator and profile, and

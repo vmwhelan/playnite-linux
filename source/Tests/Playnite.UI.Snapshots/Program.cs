@@ -836,6 +836,12 @@ namespace Playnite.UI.Snapshots
             model.Save();
             ok &= Check(!File.Exists(entry), "turning it off removes the entry");
 
+            var esDeToggle = Find("Libraries", "Bring in ES-DE's game data");
+            ok &= Check(esDeToggle.IsOn && settings.Linux.SyncEsDe, "ES-DE sync is on by default (Libraries page)");
+            esDeToggle.IsOn = false;
+            ok &= Check(!settings.Linux.SyncEsDe, "ES-DE sync can be turned off");
+            esDeToggle.IsOn = true;
+
             model.SetAllMetadataFields(false);
             ok &= Check(!SettingsViewModel.IsMetadataFieldEnabled(settings, "Description") && !SettingsViewModel.IsMetadataFieldEnabled(settings, "CoverImage"),
                 "deselect all turns metadata fields off");

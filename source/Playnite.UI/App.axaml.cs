@@ -40,6 +40,7 @@ namespace Playnite.UI
                 session = PlayniteSession.Start(StartupOptions.Current, new AvaloniaSynchronizationContext());
                 SettingsViewModel.SystemFontNames = () => Avalonia.Media.FontManager.Current.SystemFonts.Select(a => a.Name).ToList();
                 WatchFont(session.AppSettings);
+                Playnite.Linux.EsDe.SyncEnabled = () => session.AppSettings.Linux.SyncEsDe;
                 library = new LibraryViewModel(session.Library, session.Launcher, session.Importer, session.Installer)
                 {
                     Metadata = MetadataSourcesFor(session).CreateUpdater(session.Database),

@@ -233,5 +233,140 @@ namespace Playnite.Tests.Linux
             Assert.AreEqual(new[] { "New Game" }, updated.Select(a => a.Name).ToArray(), "Update All adds only new ROMs");
             Assert.AreEqual(3, db.Games.Count);
         }
+
+        [Test]
+        public void BringsInEsDeGamelistsCollectionsAndCustomSystems()
+        {
+            using var temp = TempDirectory.Create();
+            var home = temp.TempPath;
+            var esde = Path.Combine(home, "ES-DE");
+            var roms = Path.Combine(home, "ROMs");
+            Touch(Path.Combine(esde, "settings", "es_settings.xml"), "<?xml version=\"1.0\"?>\n<string name=\"ROMDirectory\" value=\"\" />\n");
+            Touch(Path.Combine(roms, "psx", "Cool Game (USA).chd"));
+            Touch(Path.Combine(roms, "psx", "Plain Game (USA).chd"));
+            Touch(Path.Combine(roms, "psxhacks", "Hack (USA).chd"));
+            // As ES-DE writes it: two root elements, relative paths, its date format.
+            Touch(Path.Combine(esde, "gamelists", "psx", "gamelist.xml"), @"<?xml version=""1.0""?>
+<alternativeEmulator>
+	<label>DuckStation (Standalone)</label>
+</alternativeEmulator>
+<gameList>
+	<game>
+		<path>./Cool Game (USA).chd</path>
+		<name>Cool Game: Director's Cut</name>
+		<desc>A cool game.</desc>
+		<rating>0.8</rating>
+		<releasedate>19990923T000000</releasedate>
+		<developer>Cool Studio</developer>
+		<publisher>Big Publisher</publisher>
+		<genre>Action / Platform</genre>
+		<favorite>true</favorite>
+		<completed>true</completed>
+		<playcount>3</playcount>
+		<playtime>5400</playtime>
+		<lastplayed>20261221T142553</lastplayed>
+		<altemulator>SwanStation</altemulator>
+	</game>
+	<game>
+		<path>./Plain Game (USA).chd</path>
+		<name>Plain Game (USA)</name>
+		<playcount>1</playcount>
+		<playtime>53</playtime>
+	</game>
+</gameList>
+");
+            Touch(Path.Combine(esde, "collections", "custom-Couch Co-op.cfg"), "%ROMPATH%/psx/Plain Game (USA).chd\n");
+            Touch(Path.Combine(esde, "custom_systems", "es_systems.xml"), @"<?xml version=""1.0""?>
+<systemList>
+	<system>
+		<name>psxhacks</name>
+		<fullname>PlayStation Hacks</fullname>
+		<path>%ROMPATH%/psxhacks</path>
+		<platform>psx</platform>
+	</system>
+</systemList>
+");
+
+            var systems = EsDe.ListSystems(esde, roms);
+            Assert.AreEqual("sony_playstation", systems.Single(a => a.Name == "psxhacks").PlatformId, "a custom system takes the platform it declares");
+
+            using var db = new GameDatabase(Path.Combine(temp.TempPath, "db"));
+            db.OpenDatabase();
+            var duck = LinuxEmulators.CreateEmulator(new DetectedEmulator
+            {
+                DefinitionId = "duckstation", Name = "DuckStation", Executable = "/usr/bin/duckstation-qt",
+                Profiles = { new DetectedEmulatorProfile { Name = "Default", Arguments = "\"{ImagePath}\"", Platforms = { "sony_playstation" }, ImageExtensions = { "chd" } } }
+            }, db);
+            var retroarch = LinuxEmulators.CreateEmulator(new DetectedEmulator
+            {
+                DefinitionId = "retroarch", Name = "RetroArch", Executable = "/usr/bin/retroarch",
+                Profiles = { new DetectedEmulatorProfile { Name = "SwanStation", Arguments = "-f -L swan.so \"{ImagePath}\"", Platforms = { "sony_playstation" }, ImageExtensions = { "chd" } } }
+            }, db);
+            db.Emulators.Add(duck);
+            db.Emulators.Add(retroarch);
+            var config = new GameScannerConfig
+            {
+                Name = "psx", Directory = Path.Combine(roms, "psx"), EmulatorId = duck.Id, EmulatorProfileId = duck.CustomProfiles[0].Id,
+                MergeRelatedFiles = true, ScanSubfolders = true, InGlobalUpdate = true
+            };
+
+            var scanned = EmulatedImport.Scan(new[] { config }, db, CancellationToken.None, out var platforms, out var regions);
+            EmulatedImport.Import(scanned, platforms, regions, db, esde, roms);
+            var cool = db.Games.Single(a => a.Name == "Cool Game: Director's Cut");
+            Assert.AreEqual("A cool game.", cool.Description);
+            Assert.AreEqual(80, cool.CommunityScore);
+            Assert.AreEqual(1999, cool.ReleaseDate?.Year);
+            Assert.AreEqual("Cool Studio", db.Companies[cool.DeveloperIds.Single()].Name);
+            Assert.AreEqual("Big Publisher", db.Companies[cool.PublisherIds.Single()].Name);
+            CollectionAssert.AreEquivalent(new[] { "Action", "Platform" }, cool.GenreIds.Select(a => db.Genres[a].Name));
+            Assert.IsTrue(cool.Favorite);
+            Assert.AreEqual("Completed", db.CompletionStatuses[cool.CompletionStatusId].Name);
+            Assert.AreEqual(5400UL, cool.Playtime);
+            Assert.AreEqual(3UL, cool.PlayCount);
+            Assert.AreEqual(new DateTime(2026, 12, 21, 14, 25, 53), cool.LastActivity);
+            Assert.AreEqual(retroarch.CustomProfiles[0].Id, cool.GameActions.Single().EmulatorProfileId, "the emulator picked for this game in ES-DE");
+
+            var plain = db.Games.Single(a => a.Name == "Plain Game");
+            Assert.AreEqual("Plain Game", plain.Name, "an unscraped ES-DE name (the file name) doesn't replace the cleaned one");
+            Assert.AreEqual(53UL, plain.Playtime);
+            Assert.AreEqual("Couch Co-op", db.Categories[plain.CategoryIds.Single()].Name, "ES-DE collections become categories");
+            Assert.AreEqual(duck.CustomProfiles[0].Id, plain.GameActions.Single().EmulatorProfileId);
+
+            // Played more in ES-DE, renamed in Playnite: the next update takes the time, keeps the name.
+            plain.Name = "My Name";
+            plain.Playtime = 20;
+            db.Games.Update(plain);
+            File.WriteAllText(Path.Combine(esde, "gamelists", "psx", "gamelist.xml"),
+                File.ReadAllText(Path.Combine(esde, "gamelists", "psx", "gamelist.xml")).Replace("<playtime>53</playtime>", "<playtime>600</playtime>"));
+            db.GameScanners.Add(config);
+            EmulatedImport.UpdateAll(db, CancellationToken.None, home: home);
+            plain = db.Games[plain.Id];
+            Assert.AreEqual(600UL, plain.Playtime);
+            Assert.AreEqual("My Name", plain.Name);
+            Assert.AreEqual(5400UL, db.Games[cool.Id].Playtime, "time played isn't added twice");
+        }
+
+        [Test]
+        public void EsDeEmulatorLabelsMatchTheRightCore()
+        {
+            using var temp = TempDirectory.Create();
+            using var db = new GameDatabase(Path.Combine(temp.TempPath, "db"));
+            db.OpenDatabase();
+            var retroarch = LinuxEmulators.CreateEmulator(new DetectedEmulator
+            {
+                DefinitionId = "retroarch", Name = "RetroArch", Executable = "/usr/bin/retroarch",
+                Profiles =
+                {
+                    new DetectedEmulatorProfile { Name = "Snes9x", Platforms = { "nintendo_super_nes" } },
+                    new DetectedEmulatorProfile { Name = "Snes9x 2010", Platforms = { "nintendo_super_nes" } },
+                    new DetectedEmulatorProfile { Name = "PCSX2", Platforms = { "sony_playstation2" } },
+                }
+            }, db);
+            var candidates = retroarch.CustomProfiles.Select(p => (retroarch, p)).ToList();
+            Assert.AreEqual("Snes9x 2010", EsDe.MatchLabel("Snes9x 2010", candidates).Profile.Name);
+            Assert.AreEqual("Snes9x", EsDe.MatchLabel("Snes9x - Current", candidates).Profile.Name);
+            Assert.AreEqual("PCSX2", EsDe.MatchLabel("LRPS2", candidates).Profile.Name, "ES-DE's name for the libretro PCSX2 core");
+            Assert.IsNull(EsDe.MatchLabel("Mesen", candidates).Profile);
+        }
     }
 }

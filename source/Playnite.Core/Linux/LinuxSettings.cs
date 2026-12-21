@@ -147,6 +147,18 @@ namespace Playnite.Linux
             }
         }
 
+        private bool syncEsDe = true;
+        /// <summary>Bring in ES-DE's play history, favorites, scraped info and collections for its games on library updates.</summary>
+        public bool SyncEsDe
+        {
+            get => syncEsDe;
+            set
+            {
+                syncEsDe = value;
+                OnPropertyChanged();
+            }
+        }
+
         private string fontFamily;
         /// <summary>
         /// The desktop font; null is the built-in Inter. Upstream's own FontFamilyName (Trebuchet MS) isn't used, so

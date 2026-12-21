@@ -108,6 +108,12 @@ namespace Playnite.Linux
                 }
             }
 
+            // What ES-DE knows about them: play history, flags, scraped fields, per-game emulator, collections.
+            if (esDeFolder != null && added.Count > 0 && EsDe.SyncEnabled())
+            {
+                EsDe.Sync(database, esDeFolder, esDeRomFolder, added, added.Select(a => a.Id).ToHashSet());
+            }
+
             return added;
         }
 
@@ -142,6 +148,24 @@ namespace Playnite.Linux
                 {
                     logger.Error(e, $"Failed to import emulated games from {config.Name} ({config.Directory}).");
                     errors?.Add($"{config.Name}: {e.Message}");
+                }
+            }
+
+            // Games already here pick up what changed in ES-DE since (time played there, favorites, collections).
+            if (esDe != null && EsDe.SyncEnabled())
+            {
+                try
+                {
+                    var synced = EsDe.Sync(database, esDe, esDeRoms, database.Games.ToList());
+                    if (synced > 0)
+                    {
+                        logger.Info($"Updated {synced} games from ES-DE's gamelists and collections.");
+                    }
+                }
+                catch (Exception e) when (!PlayniteEnvironment.ThrowAllErrors)
+                {
+                    logger.Error(e, "Failed to read ES-DE's gamelists.");
+                    errors?.Add($"ES-DE: {e.Message}");
                 }
             }
 
