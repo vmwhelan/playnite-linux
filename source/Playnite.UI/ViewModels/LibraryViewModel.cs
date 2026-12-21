@@ -90,6 +90,8 @@ namespace Playnite.UI.ViewModels
         /// <summary>The library has games but the search and filters hide all of them.</summary>
         public bool IsFilteredEmpty => !IsEmpty && Games.Count == 0;
 
+        public bool HasNoVisibleGames => Games.Count == 0;
+
         public LibraryViewModel(LibraryService library, GameLauncher launcher, LibraryImporter importer, GameInstaller installer = null)
         {
             this.library = library;
@@ -174,6 +176,7 @@ namespace Playnite.UI.ViewModels
             }
 
             OnPropertyChanged(nameof(IsFilteredEmpty));
+            OnPropertyChanged(nameof(HasNoVisibleGames));
 
             SelectedGame = selected != null && result.Contains(selected) ? selected : result.FirstOrDefault();
         }

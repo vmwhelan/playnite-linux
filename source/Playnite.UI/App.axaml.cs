@@ -196,7 +196,7 @@ namespace Playnite.UI
         {
             session.SwitchMode(ApplicationMode.Fullscreen);
             fullscreenModel?.Dispose();
-            fullscreenModel = new FullscreenViewModel(library, this);
+            fullscreenModel = new FullscreenViewModel(library, this, session.AppSettings);
             ReplaceWindow(new FullscreenWindow { DataContext = fullscreenModel });
         }
 

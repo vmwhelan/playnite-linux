@@ -39,8 +39,14 @@ Early. What works today:
   developers, publishers, features, release date, critic score, links, cover
   and background) from the public Steam Store API. Steam games use their app id;
   other games are matched by exact name.
-- **Fullscreen mode**: controller-first UI (SDL2), keyboard fallback, menu with
-  switch-to-desktop, exit, suspend, restart and power off.
+- **Fullscreen mode**: controller-first UI (SDL2) with a keyboard fallback, laid
+  out like upstream's default fullscreen theme. It has:
+  - a grid of tiles (rows and columns set in settings) and filter presets (All,
+    Installed, Recently played, Favorites, Most played);
+  - a game details screen and a per-game options menu;
+  - filters, sorting, and search with an on-screen keyboard;
+  - a main menu with settings, library update, random game, switch to desktop,
+    exit, suspend, restart and power off.
 - **Launching**: native programs, URLs and URIs (`xdg-open`), shell scripts,
   emulators, and Windows `.exe`/`.bat`/`.msi` through
   [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (Proton) or
@@ -72,10 +78,23 @@ Desktop keys: Enter plays (or installs), F2 edits, Delete removes, Insert adds a
 game, F4 opens settings, F5 updates the library, Ctrl+F searches, F11 opens
 fullscreen mode.
 
-Fullscreen keys (controller in brackets): arrows navigate, Enter (A) plays or
-installs, Esc or F1 (B, Start) opens the menu, Page Up and Page Down (LB, RB)
-jump ten games, Y toggles installed/all, X stops tracking a game that is
-starting or running. In settings, left and right change the selected option.
+Fullscreen controls follow upstream (keyboard in brackets):
+
+| Button | Keyboard | Action |
+|---|---|---|
+| D-pad / left stick | arrows | move |
+| A | Enter | game details |
+| X | Space | play or install; stops tracking a game that is starting or running |
+| Start | M, Tab | game options |
+| Back/View | F | filters and sorting |
+| Y | Y, F3 | search |
+| B | Esc | back; on the grid, clears a search or opens the main menu |
+| Guide | F1 | main menu |
+| LB / RB | Q / E | previous / next filter preset |
+| LT / RT | Page Up / Page Down | page up / down |
+
+In settings and filters, left and right change the selected row. In search,
+letters can also be typed on a real keyboard.
 
 If a launch never starts (the launcher failed quietly), use *Stop tracking*:
 Playnite stops waiting. The game itself is never killed. While an install or

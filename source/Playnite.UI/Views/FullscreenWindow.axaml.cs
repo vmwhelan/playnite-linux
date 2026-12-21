@@ -1,49 +1,86 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Playnite.SDK.Events;
 using Playnite.UI.ViewModels;
+using System;
 using System.ComponentModel;
 
 namespace Playnite.UI.Views
 {
     public partial class FullscreenWindow : Window
     {
+        private FullscreenViewModel model;
         private LibraryViewModel library;
 
         public FullscreenWindow()
         {
             InitializeComponent();
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
-            DataContextChanged += (_, _) =>
+            AddHandler(TextInputEvent, OnTextInput, RoutingStrategies.Tunnel);
+            DataContextChanged += (_, _) => Attach(DataContext as FullscreenViewModel);
+            GameGrid.SizeChanged += (_, _) => UpdateTileSize();
+            Opened += (_, _) =>
             {
-                if (library != null)
-                {
-                    library.PropertyChanged -= OnLibraryChanged;
-                }
-
-                if (Model != null)
-                {
-                    Model.PropertyChanged -= OnModelChanged;
-                    Model.PropertyChanged += OnModelChanged;
-                }
-
-                library = Model?.Library;
-                if (library != null)
-                {
-                    library.PropertyChanged += OnLibraryChanged;
-                }
+                UpdateTileSize();
+                ScrollToSelection();
             };
-            Opened += (_, _) => ScrollToSelection();
         }
 
-        private FullscreenViewModel Model => DataContext as FullscreenViewModel;
+        private void Attach(FullscreenViewModel newModel)
+        {
+            if (model != null)
+            {
+                model.PropertyChanged -= OnModelChanged;
+                model.ScrollDetailsRequested -= OnScrollDetails;
+            }
+
+            if (library != null)
+            {
+                library.PropertyChanged -= OnLibraryChanged;
+            }
+
+            model = newModel;
+            library = newModel?.Library;
+            if (model != null)
+            {
+                model.PropertyChanged += OnModelChanged;
+                model.ScrollDetailsRequested += OnScrollDetails;
+            }
+
+            if (library != null)
+            {
+                library.PropertyChanged += OnLibraryChanged;
+            }
+        }
+
+        /// <summary>Columns × Rows tiles fill the grid area, as in upstream's tile panel.</summary>
+        private void UpdateTileSize()
+        {
+            if (model == null || GameGrid.Bounds.Width <= 0)
+            {
+                return;
+            }
+
+            var titleSpace = model.ShowGameTitles ? 30 : 0;
+            model.TileWidth = Math.Floor((GameGrid.Bounds.Width - 4) / model.Columns);
+            model.TileHeight = Math.Max(120, Math.Floor(GameGrid.Bounds.Height / model.Rows) - titleSpace - 4);
+        }
 
         private void OnModelChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(FullscreenViewModel.SelectedSetting) && Model.SelectedSetting != null)
+            switch (e.PropertyName)
             {
-                SettingsList.ScrollIntoView(Model.SelectedSetting);
+                case nameof(FullscreenViewModel.SelectedSetting) when model.SelectedSetting != null:
+                    SettingsList.ScrollIntoView(model.SelectedSetting);
+                    break;
+                case "" or null or nameof(FullscreenViewModel.Columns) or nameof(FullscreenViewModel.Rows):
+                    UpdateTileSize();
+                    break;
+                case nameof(FullscreenViewModel.Overlay) when model.IsDetailsOpen:
+                    DetailsScroll.Offset = new Vector(0, 0);
+                    break;
             }
         }
 
@@ -52,6 +89,7 @@ namespace Playnite.UI.Views
             if (e.PropertyName == nameof(LibraryViewModel.SelectedGame))
             {
                 ScrollToSelection();
+                DetailsScroll.Offset = new Vector(0, 0);
             }
         }
 
@@ -59,30 +97,72 @@ namespace Playnite.UI.Views
         {
             if (library?.SelectedGame != null)
             {
-                CoverRow.ScrollIntoView(library.SelectedGame);
+                GameGrid.ScrollIntoView(library.SelectedGame);
+            }
+        }
+
+        private void OnScrollDetails(int direction)
+        {
+            DetailsScroll.Offset = new Vector(0, Math.Clamp(DetailsScroll.Offset.Y + direction * 120, 0, Math.Max(0, DetailsScroll.Extent.Height - DetailsScroll.Viewport.Height)));
+        }
+
+        /// <summary>Typing on a real keyboard while search is open.</summary>
+        private void OnTextInput(object sender, TextInputEventArgs e)
+        {
+            if (model?.IsSearchOpen == true && !string.IsNullOrEmpty(e.Text) && !char.IsControl(e.Text[0]))
+            {
+                model.Keyboard.Type(e.Text);
+                e.Handled = true;
             }
         }
 
         /// <summary>The keyboard drives the same actions as a controller.</summary>
         private void OnKeyDown(object sender, KeyEventArgs e)
         {
-            var input = e.Key switch
+            if (model == null)
             {
-                Key.Left => ControllerInput.DPadLeft,
-                Key.Right => ControllerInput.DPadRight,
-                Key.Up => ControllerInput.DPadUp,
-                Key.Down => ControllerInput.DPadDown,
-                Key.Enter or Key.Space => ControllerInput.A,
-                Key.Escape or Key.Back => ControllerInput.B,
-                Key.Y => ControllerInput.Y,
-                Key.X => ControllerInput.X,
-                Key.PageUp => ControllerInput.LeftShoulder,
-                Key.PageDown => ControllerInput.RightShoulder,
-                Key.F1 or Key.Tab => ControllerInput.Start,
-                _ => ControllerInput.None
-            };
+                return;
+            }
 
-            if (input != ControllerInput.None && Model?.HandleInput(input) == true)
+            ControllerInput input;
+            if (model.IsSearchOpen)
+            {
+                // Letters type; only navigation and editing keys are mapped.
+                input = e.Key switch
+                {
+                    Key.Left => ControllerInput.DPadLeft,
+                    Key.Right => ControllerInput.DPadRight,
+                    Key.Up => ControllerInput.DPadUp,
+                    Key.Down => ControllerInput.DPadDown,
+                    Key.Enter or Key.Escape => ControllerInput.B,
+                    Key.Back => ControllerInput.X,
+                    _ => ControllerInput.None
+                };
+            }
+            else
+            {
+                input = e.Key switch
+                {
+                    Key.Left => ControllerInput.DPadLeft,
+                    Key.Right => ControllerInput.DPadRight,
+                    Key.Up => ControllerInput.DPadUp,
+                    Key.Down => ControllerInput.DPadDown,
+                    Key.Enter => ControllerInput.A,
+                    Key.Space or Key.X => ControllerInput.X,
+                    Key.Escape or Key.Back => ControllerInput.B,
+                    Key.Y or Key.F3 => ControllerInput.Y,
+                    Key.F or Key.F2 => ControllerInput.Back,
+                    Key.Apps or Key.M or Key.Tab => ControllerInput.Start,
+                    Key.F1 => ControllerInput.Guide,
+                    Key.Q => ControllerInput.LeftShoulder,
+                    Key.E => ControllerInput.RightShoulder,
+                    Key.PageUp => ControllerInput.TriggerLeft,
+                    Key.PageDown => ControllerInput.TriggerRight,
+                    _ => ControllerInput.None
+                };
+            }
+
+            if (input != ControllerInput.None && model.HandleInput(input))
             {
                 e.Handled = true;
             }

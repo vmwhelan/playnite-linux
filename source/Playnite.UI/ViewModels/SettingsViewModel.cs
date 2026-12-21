@@ -132,6 +132,21 @@ namespace Playnite.UI.ViewModels
 
                 ChoiceSetting.Toggle(SectionFullscreen, "Minimize after a game starts", "Hide fullscreen mode while you play; it comes back when the game exits.",
                     settings.Fullscreen.MinimizeAfterGameStartup, v => settings.Fullscreen.MinimizeAfterGameStartup = v),
+                new ChoiceSetting(SectionFullscreen, "Columns", "Game tiles per row.",
+                    Enumerable.Range(2, 9).Select(n => new SettingOption(n.ToString(), n)).ToList(),
+                    Math.Clamp(settings.Fullscreen.Columns, 2, 10), v => settings.Fullscreen.Columns = (int)v),
+                new ChoiceSetting(SectionFullscreen, "Rows", "Rows of tiles on screen.",
+                    Enumerable.Range(1, 5).Select(n => new SettingOption(n.ToString(), n)).ToList(),
+                    Math.Clamp(settings.Fullscreen.Rows, 1, 5), v => settings.Fullscreen.Rows = (int)v),
+                ChoiceSetting.Toggle(SectionFullscreen, "Show game titles", "Names under the tiles.",
+                    settings.Fullscreen.ShowGameTitles, v => settings.Fullscreen.ShowGameTitles = v),
+                ChoiceSetting.Toggle(SectionFullscreen, "Darken games that aren't installed", null,
+                    settings.Fullscreen.DarkenUninstalledGamesGrid, v => settings.Fullscreen.DarkenUninstalledGamesGrid = v),
+                ChoiceSetting.Toggle(SectionFullscreen, "Game background image", "Show the selected game's background behind the grid.",
+                    settings.Fullscreen.EnableMainBackgroundImage, v => settings.Fullscreen.EnableMainBackgroundImage = v),
+                ChoiceSetting.Toggle(SectionFullscreen, "Show clock", null, settings.Fullscreen.ShowClock, v => settings.Fullscreen.ShowClock = v),
+                ChoiceSetting.Toggle(SectionFullscreen, "Show battery", "Only on devices with a battery.",
+                    settings.Fullscreen.ShowBattery, v => settings.Fullscreen.ShowBattery = v),
 
                 new ChoiceSetting(SectionLibrary, "Update library automatically", "When to look for newly installed and removed games.",
                     new[]

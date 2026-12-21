@@ -168,19 +168,13 @@ namespace Playnite.UI.Snapshots
             desktopModel.IsFilterPanelVisible = false;
             desktopModel.ViewType = SDK.DesktopView.Details;
 
-            var fullscreen = new FullscreenWindow { DataContext = new FullscreenViewModel(library, new NullShell()), Width = 1280, Height = 800 };
+            var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
+            var fullscreen = new FullscreenWindow { DataContext = fullscreenModel, Width = 1600, Height = 900 };
             library.SelectedGame = library.Games.First(a => a.Name == "Hollow Lantern");
             Snapshot(fullscreen, Path.Combine(outDir, "fullscreen.png"));
-
-            ((FullscreenViewModel)fullscreen.DataContext).HandleInput(SDK.Events.ControllerInput.Start);
-            Snapshot(fullscreen, Path.Combine(outDir, "fullscreen-menu.png"));
-
-            var fullscreenModel = (FullscreenViewModel)fullscreen.DataContext;
-            fullscreenModel.IsMenuOpen = false;
-            fullscreenModel.OpenSettings();
-            fullscreenModel.HandleInput(SDK.Events.ControllerInput.DPadDown);
-            Snapshot(fullscreen, Path.Combine(outDir, "fullscreen-settings.png"));
-            fullscreenModel.HandleInput(SDK.Events.ControllerInput.B);
+            ok &= FullscreenTest(fullscreenModel, library, fullscreen, outDir);
+            fullscreen.Close();
+            fullscreenModel.Dispose();
 
             var settingsWindow = new SettingsWindow { DataContext = new NullShell().CreateSettings(), Width = 760, Height = 1500 };
             Snapshot(settingsWindow, Path.Combine(outDir, "settings.png"));
@@ -482,7 +476,78 @@ namespace Playnite.UI.Snapshots
             Console.WriteLine($"Saved {path}");
         }
 
-        private static bool LaunchTest(PlayniteSession session, LibraryViewModel library)
+        private static bool FullscreenTest(FullscreenViewModel model, LibraryViewModel library, FullscreenWindow window, string outDir)
+    {
+        var ok = true;
+        void Check(bool condition, string message)
+        {
+            if (!condition)
+            {
+                Console.WriteLine("FAIL fullscreen: " + message);
+                ok = false;
+            }
+        }
+
+        var first = library.SelectedGame;
+        model.HandleInput(SDK.Events.ControllerInput.DPadDown);
+        Check(library.Games.IndexOf(library.SelectedGame) == Math.Min(library.Games.Count - 1, library.Games.IndexOf(first) + model.Columns), "down moves a row");
+        model.HandleInput(SDK.Events.ControllerInput.DPadUp);
+        Check(library.SelectedGame == first, "up moves back");
+
+        model.HandleInput(SDK.Events.ControllerInput.A);
+        Check(model.IsDetailsOpen, "A opens details");
+        Snapshot(window, Path.Combine(outDir, "fullscreen-details.png"));
+        model.HandleInput(SDK.Events.ControllerInput.Start);
+        Check(model.IsGameMenuOpen, "Start opens the game menu");
+        Snapshot(window, Path.Combine(outDir, "fullscreen-game-menu.png"));
+        model.HandleInput(SDK.Events.ControllerInput.B);
+        Check(model.IsGridActive, "B closes the game menu");
+
+        model.HandleInput(SDK.Events.ControllerInput.B);
+        Check(model.IsMenuOpen, "B opens the main menu");
+        Snapshot(window, Path.Combine(outDir, "fullscreen-menu.png"));
+        model.HandleInput(SDK.Events.ControllerInput.B);
+
+        model.HandleInput(SDK.Events.ControllerInput.RightShoulder);
+        Check(model.SelectedPreset?.Name == "Installed" && library.Games.All(a => a.IsInstalled), "RB switches to the Installed preset");
+        model.HandleInput(SDK.Events.ControllerInput.LeftShoulder);
+        Check(model.SelectedPreset?.Name == "All", "LB goes back to All");
+
+        model.HandleInput(SDK.Events.ControllerInput.Back);
+        Check(model.IsFiltersOpen, "Back opens filters");
+        model.HandleInput(SDK.Events.ControllerInput.DPadRight); // Show: Installed
+        Check(library.Filters.Installed && !library.Filters.NotInstalled, "filter row changes the library filter");
+        Snapshot(window, Path.Combine(outDir, "fullscreen-filters.png"));
+        model.HandleInput(SDK.Events.ControllerInput.Y);
+        Check(!library.Filters.Installed, "Y clears filters");
+        model.HandleInput(SDK.Events.ControllerInput.B);
+
+        model.HandleInput(SDK.Events.ControllerInput.Y);
+        Check(model.IsSearchOpen, "Y opens search");
+        model.Keyboard.Type("neb");
+        Check(library.SearchText == "neb" && library.Games.Count == 1 && library.Games[0].Name == "Nebula Drift", "typing filters the grid");
+        Snapshot(window, Path.Combine(outDir, "fullscreen-search.png"));
+        model.HandleInput(SDK.Events.ControllerInput.X);
+        Check(library.SearchText == "ne", "X deletes a letter");
+        model.HandleInput(SDK.Events.ControllerInput.B);
+        model.HandleInput(SDK.Events.ControllerInput.B);
+        Check(library.SearchText.IsNullOrEmpty() && model.IsGridActive, "B clears an active search");
+
+        model.OpenSettings();
+        model.HandleInput(SDK.Events.ControllerInput.DPadDown);
+        Snapshot(window, Path.Combine(outDir, "fullscreen-settings.png"));
+        model.HandleInput(SDK.Events.ControllerInput.B);
+        Check(model.IsGridActive, "B closes settings");
+
+        if (ok)
+        {
+            Console.WriteLine("Fullscreen navigation: OK");
+        }
+
+        return ok;
+    }
+
+    private static bool LaunchTest(PlayniteSession session, LibraryViewModel library)
         {
             var game = session.Database.Games.First(a => a.Name == "Launch Test");
             var stopped = false;

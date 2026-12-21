@@ -159,6 +159,27 @@ namespace Playnite.UI.Services
                     SetStickDirection(ControllerInput.DPadUp, value < -stickThreshold);
                     SetStickDirection(ControllerInput.DPadDown, value > stickThreshold);
                     break;
+                // Triggers are axes; treat a firm pull as one press.
+                case SDL.SDL_GameControllerAxis.SDL_CONTROLLER_AXIS_TRIGGERLEFT:
+                    SetTrigger(ControllerInput.TriggerLeft, value);
+                    break;
+                case SDL.SDL_GameControllerAxis.SDL_CONTROLLER_AXIS_TRIGGERRIGHT:
+                    SetTrigger(ControllerInput.TriggerRight, value);
+                    break;
+            }
+        }
+
+        private readonly HashSet<ControllerInput> triggersDown = new();
+
+        private void SetTrigger(ControllerInput trigger, short value)
+        {
+            if (value > 20000 && triggersDown.Add(trigger))
+            {
+                ButtonPressed?.Invoke(trigger);
+            }
+            else if (value < 8000)
+            {
+                triggersDown.Remove(trigger);
             }
         }
 
