@@ -54,7 +54,10 @@ Early. What works today:
   features, tags, completion), search and sort, grouping (by library, source,
   platform, genre, year, last played, time played, score, install drive and
   more, with collapsible groups), an explorer panel to browse by one field, and
-  the game overview with all
+  the game overview laid out like upstream's (background banner with the cover,
+  one value per line; clicking a library, platform, genre, company, feature,
+  category or tag shows only games with it, the install folder opens in the
+  file manager) with all
   of a game's details, links and description. The game menu (right-click or
   *More*) plays or installs, marks favorites, hides, edits, downloads metadata,
   uninstalls and removes. Add a game from any program, script or `.exe`.
@@ -67,10 +70,15 @@ Early. What works today:
   - a grid of poster tiles, shaped like the covers (Settings › Appearance), with
     the number of rows from settings and as many columns as fit, and upstream's
     filter presets (All, Favorites, Most Played, Recently Played) as tabs;
-  - a game details screen and a per-game options menu;
+  - upstream's game details screen (the game's background, cover, Time Played,
+    Last Played, Release Date and Platform, Play and Game Options buttons and
+    the description; LB/RB for the previous/next game) and its game options
+    popup (play or install, favorite, hide, download metadata, remove,
+    uninstall);
   - upstream's filter sidebar: Clear, Installed, Not installed, Favorite,
     Hidden, Match all filters, Library ›, Platform ›, Category ›, Additional
-    filters ›, Sort By, sort order and Filter presets;
+    filters ›, Sort By, sort order and Filter presets. Right moves over to the
+    games with the sidebar still open; left from the first column comes back;
   - search with an on-screen keyboard;
   - a main menu with settings, library update, random game, switch to desktop,
     exit, suspend, restart and power off.

@@ -1,75 +1,116 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Playnite.UI.ViewModels"
-             xmlns:models="using:Playnite.SDK.Models"
              x:Class="Playnite.UI.Views.GameOverview"
              x:DataType="vm:GameViewModel">
-  <!-- Upstream's game overview: cover, title, play button and "more" menu, details, links, description. -->
+  <UserControl.Styles>
+    <Style Selector="Button.valuelink">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0,1" />
+      <Setter Property="Foreground" Value="#55CDFF" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Button.valuelink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#9ADFFF" />
+    </Style>
+    <Style Selector="Button.valuelink TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.header">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style Selector="Border.underline">
+      <Setter Property="BorderBrush" Value="#30FFFFFF" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style Selector="Button.dbtn">
+      <Setter Property="MinWidth" Value="150" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Upstream's game overview: background banner with the cover at the right, title, Play and More,
+       then Details (one value per line, values are links) and Description. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="28,24" Spacing="18">
-      <DockPanel>
-        <Border x:Name="CoverBox" Classes="cover" IsVisible="{Binding ShowCover}" Width="180" Height="252" Margin="0,0,24,0" VerticalAlignment="Top"
-                DockPanel.Dock="Left" BoxShadow="0 6 24 0 #80000000">
+    <StackPanel>
+      <Panel x:Name="Banner" Height="350">
+        <Image Source="{Binding Background}" Stretch="UniformToFill" VerticalAlignment="Center" IsVisible="{Binding ShowBackground}" />
+        <Border>
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+              <GradientStop Color="#400D1225" Offset="0" />
+              <GradientStop Color="#B00D1225" Offset="0.6" />
+              <GradientStop Color="#FF0D1225" Offset="1" />
+            </LinearGradientBrush>
+          </Border.Background>
+        </Border>
+        <Border x:Name="CoverBox" IsVisible="{Binding ShowCover}" Width="124" Height="166" Margin="0,0,40,8"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" BorderBrush="Black" BorderThickness="3" Background="#1B2A63"
+                BoxShadow="0 4 16 0 #80000000">
           <Panel>
-            <TextBlock Text="{Binding Initials}" FontSize="44" FontWeight="Bold" Classes="dim"
+            <TextBlock Text="{Binding Initials}" FontSize="32" FontWeight="Bold" Classes="dim"
                        HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
             <Image Source="{Binding Cover}" Stretch="UniformToFill" />
           </Panel>
         </Border>
-        <StackPanel Spacing="12" VerticalAlignment="Bottom">
+      </Panel>
+
+      <StackPanel x:Name="Body" Margin="40,-110,40,24" Spacing="18">
+        <StackPanel Spacing="14">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="★" FontSize="22" Foreground="#FFD166" VerticalAlignment="Center" IsVisible="{Binding IsFavorite}" />
-            <TextBlock Text="{Binding Name}" FontSize="30" FontWeight="Bold" TextWrapping="Wrap" MaxWidth="900" />
+            <TextBlock x:Name="TitleText" Text="{Binding Name}" FontSize="28" TextWrapping="Wrap" MaxWidth="900" />
           </StackPanel>
-          <TextBlock Classes="dim" FontSize="14">
-            <Run Text="{Binding ReleaseYearText}" /><Run Text="  " /><Run Text="{Binding GenresText}" />
-          </TextBlock>
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <Button Classes="play" Content="{Binding PrimaryActionText}" MinWidth="150" FontSize="16"
+            <Button Classes="play dbtn" Content="{Binding PrimaryActionText}" FontSize="15"
                     Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.PlayCommand}" />
-            <Button Content="{Binding StopText}" IsVisible="{Binding CanStopTracking}" VerticalAlignment="Stretch"
+            <Button Classes="dbtn" Content="{Binding StopText}" IsVisible="{Binding CanStopTracking}"
                     ToolTip.Tip="Stop waiting for the game or for its launcher, or stop recording play time. Nothing is closed or cancelled."
                     Command="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.CancelLaunchCommand}" />
-            <Button Content="More ▾" VerticalAlignment="Stretch" Click="OnMore" x:Name="MoreButton" />
+            <Button Classes="dbtn" Content="More" FontSize="15" Click="OnMore" x:Name="MoreButton" />
           </StackPanel>
-          <TextBlock Text="{Binding StateText}" Classes="dim" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding StateText}" Classes="dim" TextWrapping="Wrap" IsVisible="{Binding IsBusy}" />
         </StackPanel>
-      </DockPanel>
 
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="32" x:Name="InfoGrid">
-        <StackPanel Spacing="6">
-          <TextBlock Text="Game details" Classes="section" Margin="0,0,0,4" />
-          <ItemsControl ItemsSource="{Binding DetailRows}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:DetailRow">
-                <Grid ColumnDefinitions="130,*" Margin="0,0,0,6">
-                  <TextBlock Text="{Binding Label}" Classes="label" VerticalAlignment="Top" Margin="0,1,0,0" />
-                  <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <StackPanel Spacing="6" IsVisible="{Binding ShowLinks}" Margin="0,8,0,0">
-            <TextBlock Text="Links" Classes="section" />
-            <ItemsControl ItemsSource="{Binding Links}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
+        <Grid ColumnDefinitions="300,*" ColumnSpacing="12" x:Name="InfoGrid">
+          <StackPanel>
+            <Border Classes="underline"><TextBlock Text="Details" Classes="header" /></Border>
+            <ItemsControl ItemsSource="{Binding DetailRows}">
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="models:Link">
-                  <Button Content="{Binding Name}" Margin="0,0,8,8" Padding="10,4" FontSize="13" Click="OnLink" ToolTip.Tip="{Binding Url}" />
+                <DataTemplate x:DataType="vm:DetailRow">
+                  <Grid ColumnDefinitions="122,*" Margin="0,0,0,6">
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Top" Margin="0,1,0,0" />
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Values}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DetailValue">
+                          <Panel>
+                            <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding IsText}" Margin="0,1" />
+                            <Button Classes="valuelink" IsVisible="{Binding IsLink}" Click="OnValue" ToolTip.Tip="{Binding Url}">
+                              <TextBlock Text="{Binding Text}" />
+                            </Button>
+                          </Panel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-        </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="6" x:Name="DescriptionPanel" IsVisible="{Binding ShowDescription}">
-          <TextBlock Text="Description" Classes="section" Margin="0,0,0,4" />
-          <SelectableTextBlock Text="{Binding DescriptionText}" TextWrapping="Wrap" LineHeight="21" />
-        </StackPanel>
-      </Grid>
+          <StackPanel Grid.Column="1" x:Name="DescriptionPanel" IsVisible="{Binding ShowDescription}">
+            <Border Classes="underline"><TextBlock Text="Description" Classes="header" /></Border>
+            <SelectableTextBlock Text="{Binding DescriptionText}" TextWrapping="Wrap" LineHeight="20" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

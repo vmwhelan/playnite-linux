@@ -162,6 +162,24 @@ namespace Playnite.UI.ViewModels
 
         partial void OnSortDescendingChanged(bool value) => Refresh();
 
+        /// <summary>A details link (genre, developer...): shows only games with that value, as upstream.</summary>
+        public void FilterBy(string group, Guid id)
+        {
+            var option = Filters.Groups.FirstOrDefault(a => a.Title == group)?.Options.FirstOrDefault(a => a.Id == id);
+            if (option == null)
+            {
+                return;
+            }
+
+            var selected = SelectedGame;
+            Filters.Clear();
+            option.IsChecked = true;
+            if (selected != null && Games.Contains(selected))
+            {
+                SelectedGame = selected;
+            }
+        }
+
         partial void OnGroupByChanged(GroupableField value)
         {
             collapsedGroups.Clear();

@@ -616,13 +616,28 @@ namespace Playnite.UI.Snapshots
         Check(library.SelectedGame == first, "up moves back");
 
         model.HandleInput(SDK.Events.ControllerInput.A);
-        Check(model.IsDetailsOpen, "A opens details");
+        Check(model.IsDetailsOpen && model.IsPlayFocused, "A opens details, Play focused");
         Snapshot(window, Path.Combine(outDir, "fullscreen-details.png"));
-        model.HandleInput(SDK.Events.ControllerInput.Start);
-        Check(model.IsGameMenuOpen, "Start opens the game menu");
-        Snapshot(window, Path.Combine(outDir, "fullscreen-game-menu.png"));
+        model.HandleInput(SDK.Events.ControllerInput.DPadRight);
+        Check(model.IsOptionsFocused, "right focuses Game Options");
+        model.HandleInput(SDK.Events.ControllerInput.A);
+        Check(model.IsGameMenuOpen && !model.ListMenuItems.Any(a => a.Title == "Game details"), "A on Game Options opens the game menu");
         model.HandleInput(SDK.Events.ControllerInput.B);
-        Check(model.IsGridActive, "B closes the game menu");
+        Check(model.IsDetailsOpen, "B goes back to details");
+        model.HandleInput(SDK.Events.ControllerInput.RightShoulder);
+        Check(library.SelectedGame != first && model.IsPlayFocused, "RB shows the next game");
+        model.HandleInput(SDK.Events.ControllerInput.LeftShoulder);
+        model.HandleInput(SDK.Events.ControllerInput.B);
+        Check(model.IsGridActive && library.SelectedGame == first, "B closes details");
+        model.HandleInput(SDK.Events.ControllerInput.Start);
+        Check(model.IsGameMenuOpen && model.ListMenuItems.Any(a => a.Title == "Remove"), "Start opens the game menu");
+        Snapshot(window, Path.Combine(outDir, "fullscreen-game-menu.png"));
+        model.SelectedMenuItem = model.ListMenuItems.First(a => a.Title == "Remove");
+        model.HandleInput(SDK.Events.ControllerInput.A);
+        Check(model.IsGameMenuOpen && model.SelectedMenuItem?.Title == "Cancel", "Remove asks first, Cancel selected");
+        var countBefore = library.Games.Count;
+        model.HandleInput(SDK.Events.ControllerInput.A);
+        Check(model.IsGridActive && library.Games.Count == countBefore, "Cancel keeps the game");
 
         model.HandleInput(SDK.Events.ControllerInput.Back);
         Check(model.IsMenuOpen, "Back (View) opens the main menu");
@@ -659,7 +674,7 @@ namespace Playnite.UI.Snapshots
         Check(model.IsFiltersOpen && model.SelectedFilterItem?.Label == "Platform", "B goes back to the sidebar");
         var sortRow = model.FilterItems.OfType<PickMenuItem>().First(a => a.Label == "Sort By");
         model.SelectedFilterItem = sortRow;
-        model.HandleInput(SDK.Events.ControllerInput.DPadRight);
+        model.HandleInput(SDK.Events.ControllerInput.A);
         Check(library.Sort != LibrarySort.Name && library.SortDescending, "Sort By changes the sort");
         model.HandleInput(SDK.Events.ControllerInput.DPadLeft);
         Check(library.Sort == LibrarySort.Name && !library.SortDescending, "and back to Name, ascending");
@@ -667,18 +682,28 @@ namespace Playnite.UI.Snapshots
         model.HandleInput(SDK.Events.ControllerInput.A);
         Check(!library.Filters.Installed && !platformFilter.IsActive, "Clear clears filters");
         Snapshot(window, Path.Combine(outDir, "fullscreen-filters.png"));
+        model.HandleInput(SDK.Events.ControllerInput.DPadRight);
+        Check(model.IsGridActive && model.IsFilterPanelOpen, "right moves to the grid, sidebar stays open");
+        var firstTile = library.SelectedGame;
+        model.HandleInput(SDK.Events.ControllerInput.DPadRight);
+        Check(library.SelectedGame != firstTile && model.IsGridActive, "right moves along the grid");
+        Snapshot(window, Path.Combine(outDir, "fullscreen-filters-grid.png"));
+        model.HandleInput(SDK.Events.ControllerInput.DPadLeft);
+        Check(library.SelectedGame == firstTile && model.IsGridActive, "left moves back along the grid");
+        model.HandleInput(SDK.Events.ControllerInput.DPadLeft);
+        Check(model.IsFiltersOpen && model.SelectedFilterItem?.Label == "Clear", "left from the first column returns to the sidebar");
         model.HandleInput(SDK.Events.ControllerInput.B);
-        Check(model.IsGridActive, "B closes filters");
+        Check(model.IsGridActive && !model.IsFilterPanelOpen, "B closes filters");
 
         model.HandleInput(SDK.Events.ControllerInput.LeftStick);
         Check(model.IsFiltersOpen && model.SelectedFilterItem?.Label == "Filter presets", "left stick opens filter presets");
-        model.HandleInput(SDK.Events.ControllerInput.DPadRight);
+        model.HandleInput(SDK.Events.ControllerInput.A);
         Pump(50);
         Check(model.SelectedPreset?.Name == "Favorites", "preset picker changes the preset");
         model.HandleInput(SDK.Events.ControllerInput.DPadLeft);
         Pump(50);
         model.HandleInput(SDK.Events.ControllerInput.RightStick);
-        Check(model.IsGridActive && model.SelectedPreset?.Name == "All", "right stick closes filters");
+        Check(model.IsGridActive && !model.IsFilterPanelOpen && model.SelectedPreset?.Name == "All", "right stick closes filters");
 
         model.HandleInput(SDK.Events.ControllerInput.Y);
         Check(model.IsSearchOpen, "Y opens search");
@@ -696,6 +721,11 @@ namespace Playnite.UI.Snapshots
         Snapshot(window, Path.Combine(outDir, "fullscreen-settings.png"));
         model.HandleInput(SDK.Events.ControllerInput.B);
         Check(model.IsGridActive, "B closes settings");
+
+        var genreOption = library.Filters.Groups.First(g => g.Title == "Genre").Options.First();
+        library.FilterBy("Genre", genreOption.Id);
+        Check(library.Games.Count == genreOption.Count && library.Games.All(g => g.Game.GenreIds.Contains(genreOption.Id)), "a details link filters by its value");
+        library.Filters.Clear();
 
         if (ok)
         {

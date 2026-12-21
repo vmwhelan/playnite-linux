@@ -76,6 +76,7 @@ namespace Playnite.UI.Views
             model.TileWidth = tileWidth;
             model.TileHeight = rowHeight;
             model.Columns = columns;
+            model.DetailsCoverHeight = Math.Floor(Bounds.Height * 0.4);
             model.GridPadding = new Thickness(side, Math.Floor(rowHeight / 4), 0, Math.Floor(rowHeight / 4));
         }
 

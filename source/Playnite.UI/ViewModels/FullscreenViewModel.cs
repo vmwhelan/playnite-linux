@@ -13,7 +13,10 @@ using RelayCommand = CommunityToolkit.Mvvm.Input.RelayCommand;
 
 namespace Playnite.UI.ViewModels
 {
-    public record FullscreenMenuItem(string Title, IRelayCommand Command);
+    public record FullscreenMenuItem(string Title, IRelayCommand Command, string Icon = null)
+    {
+        public bool HasIcon => !Icon.IsNullOrEmpty();
+    }
 
     public static class FullscreenConverters
     {
@@ -123,18 +126,34 @@ namespace Playnite.UI.ViewModels
         [ObservableProperty]
         private Avalonia.Thickness gridPadding;
 
-        public string FilterHint => $"{ConfirmGlyph}  Select      ◀ ▶  Change      {BackGlyph}  Back";
+        /// <summary>Cover size on the details screen, set by the view (40% of the window height, cover-shaped).</summary>
+        [ObservableProperty]
+        private double detailsCoverHeight = 360;
+
+        public double DetailsCoverWidth => Math.Round(DetailsCoverHeight * CoverAspect);
+
+        partial void OnDetailsCoverHeightChanged(double value) => OnPropertyChanged(nameof(DetailsCoverWidth));
+
+        public string FilterHint => $"{ConfirmGlyph}  Select      ▶  Games      {BackGlyph}  Back";
 
         public bool IsDetailsOpen => Overlay == FullscreenOverlay.Details;
         public bool IsGameMenuOpen => Overlay == FullscreenOverlay.GameMenu;
         public bool IsMenuOpen => Overlay == FullscreenOverlay.MainMenu;
+        /// <summary>The filter sidebar has focus.</summary>
         public bool IsFiltersOpen => Overlay == FullscreenOverlay.Filters;
+
+        /// <summary>
+        /// The filter sidebar is shown. As upstream, it stays open while right moves focus to the
+        /// grid, and left from the first column comes back to it.
+        /// </summary>
+        [ObservableProperty]
+        private bool isFilterPanelOpen;
         public bool IsSearchOpen => Overlay == FullscreenOverlay.Search;
         public bool IsSettingsOpen => Overlay == FullscreenOverlay.Settings;
         public bool IsListMenuOpen => IsGameMenuOpen || IsMenuOpen;
         public bool IsChoiceListOpen => IsSettingsOpen;
         public bool IsGridActive => Overlay == FullscreenOverlay.None;
-        public string ListMenuTitle => IsGameMenuOpen ? Library.SelectedGame?.Name ?? "Game" : "Menu";
+        public string ListMenuTitle => IsGameMenuOpen ? ListMenuHeader ?? Library.SelectedGame?.Name : "Menu";
         public string ChoiceListTitle => "Settings";
 
         /// <summary>Asks the view to scroll the game details text (+1 down, -1 up).</summary>
@@ -244,8 +263,33 @@ namespace Playnite.UI.ViewModels
             FilterItems = BuildFilterMenu();
             SelectedFilterItem = focusPresets ? FilterItems.Last() : FilterItems[0];
             Overlay = FullscreenOverlay.Filters;
+            IsFilterPanelOpen = true;
             OnPropertyChanged(nameof(IsChoiceListOpen));
             OnPropertyChanged(nameof(ChoiceListTitle));
+        }
+
+        public void CloseFilters()
+        {
+            IsFilterPanelOpen = false;
+            if (IsFiltersOpen)
+            {
+                CloseOverlay();
+            }
+
+            Library.SelectedGame ??= Library.Games.FirstOrDefault();
+        }
+
+        /// <summary>Moves focus from the sidebar to the grid, leaving the sidebar open.</summary>
+        private void FocusGridFromFilters()
+        {
+            CloseOverlay();
+            Library.SelectedGame ??= Library.Games.FirstOrDefault();
+        }
+
+        /// <summary>Moves focus back to the open sidebar (where it was).</summary>
+        private void FocusFilters()
+        {
+            Overlay = FullscreenOverlay.Filters;
         }
 
         private IReadOnlyList<FilterMenuItem> BuildFilterMenu()
@@ -321,8 +365,11 @@ namespace Playnite.UI.ViewModels
                     SelectedFilterItem = items[Math.Min(items.Count - 1, index + 1)];
                     return true;
                 case ControllerInput.DPadLeft:
+                    // Pickers step back; A steps forward. Elsewhere left does nothing.
+                    SelectedFilterItem?.Step(-1);
+                    return true;
                 case ControllerInput.DPadRight:
-                    SelectedFilterItem?.Step(input == ControllerInput.DPadLeft ? -1 : 1);
+                    FocusGridFromFilters();
                     return true;
                 case ControllerInput.A:
                     var children = SelectedFilterItem?.Activate();
@@ -346,8 +393,7 @@ namespace Playnite.UI.ViewModels
                 case ControllerInput.RightStick:
                 case ControllerInput.Start:
                 case ControllerInput.Guide:
-                    CloseOverlay();
-                    Library.SelectedGame ??= Library.Games.FirstOrDefault();
+                    CloseFilters();
                     return true;
             }
 
@@ -358,8 +404,26 @@ namespace Playnite.UI.ViewModels
         {
             ListMenuItems = MenuItems;
             SelectedMenuItem = MenuItems[0];
+            IsMenuPopup = false;
             Overlay = FullscreenOverlay.MainMenu;
         }
+
+        /// <summary>Where B goes back to from the game menu (the grid or the details screen).</summary>
+        private FullscreenOverlay menuReturn;
+
+        /// <summary>The game menu is a popup by the game (upstream), the main menu a side panel.</summary>
+        [ObservableProperty]
+        private bool isMenuPopup;
+
+        // Icons for menu rows (geometry, 24×24).
+        private const string IconPlay = "M7,4 L20,12 L7,20 Z";
+        private const string IconStop = "M6,6 H18 V18 H6 Z";
+        private const string IconStar = "M12,2 L15,9 L22,9.5 L16.5,14 L18.5,21 L12,17 L5.5,21 L7.5,14 L2,9.5 L9,9 Z";
+        private const string IconEye = "M12,5 C6,5 2,12 2,12 C2,12 6,19 12,19 C18,19 22,12 22,12 C22,12 18,5 12,5 Z M12,9 A3,3 0 1 0 12,15 A3,3 0 1 0 12,9 Z";
+        private const string IconInfo = "M11,10 H13 V18 H11 Z M11,6 H13 V8 H11 Z";
+        private const string IconDownload = "M11,3 H13 V13 L16.5,9.5 L18,11 L12,17 L6,11 L7.5,9.5 L11,13 Z M5,19 H19 V21 H5 Z";
+        private const string IconRemove = "M6,4.5 L12,10.5 L18,4.5 L19.5,6 L13.5,12 L19.5,18 L18,19.5 L12,13.5 L6,19.5 L4.5,18 L10.5,12 L4.5,6 Z";
+        private const string IconTrash = "M9,3 H15 V5 H20 V7 H4 V5 H9 Z M6,8 H18 L17,21 H7 Z";
 
         public void OpenGameMenu()
         {
@@ -369,43 +433,96 @@ namespace Playnite.UI.ViewModels
                 return;
             }
 
+            // Upstream's game menu: play/install, favorite, hide, ..., remove, uninstall.
             var items = new List<FullscreenMenuItem>();
             if (Library.CanPlaySelected)
             {
-                items.Add(new(game.PrimaryActionText, new RelayCommand(() => Library.PlayCommand.Execute(null))));
+                items.Add(new(game.PrimaryActionText, new RelayCommand(() => Library.PlayCommand.Execute(null)), game.IsInstalled ? IconPlay : IconDownload));
             }
 
             if (game.CanStopTracking)
             {
-                items.Add(new(game.StopText, new RelayCommand(() => Library.CancelLaunchCommand.Execute(null))));
+                items.Add(new(game.StopText, new RelayCommand(() => Library.CancelLaunchCommand.Execute(null)), IconStop));
             }
 
-            items.Add(new("Game details", new RelayCommand(OpenDetails)));
-            items.Add(new(game.FavoriteMenuText, new RelayCommand(() => Library.SetFavorite(game, !game.IsFavorite))));
-            items.Add(new(game.HiddenMenuText, new RelayCommand(() => Library.SetHidden(game, !game.IsHidden))));
+            if (Overlay != FullscreenOverlay.Details)
+            {
+                items.Add(new("Game details", new RelayCommand(OpenDetails), IconInfo));
+            }
+
+            items.Add(new(game.IsFavorite ? "Remove from Favorites" : "Add to Favorites", new RelayCommand(() => Library.SetFavorite(game, !game.IsFavorite)), IconStar));
+            items.Add(new(game.IsHidden ? "Unhide this game" : "Hide this game", new RelayCommand(() => Library.SetHidden(game, !game.IsHidden)), IconEye));
             if (Library.Metadata != null && !Library.IsDownloadingMetadata)
             {
-                items.Add(new("Download metadata", new RelayCommand(() => _ = Library.DownloadMetadataForGame(game))));
+                items.Add(new("Download metadata", new RelayCommand(() => _ = Library.DownloadMetadataForGame(game)), IconDownload));
             }
 
+            items.Add(new("Remove", new RelayCommand(() => ConfirmRemove(game)), IconRemove));
             if (Library.CanUninstallSelected)
             {
-                items.Add(new("Uninstall", new RelayCommand(() => Library.UninstallCommand.Execute(null))));
+                items.Add(new("Uninstall", new RelayCommand(() => Library.UninstallCommand.Execute(null)), IconTrash));
             }
 
+            menuReturn = Overlay == FullscreenOverlay.Details ? FullscreenOverlay.Details : FullscreenOverlay.None;
             ListMenuItems = items;
             SelectedMenuItem = items[0];
+            IsMenuPopup = true;
+            ListMenuHeader = game.Name;
             Overlay = FullscreenOverlay.GameMenu;
         }
+
+        /// <summary>Upstream asks before removing; library games can also be kept out of later imports.</summary>
+        private void ConfirmRemove(GameViewModel game)
+        {
+            var items = new List<FullscreenMenuItem>();
+            if (game.IsLibraryGame)
+            {
+                items.Add(new("Remove and keep out of imports", new RelayCommand(() => RemoveGame(game, true)), IconRemove));
+            }
+
+            items.Add(new("Remove", new RelayCommand(() => RemoveGame(game, false)), IconRemove));
+            items.Add(new("Cancel", new RelayCommand(() => { })));
+            ListMenuItems = items;
+            SelectedMenuItem = items.Last(); // the safe choice
+            IsMenuPopup = true;
+            ListMenuHeader = game.IsLibraryGame
+                ? $"Remove {game.Name}? It stays installed in {game.Source}."
+                : $"Remove {game.Name}? Its files on disk are not touched.";
+            Overlay = FullscreenOverlay.GameMenu;
+        }
+
+        private void RemoveGame(GameViewModel game, bool excludeFromImport)
+        {
+            var index = Library.Games.IndexOf(game);
+            Library.RemoveGame(game, excludeFromImport);
+            menuReturn = FullscreenOverlay.None;
+            if (Library.Games.Count > 0)
+            {
+                Library.SelectedGame = Library.Games[Math.Clamp(index, 0, Library.Games.Count - 1)];
+            }
+        }
+
+        /// <summary>Title of the game menu popup (the game, or a question).</summary>
+        [ObservableProperty]
+        private string listMenuHeader;
 
         public void OpenDetails()
         {
             if (Library.SelectedGame != null)
             {
                 Library.SelectedGame.EnsureBackground();
+                DetailsButton = 0;
                 Overlay = FullscreenOverlay.Details;
             }
         }
+
+        /// <summary>Focused details button: 0 Play, 1 Game Options (left/right moves, as upstream).</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsPlayFocused), nameof(IsOptionsFocused))]
+        private int detailsButton;
+
+        public bool IsPlayFocused => DetailsButton == 0;
+        public bool IsOptionsFocused => DetailsButton == 1;
 
         public void OpenSearch()
         {
@@ -463,6 +580,25 @@ namespace Playnite.UI.ViewModels
                     return HandleSearch(input);
                 case FullscreenOverlay.Details:
                     return HandleDetails(input);
+            }
+
+            if (IsFilterPanelOpen)
+            {
+                switch (input)
+                {
+                    case ControllerInput.DPadLeft when Library.Games.IndexOf(Library.SelectedGame) % Math.Max(1, Columns) == 0:
+                    case ControllerInput.DPadLeft when Library.SelectedGame == null:
+                        FocusFilters();
+                        return true;
+                    case ControllerInput.RightStick:
+                    case ControllerInput.B:
+                        CloseFilters();
+                        return true;
+                    case ControllerInput.LeftStick:
+                        FocusFilters();
+                        SelectedFilterItem = FilterItems.LastOrDefault();
+                        return true;
+                }
             }
 
             var page = Columns * Rows;
@@ -536,6 +672,17 @@ namespace Playnite.UI.ViewModels
             return false;
         }
 
+        private void CloseListMenu()
+        {
+            var back = IsGameMenuOpen ? menuReturn : FullscreenOverlay.None;
+            menuReturn = FullscreenOverlay.None;
+            CloseOverlay();
+            if (back == FullscreenOverlay.Details && Library.SelectedGame != null)
+            {
+                Overlay = FullscreenOverlay.Details;
+            }
+        }
+
         private bool HandleListMenu(ControllerInput input)
         {
             var items = ListMenuItems;
@@ -550,7 +697,7 @@ namespace Playnite.UI.ViewModels
                     return true;
                 case ControllerInput.A:
                     var item = SelectedMenuItem;
-                    CloseOverlay();
+                    CloseListMenu();
                     if (item?.Command.CanExecute(null) == true)
                     {
                         item.Command.Execute(null);
@@ -561,7 +708,7 @@ namespace Playnite.UI.ViewModels
                 case ControllerInput.Start:
                 case ControllerInput.Back:
                 case ControllerInput.Guide:
-                    CloseOverlay();
+                    CloseListMenu();
                     return true;
             }
 
@@ -646,6 +793,9 @@ namespace Playnite.UI.ViewModels
         {
             switch (input)
             {
+                case ControllerInput.A when IsOptionsFocused:
+                    OpenGameMenu();
+                    return true;
                 case ControllerInput.X:
                 case ControllerInput.A:
                     if (Library.SelectedGame?.CanStopTracking == true)
@@ -668,14 +818,20 @@ namespace Playnite.UI.ViewModels
                     ScrollDetailsRequested?.Invoke(1);
                     return true;
                 case ControllerInput.DPadLeft:
+                    DetailsButton = 0;
+                    return true;
+                case ControllerInput.DPadRight:
+                    DetailsButton = 1;
+                    return true;
                 case ControllerInput.LeftShoulder:
                     Library.MoveSelection(-1);
                     Library.SelectedGame?.EnsureBackground();
+                    DetailsButton = 0;
                     return true;
-                case ControllerInput.DPadRight:
                 case ControllerInput.RightShoulder:
                     Library.MoveSelection(1);
                     Library.SelectedGame?.EnsureBackground();
+                    DetailsButton = 0;
                     return true;
                 case ControllerInput.B:
                 case ControllerInput.Guide:

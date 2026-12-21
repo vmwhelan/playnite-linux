@@ -14,7 +14,20 @@ using ObservableObject = CommunityToolkit.Mvvm.ComponentModel.ObservableObject;
 namespace Playnite.UI.ViewModels
 {
     /// <summary>One "label: value" line of the game overview.</summary>
-    public record DetailRow(string Label, string Value);
+    /// <summary>
+    /// One value of a details line. Like upstream, values are links: a library, genre, company...
+    /// filters the library by it, the install folder opens, a web link opens.
+    /// </summary>
+    public record DetailValue(string Text, string FilterGroup = null, System.Guid FilterId = default, string Url = null, string Folder = null)
+    {
+        public bool IsLink => FilterGroup != null || Url != null || Folder != null;
+        public bool IsText => !IsLink;
+    }
+
+    public record DetailRow(string Label, System.Collections.Generic.IReadOnlyList<DetailValue> Values)
+    {
+        public string Value => string.Join(", ", Values.Select(a => a.Text));
+    }
 
     public partial class GameViewModel : ObservableObject
     {
@@ -115,40 +128,64 @@ namespace Playnite.UI.ViewModels
             {
                 var rows = new System.Collections.Generic.List<DetailRow>();
                 var V = Visibility;
-                void Add(bool visible, string label, string value)
+                void Add(bool visible, string label, params DetailValue[] values)
                 {
-                    if (visible && !value.IsNullOrWhiteSpace())
+                    var list = values.Where(a => a != null && !a.Text.IsNullOrWhiteSpace()).ToList();
+                    if (visible && list.Count > 0)
                     {
-                        rows.Add(new DetailRow(label, value));
+                        rows.Add(new DetailRow(label, list));
                     }
                 }
 
-                Add(V.PlayTime, "Time played", Game.Playtime > 0 ? PlaytimeText : null);
-                Add(V.LastPlayed, "Last played", Game.LastActivity?.ToString("d"));
-                Add(V.PlayTime, "Play count", Game.PlayCount > 0 ? Game.PlayCount.ToString() : null);
-                Add(V.CompletionStatus, "Completion", Game.CompletionStatus?.Name);
-                Add(V.Library, "Library", Source);
-                Add(V.Platform, "Platform", Platforms);
-                Add(V.Genres, "Genre", GenresText);
-                Add(V.Developers, "Developer", Join(Game.Developers));
-                Add(V.Publishers, "Publisher", Join(Game.Publishers));
-                Add(V.ReleaseDate, "Release date", Game.ReleaseDate?.ToString());
-                Add(V.Categories, "Category", Join(Game.Categories));
-                Add(V.Features, "Features", Join(Game.Features));
-                Add(V.Tags, "Tags", Join(Game.Tags));
-                Add(V.Series, "Series", Join(Game.Series));
-                Add(V.AgeRating, "Age rating", Join(Game.AgeRatings));
-                Add(V.Region, "Region", Join(Game.Regions));
-                Add(V.Version, "Version", Game.Version);
-                Add(V.CriticScore, "Critic score", Game.CriticScore?.ToString());
-                Add(V.CommunityScore, "Community score", Game.CommunityScore?.ToString());
-                Add(V.UserScore, "User score", Game.UserScore?.ToString());
-                Add(V.InstallDirectory, "Install folder", Game.IsInstalled ? Game.InstallDirectory : null);
-                Add(V.InstallSize, "Install size", InstallSizeText);
-                Add(V.Added, "Added", AddedText);
+                DetailValue Text(string text) => text.IsNullOrWhiteSpace() ? null : new DetailValue(text);
+                DetailValue[] Items<T>(string group, System.Collections.Generic.IEnumerable<T> items) where T : DatabaseObject =>
+                    items?.Where(a => a != null).Select(a => new DetailValue(a.Name, group, a.Id)).ToArray() ?? System.Array.Empty<DetailValue>();
+
+                Add(V.PlayTime, "Time Played", Text(Game.Playtime > 0 ? PlaytimeText : "Not Played"));
+                Add(V.LastPlayed, "Recent Activity", Text(RecentActivityText));
+                Add(V.PlayTime, "Play Count", Text(Game.PlayCount > 0 ? Game.PlayCount.ToString() : null));
+                Add(V.InstallDirectory, "Installation Folder",
+                    Game.IsInstalled && !Game.InstallDirectory.IsNullOrWhiteSpace() ? new DetailValue(Game.InstallDirectory, Folder: Game.InstallDirectory) : null);
+                Add(V.InstallSize, "Install Size", Text(InstallSizeText));
+                Add(V.CompletionStatus, "Completion Status", Game.CompletionStatus == null ? null : new DetailValue(Game.CompletionStatus.Name, "Completion", Game.CompletionStatus.Id));
+                Add(V.Library, "Library", Game.Source == null ? null : new DetailValue(Game.Source.Name, "Library", Game.Source.Id));
+                Add(V.Platform, "Platform", Items("Platform", Game.Platforms));
+                Add(V.Genres, "Genre", Items("Genre", Game.Genres));
+                Add(V.Developers, "Developer", Items("Developer", Game.Developers));
+                Add(V.Publishers, "Publisher", Items("Publisher", Game.Publishers));
+                Add(V.ReleaseDate, "Release Date", Text(ReleaseDateText));
+                Add(V.Categories, "Category", Items("Category", Game.Categories));
+                Add(V.Features, "Features", Items("Features", Game.Features));
+                Add(V.Tags, "Tags", Items("Tags", Game.Tags));
+                Add(V.Series, "Series", Items<Series>(null, Game.Series).Select(a => new DetailValue(a.Text)).ToArray());
+                Add(V.AgeRating, "Age Rating", Items<AgeRating>(null, Game.AgeRatings).Select(a => new DetailValue(a.Text)).ToArray());
+                Add(V.Region, "Region", Items<Region>(null, Game.Regions).Select(a => new DetailValue(a.Text)).ToArray());
+                Add(V.Version, "Version", Text(Game.Version));
+                Add(V.CriticScore, "Critic Score", Text(Game.CriticScore?.ToString()));
+                Add(V.CommunityScore, "Community Score", Text(Game.CommunityScore?.ToString()));
+                Add(V.UserScore, "User Score", Text(Game.UserScore?.ToString()));
+                Add(V.Added, "Added", Text(AddedText));
+                Add(V.Links, "Links", Links.Select(a => new DetailValue(a.Name.IsNullOrWhiteSpace() ? a.Url : a.Name, Url: a.Url)).ToArray());
                 return rows;
             }
         }
+
+        /// <summary>Upstream's "Recent Activity": Today, Yesterday, or the date.</summary>
+        public string RecentActivityText
+        {
+            get
+            {
+                if (Game.LastActivity is not System.DateTime last)
+                {
+                    return "Never";
+                }
+
+                var days = (System.DateTime.Today - last.Date).TotalDays;
+                return days <= 0 ? "Today" : days == 1 ? "Yesterday" : last.ToString("d");
+            }
+        }
+
+        public string ReleaseDateText => Game.ReleaseDate?.ToString() ?? string.Empty;
 
         private static string Join<T>(System.Collections.Generic.IEnumerable<T> items) where T : DatabaseObject =>
             items == null ? string.Empty : string.Join(", ", items.Where(a => a != null).Select(a => a.Name));
