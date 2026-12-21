@@ -42,9 +42,9 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel>
       <!-- Banner: the background scales with the width; title, buttons and cover sit on its lower edge -->
-      <Panel x:Name="Banner">
-        <Image x:Name="BannerImage" Source="{Binding Background}" Stretch="UniformToFill" VerticalAlignment="Center" IsVisible="{Binding ShowBackground}" />
-        <Border x:Name="BannerShade">
+      <Panel x:Name="Banner" ClipToBounds="True">
+        <Image x:Name="BannerImage" Source="{Binding Background}" Stretch="UniformToFill" VerticalAlignment="Top" IsVisible="{Binding ShowBackground}" />
+        <Border x:Name="BannerShade" VerticalAlignment="Top">
           <Border.Background>
             <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
               <GradientStop Color="#300D1225" Offset="0" />

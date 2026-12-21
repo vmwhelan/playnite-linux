@@ -58,7 +58,12 @@ namespace Playnite.UI.Views
             BannerShade.IsVisible = !compact;
             CoverBox.IsVisible = !compact && (Game?.ShowCover ?? true);
             var side = compact ? 14 : Math.Clamp(width * 0.035, 16, 40);
-            Banner.MinHeight = compact ? 0 : Math.Clamp(width * 0.42, 200, 560);
+            // The image never sets the banner's height: a tall picture (or a portrait cover used
+            // as the background) is cropped instead of pushing the details down.
+            var bannerHeight = compact ? 0 : Math.Clamp(width * 0.42, 200, 560);
+            Banner.MinHeight = bannerHeight;
+            BannerImage.Height = bannerHeight;
+            BannerShade.Height = bannerHeight;
             Header.Margin = compact ? new Thickness(side, 16, side, 0) : new Thickness(side, 90, side, 0);
             Body.Margin = new Thickness(side, compact ? 16 : 18, side, 24);
             TitleText.FontSize = compact ? 22 : Math.Clamp(width * 0.024, 22, 30);

@@ -49,6 +49,19 @@ namespace Playnite.UI.ViewModels
 
         public bool IsLibraryVisible => !IsStatisticsVisible;
 
+        /// <summary>Width of the Details view's game list (kept in the settings).</summary>
+        public double DetailsListWidth
+        {
+            get => Math.Clamp(settings?.Linux.DetailsListWidth ?? 300, 160, 900);
+            set
+            {
+                if (settings != null)
+                {
+                    settings.Linux.DetailsListWidth = Math.Round(Math.Clamp(value, 160, 900));
+                }
+            }
+        }
+
         private StatisticsViewModel statistics;
 
         public StatisticsViewModel Statistics => statistics ??= new StatisticsViewModel(Library);

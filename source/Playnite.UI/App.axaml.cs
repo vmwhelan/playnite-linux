@@ -78,6 +78,16 @@ namespace Playnite.UI
                     }
                 }
 
+                if (Program.Instance != null)
+                {
+                    Program.Instance.RequestReceived += request => Dispatcher.UIThread.Post(() => OnOtherStart(request));
+                }
+
+                if (StartupOptions.Current.StartGameId is Guid startId)
+                {
+                    Dispatcher.UIThread.Post(() => StartGame(startId), DispatcherPriority.Background);
+                }
+
                 if (ShouldUpdateLibraryOnStartup(session.AppSettings))
                 {
                     session.AppSettings.LastLibraryUpdateCheck = DateTime.Now;
@@ -93,6 +103,44 @@ namespace Playnite.UI
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        /// <summary>A later start of Playnite: show the window, or play the game it was asked to.</summary>
+        private void OnOtherStart(string request)
+        {
+            if (request.StartsWith("start ", StringComparison.Ordinal) && Guid.TryParse(request.Substring(6), out var id))
+            {
+                StartGame(id);
+                return;
+            }
+
+            if (currentWindow != null)
+            {
+                if (currentWindow.WindowState == WindowState.Minimized)
+                {
+                    currentWindow.WindowState = WindowState.Normal;
+                }
+
+                currentWindow.Show();
+                currentWindow.Activate();
+            }
+        }
+
+        /// <summary>Plays a game by id (desktop shortcuts), as upstream's "--start".</summary>
+        private void StartGame(Guid id)
+        {
+            var game = library?.AllGames.FirstOrDefault(a => a.Id == id);
+            if (game == null)
+            {
+                Playnite.SDK.LogManager.GetLogger().Warn($"--start: no game with id {id}.");
+                return;
+            }
+
+            library.Reveal(game);
+            if (library.PlayCommand.CanExecute(null))
+            {
+                library.PlayCommand.Execute(null);
+            }
         }
 
         private static bool ShouldUpdateLibraryOnStartup(PlayniteSettings settings)

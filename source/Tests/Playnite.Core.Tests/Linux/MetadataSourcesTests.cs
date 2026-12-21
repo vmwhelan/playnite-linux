@@ -90,7 +90,7 @@ namespace Playnite.Tests.Linux
             Assert.IsFalse(new IgdbMetadata(() => null, () => "x").IsReady);
         }
 
-        private const string LaunchBoxXml = @"<?xml version=""1.0"" standalone=""yes""?>
+        internal const string LaunchBoxXml = @"<?xml version=""1.0"" standalone=""yes""?>
 <LaunchBox>
   <Platform><Name>Windows</Name></Platform>
   <Game>

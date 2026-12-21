@@ -1,3 +1,6 @@
+using Avalonia.Layout;
+using Avalonia.Media;
+using Playnite.Common;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -121,6 +124,7 @@ namespace Playnite.UI.Views
                     e.Handled = true;
                     break;
                 case Key.F2:
+                case Key.F3: // upstream's Edit key
                     Edit(Model?.Library.SelectedGame);
                     e.Handled = true;
                     break;
@@ -158,21 +162,35 @@ namespace Playnite.UI.Views
 
             library.SelectedGame = game;
             var items = new System.Collections.Generic.List<Control>();
-            MenuItem Item(string header, Action action, string gesture = null)
+            Control Icon(string glyph, IBrush brush = null) => glyph == null ? null : new TextBlock
             {
-                var item = new MenuItem { Header = header };
+                Text = glyph,
+                FontFamily = (FontFamily)this.FindResource("IcoFont"),
+                FontSize = 15,
+                Foreground = brush,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            MenuItem Item(string header, Action action, string glyph = null, string gesture = null, IBrush iconBrush = null)
+            {
+                var item = new MenuItem { Header = header, Icon = Icon(glyph, iconBrush) };
                 if (gesture != null)
                 {
                     item.InputGesture = KeyGesture.Parse(gesture);
                 }
 
-                item.Click += (_, _) => action();
+                if (action != null)
+                {
+                    item.Click += (_, _) => action();
+                }
+
                 return item;
             }
 
+            // Upstream's game menu: play, links and files, then the library actions.
             if (library.CanPlaySelected)
             {
-                items.Add(Item(game.PrimaryActionText, () => library.PlayCommand.Execute(null), "Enter"));
+                items.Add(Item(game.PrimaryActionText, () => library.PlayCommand.Execute(null), game.IsInstalled ? "\uec74" : "\uef08", "Enter"));
             }
 
             if (game.CanStopTracking)
@@ -180,23 +198,71 @@ namespace Playnite.UI.Views
                 items.Add(Item(game.StopText, () => library.CancelLaunchCommand.Execute(null)));
             }
 
+            if (game.Links.Count > 0)
+            {
+                var links = Item("Links", null, "\uef71");
+                foreach (var link in game.Links)
+                {
+                    var url = link.Url;
+                    links.Items.Add(Item(link.Name.IsNullOrWhiteSpace() ? url : link.Name, () => ProcessStarter.StartUrl(url)));
+                }
+
+                items.Add(links);
+            }
+
             items.Add(new Separator());
-            items.Add(Item(game.FavoriteMenuText, () => library.SetFavorite(game, !game.IsFavorite)));
-            items.Add(Item(game.HiddenMenuText, () => library.SetHidden(game, !game.IsHidden)));
-            items.Add(Item("Edit…", () => Edit(game), "F2"));
+            if (game.IsInstalled && !game.Game.InstallDirectory.IsNullOrWhiteSpace())
+            {
+                var folder = game.Game.InstallDirectory;
+                items.Add(Item("Open Installation Location", () => ProcessStarter.StartUrl(folder), "\uec5b"));
+            }
+
+            items.Add(Item("Create Desktop Shortcut", () => library.CreateDesktopShortcut(game), "\uef20"));
+            if (game.IsInstalled && !game.Game.InstallDirectory.IsNullOrWhiteSpace())
+            {
+                items.Add(Item("Calculate install size", () => _ = library.CalculateInstallSize(game), "\uef43"));
+            }
+
+            if (!game.Game.Manual.IsNullOrWhiteSpace())
+            {
+                var manual = game.Game.Manual;
+                items.Add(Item("Open Manual", () => ProcessStarter.StartUrl(manual), "\uead1"));
+            }
+
+            items.Add(new Separator());
+            items.Add(Item(game.IsFavorite ? "Remove from Favorites" : "Add to Favorites", () => library.SetFavorite(game, !game.IsFavorite),
+                "\uef25", iconBrush: game.IsFavorite ? null : Brushes.Yellow));
+            items.Add(Item(game.IsHidden ? "Unhide this game" : "Hide this game", () => library.SetHidden(game, !game.IsHidden), game.IsHidden ? "\uef21" : "\uef22"));
+            items.Add(Item("Edit…", () => Edit(game), "\ueded", "F3"));
+            items.Add(Item("Set Category…", () => SetCategories(game)));
+            var statuses = Item("Set Completion Status", null);
+            foreach (var status in library.Database.CompletionStatuses.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                var id = status.Id;
+                var item = Item(status.Name, () => library.SetCompletionStatus(game, game.Game.CompletionStatusId == id ? Guid.Empty : id));
+                item.ToggleType = MenuItemToggleType.Radio;
+                item.IsChecked = game.Game.CompletionStatusId == id;
+                statuses.Items.Add(item);
+            }
+
+            if (statuses.Items.Count > 0)
+            {
+                items.Add(statuses);
+            }
+
             if (library.Metadata != null)
             {
-                var download = Item("Download metadata", () => _ = library.DownloadMetadataForGame(game));
+                var download = Item("Download Metadata", () => _ = library.DownloadMetadataForGame(game), "\uefd1");
                 download.IsEnabled = !library.IsDownloadingMetadata;
                 items.Add(download);
             }
+
             items.Add(new Separator());
+            items.Add(Item("Remove", () => Remove(game), "\uec53", "Delete", Brushes.OrangeRed));
             if (library.CanUninstallGame(game))
             {
-                items.Add(Item("Uninstall…", () => Uninstall(game)));
+                items.Add(Item("Uninstall", () => Uninstall(game)));
             }
-
-            items.Add(Item("Remove…", () => Remove(game), "Delete"));
 
             var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
             foreach (var item in items)
@@ -209,9 +275,51 @@ namespace Playnite.UI.Views
 
         private void OnStopMetadata(object sender, RoutedEventArgs e) => Model?.Library.CancelMetadataDownload();
 
+        /// <summary>Right-click anywhere on the header strip, past the last column too, chooses columns.</summary>
+        private void OnTableHeaderContext(object sender, ContextRequestedEventArgs e)
+        {
+            TableHeader.ShowColumnMenu(sender as Control ?? TableHeader);
+            e.Handled = true;
+        }
+
+        private void OnDetailsSplitterDragged(object sender, Avalonia.Input.VectorEventArgs e)
+        {
+            if (Model != null)
+            {
+                Model.DetailsListWidth = DetailsGrid.ColumnDefinitions[0].ActualWidth;
+                DetailsGrid.ColumnDefinitions[0].Width = new GridLength(Model.DetailsListWidth);
+            }
+        }
+
+        protected override void OnDataContextChanged(EventArgs e)
+        {
+            base.OnDataContextChanged(e);
+            if (Model != null)
+            {
+                DetailsGrid.ColumnDefinitions[0].Width = new GridLength(Model.DetailsListWidth);
+                DetailsGrid.ColumnDefinitions[0].MinWidth = 160;
+                DetailsGrid.ColumnDefinitions[0].MaxWidth = 900;
+            }
+        }
+
         /// <summary>Rows span the window even when the columns are narrower (selection, hover).</summary>
         private void OnTableScrollerSize(object sender, SizeChangedEventArgs e) =>
             TablePanel.MinWidth = Math.Max(0, e.NewSize.Width - TablePanel.Margin.Left - 1);
+
+        private async void SetCategories(GameViewModel game)
+        {
+            var library = Model?.Library;
+            if (library == null || game == null)
+            {
+                return;
+            }
+
+            var chosen = await CategoryDialog.Show(this, library.Database, game.Game.CategoryIds ?? new System.Collections.Generic.List<Guid>());
+            if (chosen != null)
+            {
+                library.SetCategories(game, chosen);
+            }
+        }
 
         private void Edit(GameViewModel game)
         {
@@ -226,7 +334,7 @@ namespace Playnite.UI.Views
             var editor = Model?.Library.CreateEditor(gameId);
             if (editor != null)
             {
-                await new EditGameWindow { DataContext = editor }.ShowDialog<bool>(this);
+                await new EditGameWindow { DataContext = editor, Metadata = Model.Library.Metadata }.ShowDialog<bool>(this);
             }
         }
 

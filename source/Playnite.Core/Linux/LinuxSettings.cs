@@ -108,6 +108,18 @@ namespace Playnite.Linux
             }
         }
 
+        private double detailsListWidth = 300;
+        /// <summary>Width of the game list in the desktop Details view (dragged by the user).</summary>
+        public double DetailsListWidth
+        {
+            get => detailsListWidth;
+            set
+            {
+                detailsListWidth = value;
+                OnPropertyChanged();
+            }
+        }
+
         private bool downloadMetadataForNewGames;
         /// <summary>After a library update, fetch metadata from the Steam Store for games that have none.</summary>
         public bool DownloadMetadataForNewGames

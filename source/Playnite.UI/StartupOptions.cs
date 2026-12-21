@@ -15,6 +15,9 @@ namespace Playnite.UI
         /// <summary>--user-data-dir PATH: use another user data directory.</summary>
         public string UserDataDir { get; set; }
 
+        /// <summary>Upstream's "--start &lt;game id&gt;": play this game (desktop shortcuts use it).</summary>
+        public Guid? StartGameId { get; set; }
+
         public static StartupOptions Parse(string[] args)
         {
             var options = new StartupOptions();
@@ -27,6 +30,9 @@ namespace Playnite.UI
                         break;
                     case "--desktop":
                         options.Desktop = true;
+                        break;
+                    case "--start" when i + 1 < args.Length:
+                        options.StartGameId = Guid.TryParse(args[++i], out var id) ? id : null;
                         break;
                     case "--user-data-dir" when i + 1 < args.Length:
                         options.UserDataDir = args[++i];

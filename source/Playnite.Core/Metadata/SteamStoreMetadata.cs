@@ -95,6 +95,37 @@ namespace Playnite.Metadata
             }
 
             cancelToken.ThrowIfCancellationRequested();
+            return FetchApp(appId);
+        }
+
+        public string FindMatchId(Game game, CancellationToken cancelToken) => FindAppId(game);
+
+        public List<MetadataSearchResult> Search(string query, CancellationToken cancelToken)
+        {
+            if (query.IsNullOrWhiteSpace())
+            {
+                return new List<MetadataSearchResult>();
+            }
+
+            var url = $"https://store.steampowered.com/api/storesearch/?l={Language}&cc=US&term={Uri.EscapeDataString(query.Trim())}";
+            var items = JObject.Parse(GetText(url))["items"] as JArray ?? new JArray();
+            return items.OfType<JObject>()
+                .Where(a => (string)a["type"] == "app" || a["type"] == null)
+                .Select(a => new MetadataSearchResult
+                {
+                    Id = a["id"]?.ToString(),
+                    Name = (string)a["name"],
+                    Platforms = new[] { ("windows", "Windows"), ("mac", "macOS"), ("linux", "Linux") }
+                        .Where(p => a["platforms"]?[p.Item1]?.Value<bool>() == true).Select(p => p.Item2).ToList()
+                }).ToList();
+        }
+
+        public FetchedMetadata FetchResult(MetadataSearchResult result, CancellationToken cancelToken) =>
+            uint.TryParse(result?.Id, out _) ? FetchApp(result.Id) : null;
+
+        /// <summary>Store data of one app id.</summary>
+        public FetchedMetadata FetchApp(string appId)
+        {
             var json = JObject.Parse(GetText($"https://store.steampowered.com/api/appdetails?appids={appId}&l={Language}"));
             var entry = json[appId];
             if (entry?["success"]?.Value<bool>() != true || entry["data"] is not JObject data)
@@ -104,6 +135,10 @@ namespace Playnite.Metadata
 
             var result = new FetchedMetadata
             {
+                Name = ((string)data["name"])?.Trim(),
+                Platforms = new[] { ("windows", "pc_windows"), ("mac", "macintosh"), ("linux", "pc_linux") }
+                    .Where(p => data["platforms"]?[p.Item1]?.Value<bool>() == true)
+                    .Select(p => (MetadataProperty)new MetadataSpecProperty(p.Item2)).ToList(),
                 Description = ((string)data["about_the_game"] ?? (string)data["detailed_description"] ?? (string)data["short_description"])?.Trim(),
                 Genres = Names(data["genres"], "description").ToList(),
                 Developers = Strings(data["developers"]).ToList(),

@@ -50,8 +50,12 @@ Early. What works today:
   Fullscreen mode has its own controller-friendly settings list.
 - **Desktop mode**: laid out like upstream's default theme (same colors, blurred
   game background): Details, Grid and List views (the list has upstream's
-  columns: right-click a header to pick them, drag edges to resize, drag headers
+  columns: right-click the header bar to pick them, drag edges to resize, drag headers
   to reorder, click to sort; they're kept in `config.json` as upstream does),
+  a game menu like upstream's (right-click: links, open the install folder,
+  desktop shortcut, install size, favorite/hide, categories, completion
+  status), the full game editor (General, Advanced, Media, Links,
+  Installation, Actions and Scripts tabs; game scripts run with bash),
   a statistics page (overview, most played, completion status, libraries, also
   for one genre/platform/...), a filter panel (installed,
   favorites, hidden, library, platform, genre, developer, publisher, category,
@@ -66,9 +70,14 @@ Early. What works today:
   *More*) plays or installs, marks favorites, hides, edits, downloads metadata,
   uninstalls and removes. Add a game from any program, script or `.exe`.
 - **Metadata**: *Download metadata* fills empty fields (description, genres,
-  developers, publishers, features, tags, series, release date, scores, age
-  rating, links, cover and background) from three sources, in an order you set
-  in Settings › Metadata. Each field comes from the first source that has it:
+  developers, publishers, features, tags, series, platforms, regions, release
+  date, scores, age rating, links, cover and background; install size is
+  measured from the install folder) from three sources, in an order you set
+  in Settings › Metadata. Each field comes from the first source that has it.
+  In the game editor, *Download Metadata…* works like upstream's: pick a
+  source, search it in *Select Item* (the current match is listed first), and
+  for fields that already hold something different choose the current or the
+  new value (a name is only ever replaced this way). The sources:
   - **Steam Store** (no account): Steam games by app id, others by exact name.
   - **IGDB** (upstream's default source): needs a free Twitch developer
     client id and secret. Steam games are matched through IGDB's Steam ids,

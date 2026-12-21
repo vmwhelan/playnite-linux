@@ -119,7 +119,9 @@ namespace Playnite.UI.Snapshots
         public static int Main(string[] args)
         {
             var realImport = args.Contains("--real-import");
-            args = args.Where(a => a != "--real-import").ToArray();
+            var selectIndex = Array.IndexOf(args, "--select");
+            RealImportSelect = selectIndex >= 0 && selectIndex + 1 < args.Length ? args[selectIndex + 1] : null;
+            args = args.Where((a, i) => a != "--real-import" && (selectIndex < 0 || (i != selectIndex && i != selectIndex + 1))).ToArray();
             var outDir = Path.GetFullPath(args.Length > 0 ? args[0] : "snapshots");
             Directory.CreateDirectory(outDir);
             var dataDir = Path.Combine(outDir, "userdata");
@@ -211,6 +213,7 @@ namespace Playnite.UI.Snapshots
             ok &= LaunchTest(session, library);
             ok &= LibraryLaunchAndCancelTest(session, Path.Combine(outDir, "never-starts"));
             ok &= EditTest(session, library, Path.Combine(outDir, "covers", "Nebula Drift.png"));
+            ok &= MetadataPickTest(session, library, outDir);
             ok &= SettingsTest(session, Path.Combine(outDir, "never-starts"));
             ok &= SettingsPagesTest(session);
             ok &= ClientShutdownTest();
@@ -558,19 +561,76 @@ namespace Playnite.UI.Snapshots
         /// <summary>Adds a game from a file, edits it, removes it.</summary>
         private static bool EditTest(PlayniteSession session, LibraryViewModel library, string coverFile)
         {
+            var outDirForEdit = Path.GetDirectoryName(Path.GetDirectoryName(coverFile));
             var added = library.AddGameFromFile("/usr/bin/true");
             Pump(300);
             var ok = Check(library.SelectedGame?.Id == added.Id, "added game is selected");
             var editor = library.CreateEditor(added.Id);
             editor.Name = "Edited Name";
-            editor.ActionArguments = "--flag";
-            editor.NewCoverPath = coverFile;
+            editor.Actions[0].Arguments = "--flag";
+            editor.Cover.SetFile(coverFile);
+            editor.Genres.Add("Puzzle");
+            editor.Genres.Add("Brand New Genre");
+            editor.CompletionStatus.Add("Beaten");
+            editor.CompletionStatus.Add("Playing");
+            editor.ReleaseDate = "2008-4-29";
+            editor.CriticScore = "88";
+            editor.Playtime = "6";
+            editor.AddLink();
+            editor.Links[0].Name = "Store";
+            editor.Links[0].Url = "https://example.com/store";
+            editor.PreScript = "echo hi";
+            editor.UseGlobalPreScript = false;
+            editor.Roms.Add(new RomRow { Path = "/games/rom.iso" });
+            ok &= Check(editor.PlaytimeText == "6 seconds", "time played under a minute reads like upstream");
+            editor.UserScore = "101";
+            ok &= Check(!editor.CanSave, "scores over 100 can't be saved");
+            editor.UserScore = "";
+            editor.ReleaseDate = "not a date";
+            ok &= Check(!editor.CanSave && editor.ReleaseDateError, "a bad release date can't be saved");
+            editor.ReleaseDate = "2008-4-29";
+
+            var window = new EditGameWindow { DataContext = editor, Width = 900, Height = 740 };
+            var tabs = window.FindControl<TabControl>("Tabs");
+            foreach (var (index, name) in new[] { (0, "general"), (1, "advanced"), (2, "media"), (3, "links"), (4, "installation"), (5, "actions"), (6, "scripts") })
+            {
+                tabs.SelectedIndex = index;
+                Snapshot(window, Path.Combine(outDirForEdit, $"edit-{name}.png"));
+            }
+
+            window.Close();
             editor.Save();
             Pump(300);
             var saved = session.Database.Games[added.Id];
             ok &= Check(saved.Name == "Edited Name" && saved.GameActions[0].Arguments == "--flag", "edit saved name and arguments");
             ok &= Check(saved.CoverImage != null && !Path.IsPathRooted(saved.CoverImage) && File.Exists(session.Database.GetFullFilePath(saved.CoverImage)),
                 $"cover copied into library ({saved.CoverImage})");
+            ok &= Check(saved.Genres.Select(a => a.Name).OrderBy(a => a).SequenceEqual(new[] { "Brand New Genre", "Puzzle" }), "genres saved, the new one created");
+            ok &= Check(saved.CompletionStatus?.Name == "Playing", "a single field keeps only the last choice");
+            ok &= Check(saved.ReleaseDate?.Year == 2008 && saved.CriticScore == 88 && saved.Playtime == 6, "date, score and play time saved");
+            ok &= Check(saved.Links?.Count == 1 && saved.Links[0].Url == "https://example.com/store", "links saved");
+            ok &= Check(saved.PreScript == "echo hi" && !saved.UseGlobalPreScript && saved.Roms?[0].Path == "/games/rom.iso", "scripts and ROMs saved");
+
+            // Game scripts: the global one only when the game uses it; a failing pre-start script stops the start.
+            session.AppSettings.PreScript = "echo global";
+            ok &= Check(session.Launcher.GetScripts(saved, GameLauncher.ScriptStage.BeforeStart).SequenceEqual(new[] { "echo hi" }), "a game can skip the global script");
+            saved.UseGlobalPreScript = true;
+            ok &= Check(session.Launcher.GetScripts(saved, GameLauncher.ScriptStage.BeforeStart).SequenceEqual(new[] { "echo global", "echo hi" }), "global script runs first");
+            session.AppSettings.PreScript = null;
+            saved.PreScript = "exit 3";
+            session.Database.Games.Update(saved);
+            string failure = null;
+            void OnFail(Game g, string message) => failure = message;
+            session.Launcher.StartFailed += OnFail;
+            session.Launcher.Play(saved);
+            for (var i = 0; i < 50 && failure == null; i++)
+            {
+                Pump(100);
+            }
+
+            session.Launcher.StartFailed -= OnFail;
+            ok &= Check(failure != null && failure.Contains("before starting") && !session.Database.Games[added.Id].IsRunning,
+                $"a failing pre-start script stops the game ({failure})");
 
             var vm = library.Games.First(a => a.Id == added.Id);
             library.RemoveGame(vm, excludeFromImport: false);
@@ -579,6 +639,83 @@ namespace Playnite.UI.Snapshots
             return ok;
         }
 
+        /// <summary>The editor's Download Metadata… › source › Select Item › compare flow, with a fake source.</summary>
+        private static bool MetadataPickTest(PlayniteSession session, LibraryViewModel library, string outDir)
+        {
+            var target = library.Games.First(a => a.Name == "Nebula Drift");
+            var editor = library.CreateEditor(target.Id);
+            var oldGenres = string.Join(", ", editor.Genres.CheckedNames);
+            editor.Description = "";
+            editor.CriticScore = "";
+            var coverBytes = File.ReadAllBytes(Path.Combine(outDir, "covers", "Hollow Lantern.png"));
+            var updater = new Playnite.Metadata.MetadataUpdater(session.Database) { GetBytes = url => url.EndsWith(".png") ? coverBytes : null };
+            var data = new Playnite.Metadata.FetchedMetadata
+            {
+                Name = "Nebula Drift: Remastered",
+                Description = "From the source.",
+                Genres = { "Space Sim" },
+                CriticScore = 91,
+                Platforms = { new Playnite.SDK.Models.MetadataSpecProperty("nintendo_switch") },
+                Regions = { new Playnite.SDK.Models.MetadataSpecProperty("europe") },
+                CoverUrls = { "https://images.example/missing.jpg", "https://images.example/cover.png" }
+            };
+
+            var prepare = editor.PrepareChanges(data, updater);
+            for (var i = 0; i < 100 && !prepare.IsCompleted; i++)
+            {
+                Pump(50);
+            }
+
+            var changes = prepare.Result;
+            var ok = Check(changes.Select(a => a.Title).SequenceEqual(new[] { "Name", "Description", "Platform", "Genres", "Region", "Critic Score", "Cover Image" }),
+                $"each field the source has is offered ({string.Join(", ", changes.Select(a => a.Title))})");
+            var conflicts = changes.Where(a => a.IsConflict).ToList();
+            ok &= Check(conflicts.Select(a => a.Title).SequenceEqual(new[] { "Name", "Platform", "Genres", "Cover Image" }),
+                $"only fields that already differ need a choice ({string.Join(", ", conflicts.Select(a => a.Title))})");
+            ok &= Check(conflicts.Last().NewImage != null && conflicts.Last().CurrentImage != null, "a cover conflict shows both images");
+
+            var compare = MetadataCompareDialog.Create("Test Source", conflicts);
+            compare.Window.Width = 820;
+            compare.Window.Height = 640;
+            Snapshot(compare.Window, Path.Combine(outDir, "edit-metadata-compare.png"));
+            compare.Window.Close();
+
+            conflicts[0].UseCurrent = true; // keep the name
+            editor.ApplyChanges(changes);
+            ok &= Check(editor.Name == "Nebula Drift" && editor.Description == "From the source." && editor.CriticScore == "91",
+                "kept fields stay; empty ones are filled");
+            ok &= Check(editor.Genres.CheckedNames.SequenceEqual(new[] { "Space Sim" }) && oldGenres != "Space Sim", "a chosen list replaces the old values");
+            ok &= Check(editor.Cover.IsChanged && editor.Regions.CheckedNames.SequenceEqual(new[] { "Europe" }), "new cover and region in the form");
+            editor.Save();
+            Pump(300);
+            var saved = session.Database.Games[target.Id];
+            ok &= Check(saved.Platforms?.Single().SpecificationId == "nintendo_switch" && saved.Regions?.Single().SpecificationId == "europe",
+                "platform and region keep their ids when saved");
+
+            var searched = new System.Collections.Generic.List<string>();
+            var pick = SelectItemDialog.Create("Select Item - Test Source", "Nebula Drift", (query, token) =>
+            {
+                searched.Add(query);
+                return new System.Collections.Generic.List<Playnite.Metadata.MetadataSearchResult>
+                {
+                    new() { Id = "1", Name = "Nebula Drift Arena", Year = 2019, Platforms = { "PC (Microsoft Windows)" } },
+                    new() { Id = "2", Name = "Nebula Drift", Year = 2017, Platforms = { "PC (Microsoft Windows)", "Linux" }, Developers = { "Northwind" } }
+                };
+            }, token => "2");
+            pick.Window.Width = 620;
+            pick.Window.Height = 560;
+            Snapshot(pick.Window, Path.Combine(outDir, "edit-select-item.png"));
+            var list = pick.Window.GetVisualDescendants().OfType<ListBox>().First();
+            ok &= Check(searched.SequenceEqual(new[] { "Nebula Drift" }), "the search starts with the game's name");
+            ok &= Check((list.SelectedItem as Playnite.Metadata.MetadataSearchResult)?.Id == "2" && list.ItemCount == 2, "the current match is listed first and selected");
+            pick.Window.Close();
+            ok &= Check(pick.Result == null, "closing picks nothing");
+            return ok;
+        }
+
+        /// <summary>--select &lt;name&gt;: the game shown in the real-library render.</summary>
+        private static string RealImportSelect;
+
         private static int RealImport(PlayniteSession session, string outDir)
         {
             var result = session.Importer.ImportAll();
@@ -586,7 +723,9 @@ namespace Playnite.UI.Snapshots
             Console.WriteLine(LibraryViewModel.FormatImportResult(result));
             var library = new LibraryViewModel(session.Library, session.Launcher, session.Importer);
             library.Sort = LibrarySort.LastPlayed;
-            library.SelectedGame = library.Games.FirstOrDefault();
+            library.SelectedGame = RealImportSelect == null
+                ? library.Games.FirstOrDefault()
+                : library.Games.FirstOrDefault(a => a.Name.Contains(RealImportSelect, StringComparison.OrdinalIgnoreCase)) ?? library.Games.FirstOrDefault();
             Snapshot(new DesktopWindow { DataContext = new DesktopViewModel(library, new NullShell()), Width = 1400, Height = 860 }, Path.Combine(outDir, "real-desktop.png"));
             Snapshot(new FullscreenWindow { DataContext = new FullscreenViewModel(library, new NullShell()), Width = 1280, Height = 800 }, Path.Combine(outDir, "real-fullscreen.png"));
             session.Dispose();

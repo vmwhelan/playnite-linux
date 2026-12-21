@@ -470,6 +470,13 @@ namespace Playnite.UI.Views
 
         private void OnContextRequested(object sender, ContextRequestedEventArgs e)
         {
+            ShowColumnMenu(this);
+            e.Handled = true;
+        }
+
+        /// <summary>The column chooser; the window also opens it from the empty part of the header strip.</summary>
+        public void ShowColumnMenu(Control target)
+        {
             if (Columns == null)
             {
                 return;
@@ -493,8 +500,7 @@ namespace Playnite.UI.Views
                 menu.Items.Add(item);
             }
 
-            menu.Open(this);
-            e.Handled = true;
+            menu.Open(target);
         }
     }
 }

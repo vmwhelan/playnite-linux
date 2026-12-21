@@ -344,8 +344,8 @@
         </StackPanel>
 
         <!-- Details view: name list and the game overview -->
-        <DockPanel IsVisible="{Binding IsDetailsView}">
-          <Border DockPanel.Dock="Left" Width="300" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0"
+        <Grid IsVisible="{Binding IsDetailsView}" x:Name="DetailsGrid" ColumnDefinitions="300,Auto,*">
+          <Border BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0"
                   Background="#550A0E1E" IsVisible="{Binding !Library.IsEmpty}">
             <ListBox x:Name="DetailsList" Classes="games" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}">
               <ListBox.Styles>
@@ -368,15 +368,18 @@
                   <StackPanel Orientation="Horizontal" Spacing="8" Classes.notinstalled="{Binding !IsInstalled}" Background="Transparent">
                     <Image Source="{Binding Icon}" Width="22" Height="22" RenderOptions.BitmapInterpolationMode="HighQuality" VerticalAlignment="Center" />
                     <TextBlock Text="▶" FontSize="10" Foreground="{StaticResource PnGlyph}" VerticalAlignment="Center" IsVisible="{Binding IsRunning}" />
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Name}" />
                   </StackPanel>
                 </DataTemplate>
               </ListBox.DataTemplates>
             </ListBox>
           </Border>
-          <views:GameOverview DataContext="{Binding Library.SelectedGame}"
+          <!-- Drag to resize the list, as upstream -->
+          <GridSplitter Grid.Column="1" Width="5" Background="Transparent" ResizeDirection="Columns"
+                        x:Name="DetailsSplitter" DragCompleted="OnDetailsSplitterDragged" IsVisible="{Binding !Library.IsEmpty}" />
+          <views:GameOverview Grid.Column="2" DataContext="{Binding Library.SelectedGame}"
                               IsVisible="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).Library.SelectedGame, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </DockPanel>
+        </Grid>
 
         <!-- Grid view: covers and the overview in a side panel -->
         <DockPanel IsVisible="{Binding IsGridView}">
@@ -450,7 +453,8 @@
         <!-- List view: a table with upstream's columns (right-click a header to choose them) -->
         <ScrollViewer IsVisible="{Binding IsListView}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" x:Name="TableScroller" SizeChanged="OnTableScrollerSize">
           <DockPanel x:Name="TablePanel" Margin="12,0,0,0">
-            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1" Margin="0,6,0,0">
+            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1" Margin="0,6,0,0"
+                    Background="Transparent" ContextRequested="OnTableHeaderContext">
               <views:GameTableHeader x:Name="TableHeader" HorizontalAlignment="Left" Margin="14,0,0,0"
                                      Columns="{Binding ListColumns}" Library="{Binding Library}" />
             </Border>

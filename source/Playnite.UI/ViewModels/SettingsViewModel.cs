@@ -235,6 +235,16 @@ namespace Playnite.UI.ViewModels
             ["Tag"] = "IGDB (themes)",
             ["Series"] = "IGDB",
             ["AgeRating"] = "LaunchBox (ESRB)",
+            ["Name"] = "Steam Store, IGDB, LaunchBox (only empty names; rename one game from the editor's Download Metadata…)",
+            ["Platform"] = "Steam Store, IGDB, LaunchBox",
+            ["Region"] = "IGDB (release regions)",
+            ["InstallSize"] = "Measured from the install folder of installed games (no source has it)",
+        };
+
+        /// <summary>Why a field has no source, where that's known.</summary>
+        public static readonly IReadOnlyDictionary<string, string> FieldsWithoutSource = new Dictionary<string, string>
+        {
+            ["Icon"] = "No metadata source has icons; Steam games get theirs at import",
         };
 
         /// <summary>Set by the app: the metadata sources the Metadata page orders and sets up.</summary>
@@ -640,7 +650,7 @@ namespace Playnite.UI.ViewModels
             {
                 var fieldSettings = GetMetadataField(metadata, f.Field);
                 var known = FieldSources.TryGetValue(f.Field, out var from);
-                var item = Toggle("Fields", f.Title, known ? from : "No source yet",
+                var item = Toggle("Fields", f.Title, known ? from : FieldsWithoutSource.TryGetValue(f.Field, out var why) ? why : "No source yet",
                     fieldSettings?.Import ?? false, v => { if (fieldSettings != null) { fieldSettings.Import = v; } });
                 item.IsEnabled = known;
                 return item;

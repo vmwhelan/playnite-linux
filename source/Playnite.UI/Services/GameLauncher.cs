@@ -30,10 +30,95 @@ namespace Playnite.UI.Services
         public event Action<Game> GameStarted;
         public event Action<Game, ulong> GameStopped;
 
+        private readonly ConcurrentDictionary<Guid, bool> preparing = new();
+        /// <summary>Where results of background work (pre-start scripts) are handled: the UI thread.</summary>
+        public System.Threading.SynchronizationContext UiContext { get; set; }
+
         public GameLauncher(GameDatabase database, LibraryImporter libraries)
         {
             this.database = database;
             this.libraries = libraries;
+            UiContext = System.Threading.SynchronizationContext.Current;
+        }
+
+        /// <summary>The app's global game scripts (Settings › Scripts); null for none.</summary>
+        public Func<PlayniteSettings> Settings { get; set; }
+
+        public enum ScriptStage
+        {
+            BeforeStart,
+            Started,
+            Exited
+        }
+
+        /// <summary>
+        /// Upstream's game scripts for one stage, in upstream's order: the global script (unless
+        /// the game opts out), then the game's own. They run with bash here.
+        /// </summary>
+        public System.Collections.Generic.List<string> GetScripts(Game game, ScriptStage stage)
+        {
+            var settings = Settings?.Invoke();
+            var (global, useGlobal, own) = stage switch
+            {
+                ScriptStage.BeforeStart => (settings?.PreScript, game.UseGlobalPreScript, game.PreScript),
+                ScriptStage.Started => (settings?.GameStartedScript, game.UseGlobalGameStartedScript, game.GameStartedScript),
+                _ => (settings?.PostScript, game.UseGlobalPostScript, game.PostScript)
+            };
+            var scripts = new System.Collections.Generic.List<string>();
+            if (useGlobal && !string.IsNullOrWhiteSpace(global))
+            {
+                scripts.Add(global);
+            }
+
+            if (!string.IsNullOrWhiteSpace(own))
+            {
+                scripts.Add(own);
+            }
+
+            return scripts;
+        }
+
+        /// <summary>Runs a stage's scripts; throws (stopping a start) if a script fails.</summary>
+        private void RunScripts(Game game, ScriptStage stage)
+        {
+            foreach (var script in GetScripts(game, stage))
+            {
+                using var runtime = new ShellScriptRuntime($"{game.Name} {stage} script");
+                runtime.Execute(script, game.IsInstalled && System.IO.Directory.Exists(game.InstallDirectory) ? game.InstallDirectory : null,
+                    new System.Collections.Generic.Dictionary<string, object> { { "Game", game } });
+            }
+        }
+
+        private void RunScriptsInBackground(Game game, ScriptStage stage)
+        {
+            if (GetScripts(game, stage).Count == 0)
+            {
+                return;
+            }
+
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    RunScripts(game, stage);
+                }
+                catch (Exception e)
+                {
+                    logger.Warn($"{stage} script of {game.Name} failed: {e.Message}");
+                }
+            });
+        }
+
+        private void Post(Action action)
+        {
+            if (UiContext == null)
+            {
+                action();
+            }
+            else
+            {
+                UiContext.Post(_ => action(), null);
+            }
         }
 
         public bool IsRunning(Guid gameId) => running.ContainsKey(gameId);
@@ -43,10 +128,51 @@ namespace Playnite.UI.Services
 
         public void Play(Game game)
         {
-            if (game == null || running.ContainsKey(game.Id))
+            if (game == null || running.ContainsKey(game.Id) || preparing.ContainsKey(game.Id))
             {
                 return;
             }
+
+            // Scripts that run before the game: off the UI thread, and a failing one stops the start.
+            if (GetScripts(game, ScriptStage.BeforeStart).Count > 0)
+            {
+                preparing[game.Id] = true;
+                UpdateGame(game.Id, g => g.IsLaunching = true);
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    string error = null;
+                    try
+                    {
+                        RunScripts(game, ScriptStage.BeforeStart);
+                    }
+                    catch (Exception e)
+                    {
+                        error = e.Message;
+                    }
+
+                    Post(() =>
+                    {
+                        preparing.TryRemove(game.Id, out _);
+                        UpdateGame(game.Id, g => g.IsLaunching = false);
+                        if (error != null)
+                        {
+                            logger.Warn($"Pre-script of {game.Name} failed: {error}");
+                            Fail(game, $"its script that runs before starting failed: {error}");
+                        }
+                        else
+                        {
+                            Start(database.Games[game.Id] ?? game);
+                        }
+                    });
+                });
+                return;
+            }
+
+            Start(game);
+        }
+
+        private void Start(Game game)
+        {
 
             var action = game.GameActions?.FirstOrDefault(a => a.IsPlayAction);
             var libraryController = action == null ? libraries?.GetPlayController(game) : null;
@@ -118,6 +244,7 @@ namespace Playnite.UI.Services
                 g.PlayCount += 1;
             });
             GameStarted?.Invoke(game);
+            RunScriptsInBackground(game, ScriptStage.Started);
         }
 
         /// <summary>
@@ -154,6 +281,7 @@ namespace Playnite.UI.Services
                 g.LastActivity = DateTime.Now;
             });
             GameStopped?.Invoke(game, args.SessionLength);
+            RunScriptsInBackground(game, ScriptStage.Exited);
         }
 
         private void UpdateGame(Guid id, Action<Game> change)

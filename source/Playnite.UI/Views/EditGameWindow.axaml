@@ -1,72 +1,362 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Playnite.UI.ViewModels"
+        xmlns:sdk="using:Playnite.SDK.Models"
         x:Class="Playnite.UI.Views.EditGameWindow"
         x:DataType="vm:EditGameViewModel"
-        Title="Edit game"
-        Width="640" SizeToContent="Height" CanResize="False"
+        Title="Edit Game Details"
+        Width="900" Height="740" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterOwner"
         Background="{StaticResource PnPanel}">
-  <StackPanel Margin="24" Spacing="16">
-    <TextBlock Text="Edit game" FontSize="20" FontWeight="Bold" />
+  <Window.Styles>
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="10,0" />
+    </Style>
+    <Style Selector="TextBlock.field">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.small">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+    </Style>
+    <Style Selector="Button.small TextBlock.ico">
+      <Setter Property="FontFamily" Value="{StaticResource IcoFont}" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Border.box">
+      <Setter Property="BorderBrush" Value="#30FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="8" />
+    </Style>
+    <Style Selector="TextBox.error">
+      <Setter Property="BorderBrush" Value="OrangeRed" />
+    </Style>
+  </Window.Styles>
 
-    <Grid ColumnDefinitions="140,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="8">
-      <TextBlock Grid.Row="0" Text="Name" Classes="label" VerticalAlignment="Center" />
-      <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" x:Name="NameBox" />
-
-      <TextBlock Grid.Row="1" Text="Sorting name" Classes="label" VerticalAlignment="Center" />
-      <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding SortingName}" PlaceholderText="Same as name" />
-
-      <TextBlock Grid.Row="2" Text="Install folder" Classes="label" VerticalAlignment="Center" />
-      <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding InstallDirectory}" />
-      <Button Grid.Row="2" Grid.Column="2" Content="Browse…" Click="OnBrowseInstallDir" />
-
-      <CheckBox Grid.Row="3" Grid.Column="1" Content="Installed" IsChecked="{Binding IsInstalled}" />
-    </Grid>
-
-    <Border Height="1" Background="{StaticResource PnPanelRaised}" />
-
-    <StackPanel Spacing="10">
-      <TextBlock Text="Program" FontWeight="SemiBold" />
-      <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding IsLibraryGame}">
-        <Run Text="Imported from" /> <Run Text="{Binding LibraryName}" /><Run Text=". Leave the program empty to start it through" /> <Run Text="{Binding LibraryName}" /><Run Text=", or set one to run it directly." />
-      </TextBlock>
-      <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasOtherPlayAction}">
-        <Run Text="Started with" /> <Run Text="{Binding OtherPlayAction}" /><Run Text=". This kind of action can't be edited here yet." />
-      </TextBlock>
-      <Grid ColumnDefinitions="140,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="8" IsVisible="{Binding CanEditAction}">
-        <TextBlock Grid.Row="0" Text="Program" Classes="label" VerticalAlignment="Center" />
-        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ActionPath}" PlaceholderText="Linux program, script or Windows .exe" />
-        <Button Grid.Row="0" Grid.Column="2" Content="Browse…" Click="OnBrowseProgram" />
-
-        <TextBlock Grid.Row="1" Text="Arguments" Classes="label" VerticalAlignment="Center" />
-        <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ActionArguments}" />
-
-        <TextBlock Grid.Row="2" Text="Working folder" Classes="label" VerticalAlignment="Center" />
-        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ActionWorkingDir}" PlaceholderText="Program's folder" />
+  <Window.DataTemplates>
+    <!-- A database field: a drop-down of check boxes, and "+" to add a new value -->
+    <DataTemplate x:DataType="vm:PickerField">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,4" MinHeight="30">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="▾" Margin="8,0,0,0" Foreground="{StaticResource PnGlyph}" />
+            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+              <DockPanel Width="300">
+                <TextBox DockPanel.Dock="Top" PlaceholderText="Search" Text="{Binding Search}" Margin="0,0,0,6" />
+                <ScrollViewer MaxHeight="360">
+                  <ItemsControl ItemsSource="{Binding Filtered}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PickItem">
+                        <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button Grid.Column="1" Classes="small" ToolTip.Tip="Add a new value">
+          <TextBlock Classes="ico" Text="&#xec3e;" />
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBox Width="220" PlaceholderText="{Binding Title, StringFormat='New {0}'}" KeyDown="OnNewValueKey" />
+                <Button Content="Add" Click="OnAddValue" />
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
       </Grid>
-    </StackPanel>
+    </DataTemplate>
 
-    <Border Height="1" Background="{StaticResource PnPanelRaised}" />
+    <!-- An image on the Media tab -->
+    <DataTemplate x:DataType="vm:ImageSlot">
+      <Border Classes="box">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontWeight="SemiBold" Margin="0,0,0,8" />
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6">
+            <Button Classes="small" Click="OnImageFile" ToolTip.Tip="Choose a file"><TextBlock Classes="ico" Text="&#xec3e;" /></Button>
+            <Button Classes="small" Click="OnImageUrl" ToolTip.Tip="Download from a URL"><TextBlock Classes="ico" Text="&#xef71;" /></Button>
+            <Button Classes="small" Click="OnImageRemove" ToolTip.Tip="Remove"><TextBlock Classes="ico" Text="&#xec53;" /></Button>
+          </StackPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding SizeText}" Margin="0,6" IsVisible="{Binding HasImage}" />
+          <Image Source="{Binding Preview}" Stretch="Uniform" IsVisible="{Binding HasImage}" Margin="0,4,0,0" />
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+  </Window.DataTemplates>
 
-    <Grid ColumnDefinitions="140,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="8">
-      <TextBlock Grid.Row="0" Text="Cover" Classes="label" VerticalAlignment="Center" />
-      <TextBlock Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                 Text="{Binding CoverText}" />
-      <Button Grid.Row="0" Grid.Column="2" Content="Choose…" Click="OnChooseCover" />
+  <DockPanel>
+    <!-- Bottom bar, as upstream -->
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
+      <DockPanel>
+        <Button DockPanel.Dock="Left" Content="Download Metadata…" Click="OnDownloadMetadata" x:Name="MetadataButton"
+                IsEnabled="{Binding !IsDownloading}" Foreground="{StaticResource PnGlyph}" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button Classes="accent" Content="Save" MinWidth="70" HorizontalContentAlignment="Center"
+                  IsEnabled="{Binding CanSave}" Click="OnSave" />
+          <Button Content="Cancel" MinWidth="70" HorizontalContentAlignment="Center" Click="OnCancel" IsCancel="True" />
+        </StackPanel>
+        <TextBlock x:Name="ErrorText" Text="{Binding StatusText}" Classes="dim" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0" />
+      </DockPanel>
+    </Border>
 
-      <TextBlock Grid.Row="1" Text="Background" Classes="label" VerticalAlignment="Center" />
-      <TextBlock Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                 Text="{Binding BackgroundText}" />
-      <Button Grid.Row="1" Grid.Column="2" Content="Choose…" Click="OnChooseBackground" />
-    </Grid>
+    <TabControl x:Name="Tabs" Padding="0">
+      <!-- General -->
+      <TabItem Header="General">
+        <ScrollViewer>
+          <Grid Margin="10" ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,*">
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+              <TextBlock Classes="field" Text="Name" />
+              <TextBox Grid.Column="1" Text="{Binding Name}" x:Name="NameBox" />
+              <TextBlock Grid.Row="1" Classes="field" Text="Sorting Name" />
+              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SortingName}" PlaceholderText="Same as name" />
+              <TextBlock Grid.Row="2" Classes="field" Text="Platform" />
+              <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding Platforms}" />
+              <TextBlock Grid.Row="3" Classes="field" Text="Genres" />
+              <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding Genres}" />
+              <TextBlock Grid.Row="4" Classes="field" Text="Developers" />
+              <ContentControl Grid.Row="4" Grid.Column="1" Content="{Binding Developers}" />
+              <TextBlock Grid.Row="5" Classes="field" Text="Publishers" />
+              <ContentControl Grid.Row="5" Grid.Column="1" Content="{Binding Publishers}" />
+              <TextBlock Grid.Row="6" Classes="field" Text="Categories" />
+              <ContentControl Grid.Row="6" Grid.Column="1" Content="{Binding Categories}" />
+              <TextBlock Grid.Row="7" Classes="field" Text="Features" />
+              <ContentControl Grid.Row="7" Grid.Column="1" Content="{Binding Features}" />
+              <TextBlock Grid.Row="8" Classes="field" Text="Tags" />
+              <ContentControl Grid.Row="8" Grid.Column="1" Content="{Binding Tags}" />
+            </Grid>
+            <Grid Grid.Column="1" ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+              <TextBlock Classes="field" Text="Release Date" />
+              <TextBox Grid.Column="1" Text="{Binding ReleaseDate}" PlaceholderText="2008-4-29, 2008-4 or 2008" Classes.error="{Binding ReleaseDateError}" />
+              <TextBlock Grid.Row="1" Classes="field" Text="Series" />
+              <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding Series}" />
+              <TextBlock Grid.Row="2" Classes="field" Text="Age Rating" />
+              <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding AgeRatings}" />
+              <TextBlock Grid.Row="3" Classes="field" Text="Region" />
+              <ContentControl Grid.Row="3" Grid.Column="1" Content="{Binding Regions}" />
+              <TextBlock Grid.Row="4" Classes="field" Text="Source" />
+              <ContentControl Grid.Row="4" Grid.Column="1" Content="{Binding Source}" />
+              <TextBlock Grid.Row="5" Classes="field" Text="Completion Status" />
+              <ContentControl Grid.Row="5" Grid.Column="1" Content="{Binding CompletionStatus}" />
+              <TextBlock Grid.Row="6" Classes="field" Text="User Score" />
+              <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding UserScore}" Width="60" HorizontalAlignment="Left" />
+              <TextBlock Grid.Row="7" Classes="field" Text="Critic Score" />
+              <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding CriticScore}" Width="60" HorizontalAlignment="Left" />
+              <TextBlock Grid.Row="8" Classes="field" Text="Community Score" />
+              <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding CommunityScore}" Width="60" HorizontalAlignment="Left" />
+            </Grid>
+            <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="110,*" Margin="0,10,0,0">
+              <TextBlock Text="Description" VerticalAlignment="Top" />
+              <TextBox Grid.Column="1" Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="240"
+                       FontFamily="monospace" VerticalContentAlignment="Top" />
+            </Grid>
+          </Grid>
+        </ScrollViewer>
+      </TabItem>
 
-    <TextBlock x:Name="ErrorText" Foreground="#FF7A7A" TextWrapping="Wrap" IsVisible="False" />
+      <!-- Advanced -->
+      <TabItem Header="Advanced">
+        <Grid Margin="10" ColumnDefinitions="*,*" ColumnSpacing="24" RowDefinitions="Auto,*">
+          <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,12,Auto,Auto,Auto,12,Auto,Auto" RowSpacing="6">
+            <TextBlock Classes="field" Text="Last Played" />
+            <CalendarDatePicker Grid.Column="1" SelectedDate="{Binding LastActivity}" HorizontalAlignment="Stretch" />
+            <TextBlock Grid.Row="1" Classes="field" Text="Time Played" />
+            <DockPanel Grid.Row="1" Grid.Column="1">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding PlaytimeText}" VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="90" />
+              <TextBox Text="{Binding Playtime}" ToolTip.Tip="Seconds" />
+            </DockPanel>
+            <TextBlock Grid.Row="2" Classes="field" Text="Play Count" />
+            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PlayCount}" />
+            <TextBlock Grid.Row="3" Classes="field" Text="Version" />
+            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Version}" />
+            <TextBlock Grid.Row="4" Classes="field" Text="Manual" />
+            <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Manual}" PlaceholderText="File or URL" />
+            <TextBlock Grid.Row="6" Classes="field" Text="Hidden" />
+            <CheckBox Grid.Row="6" Grid.Column="1" IsChecked="{Binding Hidden}" />
+            <TextBlock Grid.Row="7" Classes="field" Text="Favorite" />
+            <CheckBox Grid.Row="7" Grid.Column="1" IsChecked="{Binding Favorite}" />
+            <TextBlock Grid.Row="8" Classes="field" Text="Enable HDR Support" />
+            <CheckBox Grid.Row="8" Grid.Column="1" IsChecked="{Binding EnableSystemHdr}"
+                      ToolTip.Tip="Kept for Windows Playnite; Linux doesn't switch HDR on for a game yet." />
+            <TextBlock Grid.Row="10" Classes="field" Text="Added" />
+            <CalendarDatePicker Grid.Row="10" Grid.Column="1" SelectedDate="{Binding Added}" HorizontalAlignment="Stretch" />
+            <TextBlock Grid.Row="11" Classes="field" Text="Modified" />
+            <TextBlock Grid.Row="11" Grid.Column="1" Classes="field" Text="{Binding ModifiedText}" />
+          </Grid>
+          <Grid Grid.Column="1" ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" VerticalAlignment="Top">
+            <TextBlock Classes="field" Text="Game Id" />
+            <TextBox Grid.Column="1" Text="{Binding GameIdText, Mode=OneWay}" IsReadOnly="True" />
+            <TextBlock Grid.Row="1" Classes="field" Text="Database Id" />
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding DatabaseIdText, Mode=OneWay}" IsReadOnly="True" />
+            <TextBlock Grid.Row="2" Classes="field" Text="Library" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Classes="field" Text="{Binding LibraryText}" Margin="2,4" />
+          </Grid>
+          <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="140,*" Margin="0,16,0,0">
+            <TextBlock Text="Notes" VerticalAlignment="Top" />
+            <TextBox Grid.Column="1" Text="{Binding Notes}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+          </Grid>
+        </Grid>
+      </TabItem>
 
-    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-      <Button Classes="accent" Content="Save" MinWidth="90" HorizontalContentAlignment="Center"
-              IsEnabled="{Binding CanSave}" Click="OnSave" IsDefault="True" />
-      <Button Content="Cancel" MinWidth="90" HorizontalContentAlignment="Center" Click="OnCancel" IsCancel="True" />
-    </StackPanel>
-  </StackPanel>
+      <!-- Media -->
+      <TabItem Header="Media">
+        <DockPanel Margin="10">
+          <Button DockPanel.Dock="Bottom" Content="Open metadata folder" Click="OnOpenFilesFolder" HorizontalAlignment="Left" Margin="0,10,0,0" />
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,*" ColumnSpacing="6" RowSpacing="6">
+            <ContentControl Content="{Binding Icon}" MinHeight="150" />
+            <ContentControl Grid.Row="1" Content="{Binding Cover}" />
+            <ContentControl Grid.Column="1" Grid.RowSpan="2" Content="{Binding Background}" />
+          </Grid>
+        </DockPanel>
+      </TabItem>
+
+      <!-- Links -->
+      <TabItem Header="Links">
+        <DockPanel Margin="10">
+          <Button DockPanel.Dock="Top" Content="Add Link" Click="OnAddLink" HorizontalAlignment="Left" Margin="0,0,0,10" />
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Links}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LinkRow">
+                  <Grid ColumnDefinitions="190,*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                    <TextBox Text="{Binding Name}" PlaceholderText="Name" />
+                    <TextBox Grid.Column="1" Text="{Binding Url}" PlaceholderText="https://" />
+                    <Button Grid.Column="2" Classes="small" Click="OnLinkUp" ToolTip.Tip="Move up"><TextBlock Text="▲" FontSize="10" /></Button>
+                    <Button Grid.Column="3" Classes="small" Click="OnLinkDown" ToolTip.Tip="Move down"><TextBlock Text="▼" FontSize="10" /></Button>
+                    <Button Grid.Column="4" Classes="small" Click="OnLinkRemove" ToolTip.Tip="Remove"><TextBlock Text="✕" FontSize="13" /></Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+
+      <!-- Installation -->
+      <TabItem Header="Installation">
+        <DockPanel Margin="10">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="170,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+            <TextBlock Classes="field" Text="Installation Folder" />
+            <TextBox Grid.Column="1" Text="{Binding InstallDirectory}" />
+            <Button Grid.Column="2" Classes="small" Click="OnBrowseInstallDir" ToolTip.Tip="Browse"><TextBlock Classes="ico" Text="&#xec5b;" /></Button>
+            <TextBlock Grid.Row="1" Classes="field" Text="Installed" />
+            <CheckBox Grid.Row="1" Grid.Column="1" IsChecked="{Binding IsInstalled}" />
+            <TextBlock Grid.Row="2" Classes="field" Text="Override installation state" />
+            <CheckBox Grid.Row="2" Grid.Column="1" IsChecked="{Binding OverrideInstallState}"
+                      ToolTip.Tip="Library updates won't change whether this game counts as installed." />
+            <TextBlock Grid.Row="3" Classes="field" Text="Install Size" />
+            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <Button Content="Calculate" Click="OnCalculateSize" Foreground="{StaticResource PnGlyph}" />
+              <TextBox Text="{Binding InstallSize}" Width="140" ToolTip.Tip="Bytes" />
+              <TextBlock Classes="field" Text="{Binding InstallSizeText}" />
+            </StackPanel>
+          </Grid>
+          <Button DockPanel.Dock="Top" Content="Add ROM" Click="OnAddRom" HorizontalAlignment="Left" Margin="0,16,0,8" />
+          <Border Classes="box">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="200,*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                <TextBlock Text="Name" Classes="dim" />
+                <TextBlock Grid.Column="1" Text="Path" Classes="dim" />
+              </Grid>
+              <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding Roms}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RomRow">
+                      <Grid ColumnDefinitions="200,*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                        <TextBox Text="{Binding Name}" PlaceholderText="Name" />
+                        <TextBox Grid.Column="1" Text="{Binding Path}" PlaceholderText="Image, ROM or ISO file" />
+                        <Button Grid.Column="2" Classes="small" Click="OnBrowseRom" ToolTip.Tip="Browse"><TextBlock Classes="ico" Text="&#xec5b;" /></Button>
+                        <Button Grid.Column="3" Classes="small" Click="OnRemoveRom" ToolTip.Tip="Remove"><TextBlock Text="✕" FontSize="13" /></Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
+        </DockPanel>
+      </TabItem>
+
+      <!-- Actions -->
+      <TabItem Header="Actions">
+        <DockPanel Margin="10">
+          <CheckBox DockPanel.Dock="Top" Content="Include library integration play actions" IsChecked="{Binding IncludeLibraryPluginAction}"
+                    IsVisible="{Binding IsLibraryGame}" ToolTip.Tip="Also offer starting the game through its launcher (Steam, Lutris...)." />
+          <Button DockPanel.Dock="Top" Content="Add Action" Click="OnAddAction" HorizontalAlignment="Left" Margin="0,10" />
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Actions}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ActionRow">
+                  <Border Classes="box" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+                      <TextBlock Classes="field" Text="Name" />
+                      <TextBox Grid.Column="1" Text="{Binding Name}" />
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                        <Button Classes="small" Click="OnActionUp" ToolTip.Tip="Move up"><TextBlock Text="▲" FontSize="10" /></Button>
+                        <Button Classes="small" Click="OnActionDown" ToolTip.Tip="Move down"><TextBlock Text="▼" FontSize="10" /></Button>
+                        <Button Classes="small" Click="OnActionRemove" ToolTip.Tip="Remove"><TextBlock Text="✕" FontSize="13" /></Button>
+                      </StackPanel>
+                      <TextBlock Grid.Row="1" Classes="field" Text="Type" />
+                      <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                        <ComboBox ItemsSource="{x:Static vm:ActionRow.Types}" SelectedItem="{Binding Type}" MinWidth="140" />
+                        <CheckBox Content="Play action" IsChecked="{Binding IsPlayAction}" />
+                      </StackPanel>
+                      <TextBlock Grid.Row="2" Classes="field" Text="Path" IsVisible="{Binding HasPath}" />
+                      <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Path}" IsVisible="{Binding HasPath}"
+                               PlaceholderText="Program, script or Windows .exe; or a URL" />
+                      <Button Grid.Row="2" Grid.Column="2" Classes="small" Click="OnBrowseActionPath" IsVisible="{Binding IsFile}" HorizontalAlignment="Left"
+                              ToolTip.Tip="Browse"><TextBlock Classes="ico" Text="&#xec5b;" /></Button>
+                      <TextBlock Grid.Row="3" Classes="field" Text="Arguments" IsVisible="{Binding IsFile}" />
+                      <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Arguments}" IsVisible="{Binding IsFile}" />
+                      <TextBlock Grid.Row="4" Classes="field" Text="Working folder" IsVisible="{Binding IsFile}" />
+                      <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding WorkingDir}" IsVisible="{Binding IsFile}" PlaceholderText="Program's folder" />
+                      <TextBlock Grid.Row="2" Classes="field" Text="Script" IsVisible="{Binding IsScript}" VerticalAlignment="Top" />
+                      <TextBox Grid.Row="2" Grid.RowSpan="3" Grid.Column="1" Text="{Binding Script}" IsVisible="{Binding IsScript}"
+                               AcceptsReturn="True" MinHeight="90" FontFamily="monospace" PlaceholderText="bash" />
+                      <TextBlock Grid.Row="2" Grid.Column="1" Classes="dim" TextWrapping="Wrap" IsVisible="{Binding IsEmulator}"
+                                 Text="Starts the game's ROM with an emulator. Emulators are set up in a later version; this action is kept as it is." />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+
+      <!-- Scripts -->
+      <TabItem Header="Scripts">
+        <Grid Margin="10" ColumnDefinitions="210,*" RowDefinitions="*,*,*,Auto" RowSpacing="10" ColumnSpacing="10">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Execute before starting a game" TextWrapping="Wrap" />
+            <CheckBox Content="Execute global script" IsChecked="{Binding UseGlobalPreScript}" />
+          </StackPanel>
+          <TextBox Grid.Column="1" Text="{Binding PreScript}" AcceptsReturn="True" FontFamily="monospace" VerticalContentAlignment="Top" />
+          <StackPanel Grid.Row="1" Spacing="8">
+            <TextBlock Text="Execute after a game is started" TextWrapping="Wrap" />
+            <CheckBox Content="Execute global script" IsChecked="{Binding UseGlobalGameStartedScript}" />
+          </StackPanel>
+          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding GameStartedScript}" AcceptsReturn="True" FontFamily="monospace" VerticalContentAlignment="Top" />
+          <StackPanel Grid.Row="2" Spacing="8">
+            <TextBlock Text="Execute after exiting a game" TextWrapping="Wrap" />
+            <CheckBox Content="Execute global script" IsChecked="{Binding UseGlobalPostScript}" />
+          </StackPanel>
+          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PostScript}" AcceptsReturn="True" FontFamily="monospace" VerticalContentAlignment="Top" />
+          <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Classes="dim" TextWrapping="Wrap"
+                     Text="Scripts run with bash in the game's folder. The game's details are in environment variables: PLAYNITE_GAME_ID, PLAYNITE_GAME_NAME, PLAYNITE_GAME_INSTALL_DIR... A script that fails before starting stops the game from starting. PowerShell scripts from Windows Playnite need rewriting." />
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
 </Window>

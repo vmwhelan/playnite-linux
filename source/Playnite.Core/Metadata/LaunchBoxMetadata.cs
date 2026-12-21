@@ -338,13 +338,93 @@ namespace Playnite.Metadata
                 return null;
             }
 
+            using var connection = OpenReadOnly();
+            var best = FindBest(connection, game);
+            return best == null ? null : Convert(best, LoadImages(connection, (long)best["id"]));
+        }
+
+        public string FindMatchId(Game game, CancellationToken cancelToken)
+        {
+            if (!IsReady)
+            {
+                return null;
+            }
+
+            using var connection = OpenReadOnly();
+            return FindBest(connection, game)?["id"]?.ToString();
+        }
+
+        /// <summary>Games whose name (or another name) contains the words searched, best matches first.</summary>
+        public List<MetadataSearchResult> Search(string query, CancellationToken cancelToken)
+        {
+            var norm = SteamStoreMetadata.NormalizeName(query);
+            if (!IsReady || norm.IsNullOrEmpty())
+            {
+                return new List<MetadataSearchResult>();
+            }
+
+            using var connection = OpenReadOnly();
+            using var command = connection.CreateCommand();
+            command.CommandText = @"SELECT id, name, platform, release_year, developer, norm FROM games
+                WHERE norm LIKE $like OR id IN (SELECT id FROM names WHERE norm LIKE $like)
+                ORDER BY (norm = $n) DESC, (norm LIKE $prefix) DESC, rating_count DESC LIMIT 60";
+            command.Parameters.AddWithValue("$n", norm);
+            command.Parameters.AddWithValue("$like", "%" + norm.Replace(" ", "%") + "%");
+            command.Parameters.AddWithValue("$prefix", norm + "%");
+            var results = new List<MetadataSearchResult>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                results.Add(new MetadataSearchResult
+                {
+                    Id = reader.GetInt64(0).ToString(CultureInfo.InvariantCulture),
+                    Name = reader.IsDBNull(1) ? null : reader.GetString(1),
+                    Platforms = reader.IsDBNull(2) ? new List<string>() : new List<string> { reader.GetString(2) },
+                    Year = reader.IsDBNull(3) ? null : (int)reader.GetInt64(3),
+                    Developers = reader.IsDBNull(4) ? new List<string>() : new List<string> { reader.GetString(4) }
+                });
+            }
+
+            return results;
+        }
+
+        public FetchedMetadata FetchResult(MetadataSearchResult result, CancellationToken cancelToken)
+        {
+            if (!IsReady || !long.TryParse(result?.Id, out var id))
+            {
+                return null;
+            }
+
+            using var connection = OpenReadOnly();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT * FROM games WHERE id = $id";
+            command.Parameters.AddWithValue("$id", id);
+            using var reader = command.ExecuteReader();
+            if (!reader.Read())
+            {
+                return null;
+            }
+
+            var row = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < reader.FieldCount; i++)
+            {
+                row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+            }
+
+            reader.Close();
+            return Convert(row, LoadImages(connection, id));
+        }
+
+        /// <summary>The automatic match: same name (or alternate name), on the game's platform.</summary>
+        private Dictionary<string, object> FindBest(SqliteConnection connection, Game game)
+        {
+
             var wanted = SteamStoreMetadata.NormalizeName(game.Name);
             if (wanted.IsNullOrEmpty())
             {
                 return null;
             }
 
-            using var connection = OpenReadOnly();
             var candidates = new List<Dictionary<string, object>>();
             using (var command = connection.CreateCommand())
             {
@@ -379,13 +459,8 @@ namespace Playnite.Metadata
                 ?? (platforms.Count == 0
                     ? candidates.OrderByDescending(a => (a["platform"] as string) == "Windows").ThenByDescending(RatingCount).FirstOrDefault()
                     : null);
-            if (best == null)
-            {
-                // A platform is known but LaunchBox lists the game elsewhere: not the same game.
-                return null;
-            }
-
-            return Convert(best, LoadImages(connection, (long)best["id"]));
+            // Null when a platform is known but LaunchBox lists the game elsewhere: not the same game.
+            return best;
         }
 
         private static long RatingCount(Dictionary<string, object> row) => row["rating_count"] is long count ? count : 0;
@@ -410,8 +485,14 @@ namespace Playnite.Metadata
             static List<string> Split(object value) =>
                 (value as string ?? string.Empty).Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
+            var platform = row["platform"] as string;
+            var spec = platform.IsNullOrEmpty() ? null
+                : PlatformNames.FirstOrDefault(a => a.Value.Contains(platform, StringComparer.OrdinalIgnoreCase) && a.Key != "pc_linux").Key;
             var result = new FetchedMetadata
             {
+                Name = (row["name"] as string)?.Trim(),
+                Platforms = platform.IsNullOrEmpty() ? new List<MetadataProperty>()
+                    : new List<MetadataProperty> { spec != null ? new MetadataSpecProperty(spec) : new MetadataNameProperty(platform) },
                 Description = row["overview"] as string,
                 Genres = Split(row["genres"]),
                 Developers = Split(row["developer"]),

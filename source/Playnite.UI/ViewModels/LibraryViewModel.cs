@@ -717,6 +717,44 @@ namespace Playnite.UI.ViewModels
             launcher.Play(game);
         }
 
+        /// <summary>Upstream's "Set Completion Status" (Guid.Empty clears it).</summary>
+        public void SetCompletionStatus(GameViewModel game, Guid statusId) => UpdateGame(game, g => g.CompletionStatusId = statusId);
+
+        /// <summary>Upstream's "Set Category…": the game's categories become exactly these.</summary>
+        public void SetCategories(GameViewModel game, IEnumerable<Guid> categoryIds) =>
+            UpdateGame(game, g => g.CategoryIds = categoryIds.Distinct().ToList() is { Count: > 0 } ids ? ids : null);
+
+        /// <summary>Upstream's "Calculate install size": adds up the install folder.</summary>
+        public async Task CalculateInstallSize(GameViewModel game)
+        {
+            var folder = game?.Game.InstallDirectory;
+            StatusMessage = $"Calculating the install size of {game?.Name}…";
+            var size = await Task.Run(() => Playnite.Linux.InstallSize.Calculate(folder));
+            if (size == null)
+            {
+                StatusMessage = $"Couldn't find the install folder of {game?.Name}.";
+                return;
+            }
+
+            UpdateGame(game, g => g.InstallSize = size);
+            StatusMessage = $"{game.Name} takes {GameViewModel.FormatSize(size.Value)}.";
+        }
+
+        /// <summary>Upstream's "Create Desktop Shortcut": a launcher that plays the game through Playnite.</summary>
+        public void CreateDesktopShortcut(GameViewModel game)
+        {
+            try
+            {
+                var icon = game.Game.Icon.IsNullOrEmpty() ? null : library.Database.GetFullFilePath(game.Game.Icon);
+                var path = Playnite.Linux.DesktopShortcut.Create(game.Game, Playnite.Linux.DesktopShortcut.GetCommand(), icon);
+                StatusMessage = $"Created {path}.";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                StatusMessage = $"Couldn't create the shortcut: {e.Message}";
+            }
+        }
+
         /// <summary>Marks or unmarks a game as favorite.</summary>
         public void SetFavorite(GameViewModel game, bool favorite) => UpdateGame(game, g => g.Favorite = favorite);
 

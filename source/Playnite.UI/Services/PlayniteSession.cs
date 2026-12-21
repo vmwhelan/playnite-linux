@@ -86,7 +86,7 @@ namespace Playnite.UI.Services
                     .Select(a => a.LutrisService);
             }
 
-            session.Launcher = new GameLauncher(session.Database, session.Importer);
+            session.Launcher = new GameLauncher(session.Database, session.Importer) { Settings = () => session.AppSettings, UiContext = uiContext };
             session.Installer = new GameInstaller(session.Database, session.Importer);
             return session;
         }

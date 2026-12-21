@@ -14,7 +14,12 @@ namespace Playnite.Metadata
     /// <summary>What one source knows about a game. Empty lists and nulls mean "not known".</summary>
     public class FetchedMetadata
     {
+        /// <summary>The game's name at the source (the editor's "Name"; batch downloads only use it when the Name field is on).</summary>
+        public string Name { get; set; }
         public string Description { get; set; }
+        /// <summary>Platforms as upstream's platform ids where known (MetadataSpecProperty), else names.</summary>
+        public List<MetadataProperty> Platforms { get; set; } = new();
+        public List<MetadataProperty> Regions { get; set; } = new();
         public List<string> Genres { get; set; } = new();
         public List<string> Developers { get; set; } = new();
         public List<string> Publishers { get; set; } = new();
@@ -46,6 +51,65 @@ namespace Playnite.Metadata
 
         /// <summary>Looks the game up; null when not found.</summary>
         FetchedMetadata Fetch(Game game, CancellationToken cancelToken);
+
+        /// <summary>Games at the source matching a search (the editor's "Select Item" list).</summary>
+        List<MetadataSearchResult> Search(string query, CancellationToken cancelToken) => new();
+
+        /// <summary>The metadata of one search result.</summary>
+        FetchedMetadata FetchResult(MetadataSearchResult result, CancellationToken cancelToken) => null;
+
+        /// <summary>The result id the automatic match would pick for a game (shown first in the search); null if none.</summary>
+        string FindMatchId(Game game, CancellationToken cancelToken) => null;
+    }
+
+    /// <summary>One game in a source's search results.</summary>
+    public class MetadataSearchResult
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public int? Year { get; set; }
+        public List<string> Platforms { get; set; } = new();
+        public List<string> Developers { get; set; } = new();
+
+        /// <summary>Upstream's title line: "Grand Theft Auto IV (2008)".</summary>
+        public string Title => Year == null ? Name : $"{Name} ({Year})";
+
+        /// <summary>Upstream's second line: "PC (Microsoft Windows), PlayStation 3 - Rockstar North".</summary>
+        public string Details
+        {
+            get
+            {
+                var platforms = string.Join(", ", Platforms);
+                var developers = string.Join(", ", Developers);
+                return platforms.Length > 0 && developers.Length > 0 ? $"{platforms} - {developers}" : platforms + developers;
+            }
+        }
+    }
+
+    /// <summary>Maps source values to upstream's platform and region ids (Emulation definitions, which carry IGDB ids).</summary>
+    public static class MetadataIds
+    {
+        public static MetadataProperty PlatformFromIgdb(long igdbId, string name)
+        {
+            var spec = Playnite.Emulators.Emulation.Platforms.FirstOrDefault(a => a.IgdbId == (ulong)igdbId);
+            return spec != null ? new MetadataSpecProperty(spec.Id) : name.IsNullOrWhiteSpace() ? null : new MetadataNameProperty(name.Trim());
+        }
+
+        public static MetadataProperty RegionFromIgdb(long igdbId)
+        {
+            var spec = Playnite.Emulators.Emulation.Regions.FirstOrDefault(a => a.IgdbId == (ulong)igdbId);
+            return spec == null ? null : new MetadataSpecProperty(spec.Id);
+        }
+
+        /// <summary>A display name for a platform or region value.</summary>
+        public static string NameOf(MetadataProperty property, bool region = false) => property switch
+        {
+            MetadataSpecProperty spec => (region
+                ? Playnite.Emulators.Emulation.GetRegion(spec.Id)?.Name
+                : Playnite.Emulators.Emulation.GetPlatform(spec.Id)?.Name) ?? spec.Id,
+            MetadataNameProperty named => named.Name,
+            _ => property?.ToString()
+        };
     }
 
     /// <summary>
@@ -77,11 +141,13 @@ namespace Playnite.Metadata
         public List<IMetadataSource> Sources { get; set; }
 
         /// <summary>HTTP GET returning bytes (images); null when missing. Replaceable for tests.</summary>
-        public Func<string, byte[]> GetBytes { get; set; } = url =>
+        public Func<string, byte[]> GetBytes { get; set; } = DownloadBytes;
+
+        public static byte[] DownloadBytes(string url)
         {
             using var response = SharedClient.GetAsync(url).GetAwaiter().GetResult();
             return response.IsSuccessStatusCode ? response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult() : null;
-        };
+        }
 
         /// <summary>Which fields to fill, by upstream's metadata field names.</summary>
         public Func<string, bool> IsFieldEnabled { get; set; } = _ => true;
@@ -93,12 +159,28 @@ namespace Playnite.Metadata
 
         public bool HasReadySource => CurrentSources.Any(a => a.IsReady);
 
+        /// <summary>The sources in priority order, set up or not (the editor's source menu).</summary>
+        public IReadOnlyList<IMetadataSource> AllSources => CurrentSources;
+
         /// <summary>Downloads metadata for one game and fills its empty fields.</summary>
         public MetadataResult Update(Game game, CancellationToken cancelToken = default)
         {
             var found = false;
             var changed = false;
             var current = database.Games[game.Id] ?? game;
+
+            // No source knows install sizes; an installed game's folder gives it, as upstream's library plugins do.
+            if (IsFieldEnabled("InstallSize") && current.InstallSize == null && current.IsInstalled
+                && !current.InstallDirectory.IsNullOrWhiteSpace() && Directory.Exists(current.InstallDirectory))
+            {
+                var size = Playnite.Linux.InstallSize.Calculate(current.InstallDirectory, cancelToken);
+                if (size > 0)
+                {
+                    current.InstallSize = size;
+                    changed = true;
+                }
+            }
+
             foreach (var source in CurrentSources.Where(a => a.IsReady))
             {
                 cancelToken.ThrowIfCancellationRequested();
@@ -135,10 +217,38 @@ namespace Playnite.Metadata
             return changed ? MetadataResult.Updated : found ? MetadataResult.NothingNew : MetadataResult.NotFound;
         }
 
+        /// <summary>
+        /// What each ready source has for a game, in source order, without changing it
+        /// (the game editor fills its form from this).
+        /// </summary>
+        public List<FetchedMetadata> FetchAll(Game game, CancellationToken cancelToken = default)
+        {
+            var results = new List<FetchedMetadata>();
+            foreach (var source in CurrentSources.Where(a => a.IsReady))
+            {
+                cancelToken.ThrowIfCancellationRequested();
+                try
+                {
+                    if (source.Fetch(game, cancelToken) is FetchedMetadata data)
+                    {
+                        results.Add(data);
+                    }
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    logger.Error(e, $"{source.Name} metadata failed for {game.Name}");
+                }
+            }
+
+            return results;
+        }
+
         private bool HasEmptyField(Game game)
         {
             bool Empty(string field, bool isEmpty) => IsFieldEnabled(field) && isEmpty;
             return Empty("Description", game.Description.IsNullOrWhiteSpace())
+                || Empty("Platform", !game.PlatformIds.HasItems())
+                || Empty("Region", !game.RegionIds.HasItems())
                 || Empty("Genre", !game.GenreIds.HasItems())
                 || Empty("Developer", !game.DeveloperIds.HasItems())
                 || Empty("Publisher", !game.PublisherIds.HasItems())
@@ -161,6 +271,25 @@ namespace Playnite.Metadata
             if (IsFieldEnabled("Description") && game.Description.IsNullOrWhiteSpace() && !data.Description.IsNullOrWhiteSpace())
             {
                 game.Description = data.Description.Trim();
+                changed = true;
+            }
+
+            if (IsFieldEnabled("Name") && game.Name.IsNullOrWhiteSpace() && !data.Name.IsNullOrWhiteSpace())
+            {
+                // Like every other field here, only an empty name is filled: renaming is done per game in the editor.
+                game.Name = data.Name.Trim();
+                changed = true;
+            }
+
+            if (IsFieldEnabled("Platform") && !game.PlatformIds.HasItems() && data.Platforms.Count > 0)
+            {
+                game.PlatformIds = database.Platforms.Add(data.Platforms).Select(a => a.Id).Distinct().ToList();
+                changed = true;
+            }
+
+            if (IsFieldEnabled("Region") && !game.RegionIds.HasItems() && data.Regions.Count > 0)
+            {
+                game.RegionIds = database.Regions.Add(data.Regions).Select(a => a.Id).Distinct().ToList();
                 changed = true;
             }
 

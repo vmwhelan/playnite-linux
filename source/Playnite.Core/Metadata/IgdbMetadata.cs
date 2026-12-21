@@ -30,7 +30,9 @@ namespace Playnite.Metadata
             "genres.name,themes.name,game_modes.name,player_perspectives.name," +
             "involved_companies.company.name,involved_companies.developer,involved_companies.publisher," +
             "cover.image_id,artworks.image_id,screenshots.image_id,websites.url,websites.category,websites.type," +
-            "franchises.name,collections.name";
+            "franchises.name,collections.name,platforms.name,release_dates.region,release_dates.release_region";
+
+        private const string SearchFields = "name,first_release_date,platforms.name,involved_companies.company.name,involved_companies.developer";
 
         private readonly Func<string> clientId;
         private readonly Func<string> clientSecret;
@@ -181,6 +183,36 @@ namespace Playnite.Metadata
             return item == null ? null : Convert(item);
         }
 
+        public List<MetadataSearchResult> Search(string query, CancellationToken cancelToken)
+        {
+            if (query.IsNullOrWhiteSpace())
+            {
+                return new List<MetadataSearchResult>();
+            }
+
+            return Query("games", $"search {Quote(query.Trim())}; fields {SearchFields}; limit 50;").OfType<JObject>().Select(item => new MetadataSearchResult
+            {
+                Id = (string)item["id"],
+                Name = (string)item["name"],
+                Year = ReleaseYear(item),
+                Platforms = (item["platforms"] as JArray)?.Select(a => (string)a["name"]).Where(a => !a.IsNullOrEmpty()).ToList() ?? new List<string>(),
+                Developers = (item["involved_companies"] as JArray)?.Where(a => a["developer"]?.Value<bool>() == true)
+                    .Select(a => (string)a["company"]?["name"]).Where(a => !a.IsNullOrEmpty()).ToList() ?? new List<string>()
+            }).ToList();
+        }
+
+        public FetchedMetadata FetchResult(MetadataSearchResult result, CancellationToken cancelToken)
+        {
+            if (!long.TryParse(result?.Id, out var id))
+            {
+                return null;
+            }
+
+            return Query("games", $"fields {GameFields}; where id = {id};").FirstOrDefault() is JObject item ? Convert(item) : null;
+        }
+
+        public string FindMatchId(Game game, CancellationToken cancelToken) => (string)FindGame(game, cancelToken)?["id"];
+
         /// <summary>Maps an IGDB game to Playnite fields, as upstream's IGDB metadata does.</summary>
         public static FetchedMetadata Convert(JObject item)
         {
@@ -202,6 +234,7 @@ namespace Playnite.Metadata
 
             var result = new FetchedMetadata
             {
+                Name = ((string)item["name"])?.Trim(),
                 Description = description?.Trim(),
                 Genres = Names("genres").ToList(),
                 Tags = Names("themes").ToList(),
@@ -212,6 +245,25 @@ namespace Playnite.Metadata
                 CriticScore = item["aggregated_rating"]?.Value<double?>() is double critic ? (int)Math.Round(critic) : null,
                 CommunityScore = item["rating"]?.Value<double?>() is double community ? (int)Math.Round(community) : null,
             };
+
+            foreach (var platform in (item["platforms"] as JArray ?? new JArray()).OfType<JObject>())
+            {
+                if (platform["id"]?.Value<long>() is long platformId && MetadataIds.PlatformFromIgdb(platformId, (string)platform["name"]) is { } property)
+                {
+                    result.Platforms.Add(property);
+                }
+            }
+
+            // Release regions: "release_region" in the current API, "region" before.
+            foreach (var release in (item["release_dates"] as JArray ?? new JArray()).OfType<JObject>())
+            {
+                var region = release["release_region"]?.Type == JTokenType.Integer ? release["release_region"].Value<long>()
+                    : release["region"]?.Type == JTokenType.Integer ? release["region"].Value<long>() : 0;
+                if (region > 0 && MetadataIds.RegionFromIgdb(region) is MetadataSpecProperty spec && !result.Regions.OfType<MetadataSpecProperty>().Any(a => a.Id == spec.Id))
+                {
+                    result.Regions.Add(spec);
+                }
+            }
 
             if (item["first_release_date"]?.Value<long>() is long seconds)
             {
