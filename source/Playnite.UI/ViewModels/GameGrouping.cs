@@ -26,6 +26,10 @@ namespace Playnite.UI.ViewModels
 
         public string Chevron => IsCollapsed ? "▸" : "▾";
 
+        /// <summary>Pinned to the top of the list (right-click the header).</summary>
+        [ObservableProperty]
+        private bool isPinned;
+
         /// <summary>A header in the grid spans the row: the list's width less padding and scroll bar.</summary>
         public static readonly Avalonia.Data.Converters.FuncValueConverter<double, double> RowWidth = new(width => Math.Max(0, width - 52));
 

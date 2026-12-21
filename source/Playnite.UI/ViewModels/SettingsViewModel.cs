@@ -216,6 +216,12 @@ namespace Playnite.UI.ViewModels
         public ObservableCollection<ImportExclusionItem> Exclusions { get; } = new();
         public bool HasExclusions => Exclusions.Count > 0;
         public string DataFolder => PlaynitePaths.ConfigRootPath;
+
+        /// <summary>For a Sunshine application: start (or switch) Playnite in fullscreen mode.</summary>
+        public string StreamStartCommand => Playnite.Linux.Autostart.GetCommand() + " --fullscreen";
+
+        /// <summary>Sunshine's "undo" step: back to the desktop window.</summary>
+        public string StreamEndCommand => Playnite.Linux.Autostart.GetCommand() + " --desktop";
         public string LibraryFolder => GameDatabase.GetFullDbPath(settings.DatabasePath);
 
         /// <summary>Metadata fields some source can fill (Steam Store, IGDB, LaunchBox); the rest have no source yet.</summary>
@@ -559,6 +565,9 @@ namespace Playnite.UI.ViewModels
             }
 
             // Appearance (desktop only)
+            var font = new ChoiceSetting("Font", "Font",
+                "The desktop window's font (fullscreen mode keeps its own). Windows Playnite uses Trebuchet MS, one of Microsoft's free core fonts: on Arch or CachyOS install ttf-ms-fonts (AUR), on Debian or Ubuntu ttf-mscorefonts-installer, then pick it here.",
+                FontOptions(SystemFontNames?.Invoke() ?? Array.Empty<string>()), linux.FontFamily ?? string.Empty, v => settings.Linux.FontFamily = (string)v);
             const string Background = "Background image";
             var showBackground = Toggle(Background, "Show the selected game's background in the window", null,
                 settings.ShowBackgroundImageOnWindow, v => settings.ShowBackgroundImageOnWindow = v);
@@ -713,6 +722,7 @@ namespace Playnite.UI.ViewModels
             {
                 new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, systemTitleBar, afterLaunch, afterClose, playtime, downloadMetadata }),
                 new SettingsPage("Appearance", Array.Empty<SettingItem>(), null,
+                    new SettingsPage("General", new SettingItem[] { font }),
                     new SettingsPage("Background", new SettingItem[] { showBackground, blur, blurAmount, darken, darkAmount, onGrid }),
                     new SettingsPage("Details View", detailsItems),
                     new SettingsPage("Grid View", gridItems)),
@@ -823,6 +833,29 @@ namespace Playnite.UI.ViewModels
         }
 
         /// <summary>Puts every setting back the way it was when the window opened.</summary>
+        /// <summary>The installed font families (the app sets this; tests give their own).</summary>
+        public static Func<IReadOnlyCollection<string>> SystemFontNames { get; set; }
+
+        public const string WindowsFont = "Trebuchet MS";
+
+        /// <summary>Inter (built in), Windows Playnite's Trebuchet MS (marked if it isn't installed), then the installed fonts.</summary>
+        public static List<SettingOption> FontOptions(IReadOnlyCollection<string> installed)
+        {
+            var options = new List<SettingOption>
+            {
+                new SettingOption("Inter (default)", string.Empty),
+                new SettingOption(installed.Contains(WindowsFont, StringComparer.OrdinalIgnoreCase)
+                    ? $"{WindowsFont} (Windows Playnite's font)"
+                    : $"{WindowsFont} (Windows Playnite's font, not installed)", WindowsFont)
+            };
+            options.AddRange(installed
+                .Where(a => !a.Equals(WindowsFont, StringComparison.OrdinalIgnoreCase) && !a.Equals("Inter", StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(a => a, StringComparer.CurrentCultureIgnoreCase)
+                .Select(a => new SettingOption(a, a)));
+            return options;
+        }
+
         public void Cancel()
         {
             snapshot.CopyProperties(settings, diffOnly: false, acceptJsonIgnore: true);

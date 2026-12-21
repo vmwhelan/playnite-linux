@@ -56,10 +56,12 @@ namespace Playnite.UI.Services
             if (settings.DatabasePath.IsNullOrEmpty())
             {
                 settings.DatabasePath = GameDatabase.GetDefaultPath(PlaynitePaths.IsPortable, null);
-                settings.FirstTimeWizardComplete = true;
                 settings.SaveSettings();
             }
 
+            // A fresh install (settings brought over from Windows Playnite have this set): the first-time setup
+            // runs before anything is imported.
+            session.IsFirstRun = !settings.FirstTimeWizardComplete;
             logger.Info($"Playnite {Updater.CurrentVersion} (Linux), data {PlaynitePaths.ConfigRootPath}, library {GameDatabase.GetFullDbPath(settings.DatabasePath)}");
             session.Database = new GameDatabase(settings.DatabasePath);
             session.Database.OpenDatabase();
@@ -90,6 +92,9 @@ namespace Playnite.UI.Services
             session.Installer = new GameInstaller(session.Database, session.Importer);
             return session;
         }
+
+        /// <summary>The first-time setup hasn't run yet.</summary>
+        public bool IsFirstRun { get; set; }
 
         public void SwitchMode(ApplicationMode mode)
         {

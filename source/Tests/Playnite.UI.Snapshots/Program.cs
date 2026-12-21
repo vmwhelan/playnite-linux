@@ -146,6 +146,7 @@ namespace Playnite.UI.Snapshots
                 return RealImport(session, outDir);
             }
 
+            var ok0 = FirstRunTest(session, outDir);
             var emptyLibrary = new LibraryViewModel(session.Library, session.Launcher, session.Importer);
             Snapshot(new DesktopWindow { DataContext = new DesktopViewModel(emptyLibrary, new NullShell()), Width = 1400, Height = 860 }, Path.Combine(outDir, "desktop-empty.png"));
 
@@ -169,7 +170,7 @@ namespace Playnite.UI.Snapshots
             desktopModel.IsFilterPanelVisible = true;
             library.Filters.Groups.First(a => a.Title == "Platform").Options.First(a => a.Name == "PC (Linux)").IsChecked = true;
             Snapshot(desktop, Path.Combine(outDir, "desktop-list-filtered.png"));
-            var ok = Check(library.Games.Count > 0 && library.Games.All(a => a.Platforms.Contains("PC (Linux)")), $"platform filter shows only Linux games ({library.Games.Count})");
+            var ok = Check(library.Games.Count > 0 && library.Games.All(a => a.Platforms.Contains("PC (Linux)")), $"platform filter shows only Linux games ({library.Games.Count})") && ok0;
             library.Filters.Clear();
             library.SetHidden(library.Games.First(a => a.Name == "Iron Meadow"), true);
             Pump(300);
@@ -188,7 +189,9 @@ namespace Playnite.UI.Snapshots
             Pump(50);
             ok &= Check(desktop.Icon != null && dialog.Icon != null, $"windows (dialogs too) carry Playnite's icon for the taskbar ({desktop.Icon != null}, {dialog.Icon != null})");
             dialog.Close();
+            ok &= FontTest(desktop, outDir);
             ok &= GroupingTest(desktopModel, desktop, outDir);
+            ok &= PinnedGroupsTest(desktopModel, desktop, outDir);
             ok &= MultiSelectTest(session, desktopModel, desktop, outDir);
             ok &= FilterPresetsTest(session, desktopModel, desktop, outDir);
             ok &= LibraryManagerTest(session, outDir);
@@ -212,7 +215,17 @@ namespace Playnite.UI.Snapshots
             settingsModel.SelectedPage = settingsModel.AllPages.First(a => a.Title == "Auto Close Clients");
             Snapshot(settingsWindow, Path.Combine(outDir, "settings-autoclose.png"));
             settingsModel.SelectedPage = settingsModel.Pages.First(a => a.Title == "Appearance");
-            ok &= Check(settingsModel.SelectedPage?.Title == "Background", "a parent settings page opens its first child");
+            settingsModel.SelectedPage = settingsModel.AllPages.First(a => a.Title == "Advanced");
+            Snapshot(settingsWindow, Path.Combine(outDir, "settings-advanced.png"));
+            ok &= Check(settingsModel.StreamStartCommand.EndsWith(" --fullscreen") && settingsModel.StreamEndCommand.EndsWith(" --desktop")
+                    && Playnite.UI.Program.RequestFor(StartupOptions.Parse(new[] { "--fullscreen" })) == "fullscreen"
+                    && Playnite.UI.Program.RequestFor(StartupOptions.Parse(new[] { "--desktop" })) == "desktop"
+                    && Playnite.UI.Program.RequestFor(StartupOptions.Parse(Array.Empty<string>())) == "show",
+                "Moonlight/Sunshine: --fullscreen and --desktop switch a running Playnite; Settings › Advanced shows the commands");
+            settingsModel.SelectedPage = settingsModel.Pages.First(a => a.Title == "Appearance");
+            ok &= Check(settingsModel.SelectedPage?.Title == "General" && settingsModel.SelectedPage.Items.Any(a => a.Title == "Font"),
+                "a parent settings page opens its first child (Appearance › General, with Font)");
+            Snapshot(settingsWindow, Path.Combine(outDir, "settings-appearance-font.png"));
             settingsWindow.Close(); // closing without Save is a cancel
 
             library.SelectedGame = library.Games.First(a => a.Name == "Nebula Drift");
@@ -628,6 +641,109 @@ namespace Playnite.UI.Snapshots
             Pump(600);
             ok &= Check(withBackgrounds[2].Background != null && ReferenceEquals(backdrop.Shown, withBackgrounds[2].Background),
                 "the game you stop on fades in");
+            return ok;
+        }
+
+        /// <summary>First-time setup: shown on a fresh install, choices go to the settings, no import before Finish.</summary>
+        private static bool FirstRunTest(PlayniteSession session, string outDir)
+        {
+            var ok = Check(session.IsFirstRun && !session.AppSettings.FirstTimeWizardComplete, "a fresh install starts with the first-time setup");
+            var settings = session.AppSettings.GetClone();
+            var model = new FirstRunViewModel(settings, session.Importer.Libraries, () => null);
+            var window = new FirstRunWindow { DataContext = model, Width = 760, Height = 680 };
+            ok &= Check(model.DownloadMetadata, "metadata for new games starts on in first-time setup");
+            Snapshot(window, Path.Combine(outDir, "first-run-welcome.png"));
+            model.Next();
+            Snapshot(window, Path.Combine(outDir, "first-run-libraries.png"));
+            ok &= Check(model.Libraries.All(a => a.Include == a.IsFound), "libraries found on this computer start checked, others not");
+            foreach (var library in model.Libraries)
+            {
+                library.Include = library.Library is SteamLibrary;
+            }
+
+            model.Next();
+            Snapshot(window, Path.Combine(outDir, "first-run-metadata.png"));
+            model.TestIgdb().Wait();
+            ok &= Check(model.IgdbStatus?.StartsWith("Enter both") == true, "Test without credentials asks for them (and contacts nothing)");
+            model.IgdbClientId = " client-id ";
+            model.IgdbClientSecret = "secret";
+            model.Next();
+            Snapshot(window, Path.Combine(outDir, "first-run-finish.png"));
+            ok &= Check(model.IsFinish && model.Summary.Contains("import your games from Steam") && model.Summary.Contains("then IGDB"), "the last page says what Finish will import and the source order");
+            model.Apply();
+            var steamId = session.Importer.Libraries.OfType<SteamLibrary>().First().Id;
+            ok &= Check(settings.Linux.IgdbClientId == "client-id" && settings.Linux.IgdbClientSecret == "secret" && settings.Linux.DownloadMetadataForNewGames
+                    && settings.Linux.IsLibraryEnabled(steamId) && session.Importer.Libraries.Where(a => a.Id != steamId).All(a => !settings.Linux.IsLibraryEnabled(a.Id)),
+                "the choices are saved to the settings (credentials trimmed, unchosen libraries off)");
+            ok &= Check(session.Database.Games.Count == 0, "nothing is imported before Finish");
+            model.Back();
+            ok &= Check(model.IsMetadata, "Back");
+            window.Close();
+            return ok;
+        }
+
+        /// <summary>Pin groups to the top of a grouping (PC platforms first), reorder and unpin them.</summary>
+        private static bool PinnedGroupsTest(DesktopViewModel model, DesktopWindow window, string outDir)
+        {
+            var library = model.Library;
+            library.Filters.Clear();
+            library.GroupBy = SDK.Models.GroupableField.Platform;
+            Pump(200);
+            List<GameGroupHeader> Headers() => library.DisplayItems.OfType<GameGroupHeader>().ToList();
+            var natural = Headers().Select(a => a.Title).ToList();
+            var linux = Headers().First(a => a.Title == "PC (Linux)");
+            var windows = Headers().First(a => a.Title == "PC (Windows)");
+            library.SetPinned(windows, true);
+            library.SetPinned(Headers().First(a => a.Title == "PC (Linux)"), true);
+            var titles = Headers().Select(a => a.Title).ToList();
+            var ok = Check(titles.Take(2).SequenceEqual(new[] { "PC (Windows)", "PC (Linux)" }) && Headers().Take(2).All(a => a.IsPinned) && !Headers()[2].IsPinned,
+                $"pinned groups come first, in pin order ({string.Join(", ", titles.Take(3))})");
+            Snapshot(window, Path.Combine(outDir, "desktop-pinned-groups.png"));
+            library.MovePinned(Headers().First(a => a.Title == "PC (Linux)"), -1);
+            ok &= Check(Headers().Select(a => a.Title).Take(2).SequenceEqual(new[] { "PC (Linux)", "PC (Windows)" }), "Move Up reorders the pinned groups");
+            ok &= Check(!library.CanMovePinned(Headers()[0], -1) && library.CanMovePinned(Headers()[0], 1), "the first pinned group can only move down");
+
+            library.GroupBy = SDK.Models.GroupableField.Genre;
+            Pump(100);
+            ok &= Check(Headers().All(a => !a.IsPinned), "pins belong to one grouping field");
+            library.GroupBy = SDK.Models.GroupableField.Platform;
+            Pump(100);
+            ok &= Check(Headers()[0].Title == "PC (Linux)" && Headers()[0].IsPinned, "and come back with it");
+
+            library.SetPinned(Headers().First(a => a.Title == "PC (Linux)"), false);
+            library.SetPinned(Headers().First(a => a.Title == "PC (Windows)"), false);
+            ok &= Check(Headers().Select(a => a.Title).SequenceEqual(natural), "unpinning restores the usual order");
+            library.GroupBy = SDK.Models.GroupableField.None;
+            Pump(100);
+            return ok;
+        }
+
+        /// <summary>Settings › Appearance › Font: the options, and applying one to open windows.</summary>
+        private static bool FontTest(DesktopWindow window, string outDir)
+        {
+            var options = SettingsViewModel.FontOptions(new[] { "Noto Sans", "Inter", "Fira Sans" });
+            var ok = Check(options[0].Label == "Inter (default)" && (string)options[0].Value == string.Empty
+                    && options[1].Label.Contains("not installed") && (string)options[1].Value == "Trebuchet MS"
+                    && options.Skip(2).Select(a => a.Label).SequenceEqual(new[] { "Fira Sans", "Noto Sans" }),
+                "font choices: Inter, Windows Playnite's Trebuchet MS (marked if missing), then installed fonts");
+            ok &= Check(SettingsViewModel.FontOptions(new[] { "Trebuchet MS" })[1].Label == "Trebuchet MS (Windows Playnite's font)", "an installed Trebuchet MS isn't marked missing");
+
+            var app = (App)Application.Current;
+            var installed = FontManager.Current.SystemFonts.Select(a => a.Name).FirstOrDefault(a => a != "Inter");
+            if (installed == null)
+            {
+                return Check(false, "a system font to test with");
+            }
+
+            var before = window.FontFamily.Name;
+            app.ApplyFont(installed);
+            Pump(100);
+            ok &= Check(window.FontFamily.Name == installed, $"picking a font changes the open window ({before} -> {window.FontFamily.Name})");
+            app.ApplyFont("No Such Font 123");
+            Pump(100);
+            ok &= Check(window.FontFamily.Name == before, "a font that isn't installed keeps the default");
+            app.ApplyFont(null);
+            Pump(100);
             return ok;
         }
 

@@ -38,10 +38,13 @@ namespace Playnite.UI
                 lifetime = desktop;
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 session = PlayniteSession.Start(StartupOptions.Current, new AvaloniaSynchronizationContext());
+                SettingsViewModel.SystemFontNames = () => Avalonia.Media.FontManager.Current.SystemFonts.Select(a => a.Name).ToList();
+                WatchFont(session.AppSettings);
                 library = new LibraryViewModel(session.Library, session.Launcher, session.Importer, session.Installer)
                 {
                     Metadata = MetadataSourcesFor(session).CreateUpdater(session.Database),
                     DownloadMetadataAfterUpdate = () => session.AppSettings.Linux.DownloadMetadataForNewGames,
+                    PinnedGroupsStore = () => session.AppSettings.Linux.PinnedGroups,
                     AfterImport = result =>
                     {
                         if (session.AppSettings.GameSortingNameAutofill)
@@ -88,7 +91,12 @@ namespace Playnite.UI
                     Dispatcher.UIThread.Post(() => StartGame(startId), DispatcherPriority.Background);
                 }
 
-                if (ShouldUpdateLibraryOnStartup(session.AppSettings))
+                if (session.IsFirstRun)
+                {
+                    // Libraries and IGDB are chosen before the first import.
+                    Dispatcher.UIThread.Post(() => _ = RunFirstTimeSetup(), DispatcherPriority.Background);
+                }
+                else if (ShouldUpdateLibraryOnStartup(session.AppSettings))
                 {
                     session.AppSettings.LastLibraryUpdateCheck = DateTime.Now;
                     library.UpdateLibraryCommand.Execute(null);
@@ -105,13 +113,105 @@ namespace Playnite.UI
             base.OnFrameworkInitializationCompleted();
         }
 
+        private Avalonia.Styling.Style fontStyle;
+        private string appliedFont;
+
+        /// <summary>Settings › Appearance › Font, applied right away (Cancel puts the old one back).</summary>
+        private void WatchFont(PlayniteSettings settings)
+        {
+            void Update() => ApplyFont(settings.Linux.FontFamily);
+            System.ComponentModel.PropertyChangedEventHandler onLinux = (_, e) =>
+            {
+                if (e.PropertyName == nameof(Playnite.Linux.LinuxSettings.FontFamily))
+                {
+                    Update();
+                }
+            };
+            var watched = settings.Linux;
+            watched.PropertyChanged += onLinux;
+            settings.PropertyChanged += (_, _) =>
+            {
+                // Cancel replaces the Linux settings object.
+                if (!ReferenceEquals(watched, settings.Linux))
+                {
+                    watched.PropertyChanged -= onLinux;
+                    watched = settings.Linux;
+                    watched.PropertyChanged += onLinux;
+                }
+
+                Update();
+            };
+            Update();
+        }
+
+        /// <summary>Sets every window's and popup's font; null or a font that isn't installed keeps Inter.</summary>
+        public void ApplyFont(string family)
+        {
+            if (family == appliedFont)
+            {
+                return;
+            }
+
+            appliedFont = family;
+            if (fontStyle != null)
+            {
+                Styles.Remove(fontStyle);
+                fontStyle = null;
+            }
+
+            if (string.IsNullOrWhiteSpace(family)
+                || !Avalonia.Media.FontManager.Current.SystemFonts.Any(a => string.Equals(a.Name, family, StringComparison.OrdinalIgnoreCase)))
+            {
+                return;
+            }
+
+            fontStyle = new Avalonia.Styling.Style(x => Avalonia.Styling.Selectors.Is<TopLevel>(x))
+            {
+                Setters = { new Avalonia.Styling.Setter(Avalonia.Controls.Primitives.TemplatedControl.FontFamilyProperty, new Avalonia.Media.FontFamily(family)) }
+            };
+            Styles.Add(fontStyle);
+        }
+
+        /// <summary>
+        /// The first-time setup over the main window; Finish imports the chosen libraries. Closing it early keeps
+        /// the defaults and doesn't import (it's in the Playnite menu to run again).
+        /// </summary>
+        public async System.Threading.Tasks.Task RunFirstTimeSetup()
+        {
+            var model = new FirstRunViewModel(session.AppSettings, session.Importer.Libraries, () => MetadataSourcesFor(session).Igdb);
+            var finished = currentWindow != null
+                ? await new FirstRunWindow { DataContext = model }.ShowDialog<bool?>(currentWindow)
+                : null;
+            session.IsFirstRun = false;
+            if (!session.AppSettings.FirstTimeWizardComplete)
+            {
+                session.AppSettings.FirstTimeWizardComplete = true;
+                session.AppSettings.SaveSettings();
+            }
+
+            if (finished == true)
+            {
+                session.AppSettings.LastLibraryUpdateCheck = DateTime.Now;
+                library.UpdateLibraryCommand.Execute(null);
+            }
+        }
+
         /// <summary>A later start of Playnite: show the window, or play the game it was asked to.</summary>
-        private void OnOtherStart(string request)
+        internal void OnOtherStart(string request)
         {
             if (request.StartsWith("start ", StringComparison.Ordinal) && Guid.TryParse(request.Substring(6), out var id))
             {
                 StartGame(id);
                 return;
+            }
+
+            if (request == "fullscreen" && session.Mode != ApplicationMode.Fullscreen)
+            {
+                SwitchToFullscreen();
+            }
+            else if (request == "desktop" && session.Mode != ApplicationMode.Desktop)
+            {
+                SwitchToDesktop();
             }
 
             if (currentWindow != null)

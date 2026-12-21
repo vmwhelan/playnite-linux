@@ -147,6 +147,33 @@ namespace Playnite.Linux
             }
         }
 
+        private string fontFamily;
+        /// <summary>
+        /// The desktop font; null is the built-in Inter. Upstream's own FontFamilyName (Trebuchet MS) isn't used, so
+        /// settings brought over from Windows don't switch fonts by themselves.
+        /// </summary>
+        public string FontFamily
+        {
+            get => fontFamily;
+            set
+            {
+                fontFamily = string.IsNullOrWhiteSpace(value) ? null : value;
+                OnPropertyChanged();
+            }
+        }
+
+        private Dictionary<string, List<string>> pinnedGroups = new Dictionary<string, List<string>>();
+        /// <summary>Groups pinned to the top, by grouping field name, in pin order (group keys).</summary>
+        public Dictionary<string, List<string>> PinnedGroups
+        {
+            get => pinnedGroups;
+            set
+            {
+                pinnedGroups = value ?? new Dictionary<string, List<string>>();
+                OnPropertyChanged();
+            }
+        }
+
         public bool IsLibraryEnabled(Guid pluginId) => !DisabledLibraries.Contains(pluginId);
 
         public void SetLibraryEnabled(Guid pluginId, bool enabled)

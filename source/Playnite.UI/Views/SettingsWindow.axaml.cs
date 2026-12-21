@@ -48,6 +48,22 @@ namespace Playnite.UI.Views
 
         private void OnFillSortingNames(object sender, RoutedEventArgs e) => Model?.FillSortingNames();
 
+        private async void OnCopyStreamStart(object sender, RoutedEventArgs e) => await CopyText(Model.StreamStartCommand, sender);
+
+        private async void OnCopyStreamEnd(object sender, RoutedEventArgs e) => await CopyText(Model.StreamEndCommand, sender);
+
+        private async System.Threading.Tasks.Task CopyText(string text, object sender)
+        {
+            if (Clipboard is { } clipboard)
+            {
+                await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
+                if (sender is Button button)
+                {
+                    button.Content = "Copied";
+                }
+            }
+        }
+
         private void OnOpenDataFolder(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(Model.DataFolder);
 
         private void OnOpenLibraryFolder(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(Model.LibraryFolder);

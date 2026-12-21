@@ -8,13 +8,22 @@ namespace Playnite.UI
         /// <summary>Receives requests from later starts; null when not started through Main (tests).</summary>
         public static Services.SingleInstance Instance { get; private set; }
 
+        /// <summary>What a second start asks the running Playnite to do.</summary>
+        public static string RequestFor(StartupOptions options) =>
+            options.StartGameId is Guid id ? $"start {id}"
+            : options.Fullscreen ? "fullscreen"
+            : options.Desktop ? "desktop"
+            : "show";
+
         [STAThread]
         public static int Main(string[] args)
         {
             StartupOptions.Current = StartupOptions.Parse(args);
             var options = StartupOptions.Current;
             Instance = new Services.SingleInstance(options.UserDataDir);
-            if (Instance.TrySend(options.StartGameId is Guid id ? $"start {id}" : "show"))
+            // A second start hands its request to the running Playnite: play a game, switch mode
+            // (--fullscreen from Moonlight/Sunshine, --desktop when the stream ends), or just come to the front.
+            if (Instance.TrySend(RequestFor(options)))
             {
                 return 0; // the running Playnite takes it from here
             }

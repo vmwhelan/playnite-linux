@@ -208,6 +208,18 @@
             <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).LibraryFolder}" TextWrapping="Wrap" VerticalAlignment="Center" />
             <Button Grid.Row="1" Grid.Column="2" Content="Open" Click="OnOpenLibraryFolder" />
           </Grid>
+
+          <TextBlock Classes="pageheader" Text="Game streaming (Moonlight / Sunshine)" Margin="0,16,0,0" />
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="To open Playnite in fullscreen mode when you connect with Moonlight, add an application in Sunshine (Applications › Add New) with the command below. If Playnite is already open, it switches the running copy to fullscreen. Optionally, add the second command as the &quot;undo&quot; of a command preparation step, to go back to the desktop window when the stream ends." />
+          <Grid ColumnDefinitions="150,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnSpacing="12">
+            <TextBlock Classes="label" Text="Command" VerticalAlignment="Center" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).StreamStartCommand}" TextWrapping="Wrap" VerticalAlignment="Center" FontFamily="monospace" />
+            <Button Grid.Column="2" Content="Copy" Click="OnCopyStreamStart" />
+            <TextBlock Grid.Row="1" Classes="label" Text="When the stream ends" VerticalAlignment="Center" />
+            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).StreamEndCommand}" TextWrapping="Wrap" VerticalAlignment="Center" FontFamily="monospace" />
+            <Button Grid.Row="1" Grid.Column="2" Content="Copy" Click="OnCopyStreamEnd" />
+          </Grid>
         </StackPanel>
       </StackPanel>
     </ScrollViewer>

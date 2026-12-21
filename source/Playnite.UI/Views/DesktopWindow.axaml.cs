@@ -168,6 +168,12 @@ namespace Playnite.UI.Views
         private void OnListContextRequested(object sender, ContextRequestedEventArgs e)
         {
             var item = (e.Source as Control)?.FindAncestorOfType<ListBoxItem>(true);
+            if (item?.DataContext is GameGroupHeader header && Model != null)
+            {
+                ShowGroupMenu(header, item);
+                e.Handled = true;
+                return;
+            }
             if (item?.DataContext is GameViewModel game)
             {
                 // Right-click inside a multiple selection acts on all of it, as upstream.
@@ -314,6 +320,32 @@ namespace Playnite.UI.Views
                 flyout.Items.Add(item);
             }
 
+            flyout.ShowAt(anchor);
+        }
+
+        /// <summary>A group header's menu: pin it to the top of this grouping (e.g. PC platforms first), or reorder the pinned ones.</summary>
+        private void ShowGroupMenu(GameGroupHeader header, Control anchor)
+        {
+            var library = Model.Library;
+            var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+            MenuItem Item(string text, Action action, bool enabled = true)
+            {
+                var item = new MenuItem { Header = text, IsEnabled = enabled };
+                item.Click += (_, _) => action();
+                return item;
+            }
+
+            flyout.Items.Add(header.IsPinned
+                ? Item("Unpin", () => library.SetPinned(header, false))
+                : Item("Pin to Top", () => library.SetPinned(header, true)));
+            if (header.IsPinned)
+            {
+                flyout.Items.Add(Item("Move Up", () => library.MovePinned(header, -1), library.CanMovePinned(header, -1)));
+                flyout.Items.Add(Item("Move Down", () => library.MovePinned(header, 1), library.CanMovePinned(header, 1)));
+            }
+
+            flyout.Items.Add(new Separator());
+            flyout.Items.Add(Item(header.IsCollapsed ? "Expand" : "Collapse", () => library.ToggleGroup(header)));
             flyout.ShowAt(anchor);
         }
 
@@ -782,6 +814,8 @@ namespace Playnite.UI.Views
             };
             await window.ShowDialog<int>(this);
         }
+
+        private void OnFirstTimeSetup(object sender, RoutedEventArgs e) => _ = (Avalonia.Application.Current as App)?.RunFirstTimeSetup();
 
         /// <summary>Library › Library Manager…</summary>
         private async void OnLibraryManager(object sender, RoutedEventArgs e)

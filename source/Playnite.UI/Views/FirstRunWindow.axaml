@@ -1,0 +1,110 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        x:Class="Playnite.UI.Views.FirstRunWindow"
+        x:DataType="vm:FirstRunViewModel"
+        Title="Welcome to Playnite"
+        Width="760" Height="680" MinWidth="620" MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PnPanel}">
+  <Window.Styles>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style Selector="TextBlock.body">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="LineHeight" Value="22" />
+    </Style>
+    <Style Selector="TextBlock.step">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,2" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="14,10">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Classes="dim" Text="{Binding StepText}" VerticalAlignment="Center" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button Content="Back" MinWidth="80" HorizontalContentAlignment="Center" IsVisible="{Binding CanGoBack}" Click="OnBack" />
+          <Button Classes="accent" Content="{Binding NextText}" MinWidth="80" HorizontalContentAlignment="Center" Click="OnNext" IsDefault="True" x:Name="NextButton" />
+        </StackPanel>
+        <Panel />
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer Padding="28,22,28,16">
+      <Panel>
+        <!-- Welcome -->
+        <StackPanel IsVisible="{Binding IsWelcome}" Spacing="8">
+          <Image Source="avares://Playnite.UI/Assets/Images/applogo.png" Width="72" Height="72" HorizontalAlignment="Left" Margin="0,0,0,8" />
+          <TextBlock Classes="title" Text="Welcome to Playnite" />
+          <TextBlock Classes="body" Text="This short setup picks the game libraries to import and sets up metadata (descriptions, genres, covers and backgrounds), so your games arrive complete." />
+          <TextBlock Classes="body" Text="Playnite imports from Steam, Lutris, Heroic and the itch.io app. Games installed some other way, Windows programs and emulated games can be added any time from the Playnite menu (Add Game)." />
+          <TextBlock Classes="body dim" Margin="0,8,0,0" Text="Nothing is imported until you press Finish." />
+        </StackPanel>
+
+        <!-- Libraries -->
+        <StackPanel IsVisible="{Binding IsLibraries}" Spacing="10">
+          <TextBlock Classes="title" Text="Game libraries" />
+          <TextBlock Classes="body" Text="Choose the libraries to import. Those found on this computer are already checked." />
+          <ItemsControl ItemsSource="{Binding Libraries}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FirstRunLibrary">
+                <CheckBox IsChecked="{Binding Include}" Margin="0,3">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Status}" Classes="dim" FontSize="12" TextWrapping="Wrap" />
+                  </StackPanel>
+                </CheckBox>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Spacing="6" IsVisible="{Binding HasSteam}" Margin="0,8,0,0">
+            <TextBlock Text="Steam Web API key (optional)" FontWeight="SemiBold" />
+            <TextBlock Classes="body dim" FontSize="12"
+                       Text="Without it, only installed Steam games are imported. With a key (steamcommunity.com/dev/apikey, any domain name), games you own but haven't installed come in too. Your Steam profile's game details must be public." />
+            <TextBox Text="{Binding SteamApiKey}" PasswordChar="•" PlaceholderText="Leave empty to import installed games only" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Metadata -->
+        <StackPanel IsVisible="{Binding IsMetadata}" Spacing="8">
+          <TextBlock Classes="title" Text="Metadata" />
+          <CheckBox IsChecked="{Binding DownloadMetadata}" Content="Download metadata for new games after each import" />
+          <TextBlock Classes="body" Margin="0,6,0,0"
+                     Text="IGDB has the most complete data, also for emulated and non-Steam games, but needs a free Twitch developer account. Set it up now so your first import already uses it, or skip it: the Steam Store and LaunchBox work without an account." />
+          <Border Classes="box" Padding="14,10" Margin="0,6,0,0">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Setting up IGDB (about 2 minutes)" FontWeight="SemiBold" Margin="0,0,0,4" />
+              <TextBlock Classes="step" Text="1. Sign in at dev.twitch.tv with a Twitch account (create one if needed). Twitch requires two-factor authentication to be on for developer apps." />
+              <TextBlock Classes="step" Text="2. Open Applications › Register Your Application (the button below goes straight there)." />
+              <TextBlock Classes="step" Text="3. Name: anything unique, e.g. &quot;Playnite Linux&quot; plus your name. OAuth Redirect URL: http://localhost. Category: Application Integration. Client Type: Confidential. Then Create." />
+              <TextBlock Classes="step" Text="4. Press Manage next to the new application, copy the Client ID, then press New Secret and copy the Client Secret (it's shown only once)." />
+              <TextBlock Classes="step" Text="5. Paste both below and press Test." />
+              <Button Content="Open dev.twitch.tv…" Click="OnOpenTwitch" Margin="0,8,0,0" />
+            </StackPanel>
+          </Border>
+          <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" RowSpacing="6" Margin="0,6,0,0">
+            <TextBlock Text="Client ID" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding IgdbClientId}" />
+            <TextBlock Grid.Row="1" Text="Client Secret" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding IgdbClientSecret}" PasswordChar="•" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Content="Test" Click="OnTestIgdb" IsEnabled="{Binding !IsTesting}" />
+            <TextBlock Classes="dim" VerticalAlignment="Center" Text="{Binding IgdbStatus}" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Finish -->
+        <StackPanel IsVisible="{Binding IsFinish}" Spacing="8">
+          <TextBlock Classes="title" Text="Ready" />
+          <TextBlock Classes="body" Text="{Binding Summary}" />
+        </StackPanel>
+      </Panel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

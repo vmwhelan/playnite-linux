@@ -317,7 +317,8 @@ namespace Playnite.UI.ViewModels
                     .SelectMany(game => Grouping.GroupsOf(game.Game, GroupBy).Select(group => (group, game)))
                     .GroupBy(a => a.group.Key)
                     .Select(g => (group: g.First().group, games: g.Select(a => a.game).ToList()))
-                    .OrderBy(a => a.group.Order)
+                    .OrderBy(a => PinIndex(a.group.Key))
+                    .ThenBy(a => a.group.Order)
                     .ThenBy(a => a.group.Title, StringComparer.CurrentCultureIgnoreCase);
                 foreach (var (group, members) in groups)
                 {
@@ -326,6 +327,7 @@ namespace Playnite.UI.ViewModels
                         ? old
                         : new GameGroupHeader(group.Key, group.Title, members.Count, collapsed);
                     header.IsCollapsed = collapsed;
+                    header.IsPinned = PinIndex(group.Key) != int.MaxValue;
                     newHeaders[group.Key] = header;
                     items.Add(header);
                     if (!collapsed)
@@ -932,6 +934,60 @@ namespace Playnite.UI.ViewModels
         {
             UpdateGame(game, g => g.Hidden = hidden);
             StatusMessage = hidden ? $"Hid {game.Name}. Check \"Hidden\" in the filter panel to see hidden games." : $"{game.Name} is visible again.";
+        }
+
+        /// <summary>Pinned groups by grouping field (Settings keeps them; tests use their own).</summary>
+        public Func<Dictionary<string, List<string>>> PinnedGroupsStore { get; set; }
+
+        private readonly Dictionary<string, List<string>> localPins = new();
+
+        private List<string> Pins(bool create = false)
+        {
+            var store = PinnedGroupsStore?.Invoke() ?? localPins;
+            var field = GroupBy.ToString();
+            if (!store.TryGetValue(field, out var list) && create)
+            {
+                list = store[field] = new List<string>();
+            }
+
+            return list;
+        }
+
+        private int PinIndex(string key) => Pins()?.IndexOf(key) is int i && i >= 0 ? i : int.MaxValue;
+
+        /// <summary>Pins a group to the top of this grouping (after groups pinned earlier), or unpins it.</summary>
+        public void SetPinned(GameGroupHeader header, bool pinned)
+        {
+            var pins = Pins(create: true);
+            pins.Remove(header.Key);
+            if (pinned)
+            {
+                pins.Add(header.Key);
+            }
+
+            Refresh();
+        }
+
+        /// <summary>Moves a pinned group up (-1) or down (+1) among the pinned ones.</summary>
+        public void MovePinned(GameGroupHeader header, int direction)
+        {
+            var pins = Pins();
+            var index = pins?.IndexOf(header.Key) ?? -1;
+            var target = index + direction;
+            if (index < 0 || target < 0 || target >= pins.Count)
+            {
+                return;
+            }
+
+            (pins[index], pins[target]) = (pins[target], pins[index]);
+            Refresh();
+        }
+
+        public bool CanMovePinned(GameGroupHeader header, int direction)
+        {
+            var pins = Pins();
+            var index = pins?.IndexOf(header.Key) ?? -1;
+            return index >= 0 && index + direction >= 0 && index + direction < pins.Count;
         }
 
         /// <summary>The games selected in the list (Ctrl/Shift-click); the focused one is <see cref="SelectedGame"/>.</summary>

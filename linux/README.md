@@ -14,6 +14,12 @@ Early. What works today:
 - **Library**: the upstream game database (LiteDB 4), so a library folder copied
   from Windows Playnite opens unchanged. Settings, emulator definitions and
   localization files are shared with upstream.
+- **First-time setup**, on a fresh install (settings brought over from Windows
+  Playnite skip it): choose the libraries to import (those found are
+  checked; optional Steam Web API key), set up IGDB with step-by-step Twitch
+  developer instructions and a Test button, and whether new games get
+  metadata. Nothing is imported until Finish, so the first import already
+  uses IGDB. Run it again from the Playnite menu (*First-Time Setup…*).
 - **Library import**, run on startup and with *Update library* (F5). Games
   uninstalled in their launcher are flagged as not installed.
   - **Steam**: every library folder, plus non-Steam games added to Steam, with
@@ -41,6 +47,9 @@ Early. What works today:
     minimized, what happens when a game starts and closes;
   - Appearance: background blur and darkening; which fields the details pane
     shows; Grid View cover size, shape, spacing, names and darkening;
+  - Appearance › General: the desktop font (Inter by default; Windows
+    Playnite's Trebuchet MS once Microsoft's core fonts are installed, e.g.
+    `ttf-ms-fonts` from the AUR, or any installed font);
   - Fullscreen, Libraries (which to import, update frequency, Steam API key),
     Metadata (which fields to download), Sorting (automatic sorting names), and
     Windows Games (runner and Proton version);
@@ -63,7 +72,8 @@ Early. What works today:
   favorites, hidden, library, platform, genre, developer, publisher, category,
   features, tags, completion), search and sort, grouping (by library, source,
   platform, genre, year, last played, time played, score, install drive and
-  more, with collapsible groups), an explorer panel to browse by one field, and
+  more, with collapsible groups; right-click a group header to pin it to the
+  top of that grouping, e.g. PC (Windows) and PC (Linux) first), an explorer panel to browse by one field, and
   the game overview laid out like upstream's (background banner with the cover,
   one value per line; clicking a library, platform, genre, company, feature,
   category or tag shows only games with it, the install folder opens in the
@@ -175,6 +185,15 @@ Early. What works today:
 
 Not yet: more metadata sources (SteamGridDB, PCGamingWiki, HowLongToBeat), Bottles, themes,
 the addon browser.
+
+## Game streaming (Moonlight / Sunshine)
+
+To open Playnite in fullscreen mode when you connect with Moonlight, add an
+application in Sunshine whose command is Playnite with `--fullscreen`
+(*Settings › Advanced* shows the exact command, with a Copy button). If
+Playnite is already running, that start switches the running copy to
+fullscreen instead of opening a second one; `--desktop` switches back, for
+example as the "undo" of a Sunshine command preparation step.
 
 ## Build and run
 
