@@ -1,4 +1,4 @@
-﻿using LiteDB;
+using LiteDB;
 using Moq;
 using NUnit.Framework;
 using Playnite;
@@ -20,6 +20,7 @@ namespace Playnite.Tests.Database
     public class GameDatabaseFileTests
     {
         [Test]
+        [Platform("Win", Reason = "Linux port: needs .exe icon extraction (Linux TODO); see Playnite.Core.Tests/Linux")]
         public void AddFileTest()
         {
             using (var db = new GameDbTestWrapper())
@@ -97,6 +98,8 @@ namespace Playnite.Tests.Database
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows directory separator; see Playnite.Core.Tests/Linux")]
         public void ImageFilePathReuseTest()
         {
             using (var db = new GameDbTestWrapper())

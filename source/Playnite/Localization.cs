@@ -1,4 +1,4 @@
-﻿using Playnite.Common;
+using Playnite.Common;
 using Playnite.SDK;
 using Playnite.Settings;
 using System;
@@ -10,8 +10,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Markup;
 
 namespace Playnite
 {
@@ -141,43 +139,78 @@ namespace Playnite
             return langs.OrderBy(a => a.LocaleString).ToList();
         }
 
-        public static void SetLanguage(string language)
+        // Linux port: localization files stay in upstream's XAML format, but are read
+        // as XML into a dictionary instead of being merged into WPF resources.
+        private static readonly object stringsLock = new object();
+        private static Dictionary<string, string> sourceStrings = new Dictionary<string, string>();
+        private static Dictionary<string, string> languageStrings = new Dictionary<string, string>();
+        private static readonly Dictionary<string, string> addonStrings = new Dictionary<string, string>();
+
+        /// <summary>Raised after the language changes so the UI can refresh bound text.</summary>
+        public static event EventHandler LanguageChanged;
+
+        private static readonly System.Xml.Linq.XNamespace xamlNs = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+        /// <summary>Reads x:Key/value pairs from a localization XAML file. Empty values are skipped.</summary>
+        public static Dictionary<string, string> ParseStringsFile(string path)
         {
-            var dictionaries = Application.Current.Resources.MergedDictionaries;
-            if (CurrentLanguage != SourceLanguageId)
+            var result = new Dictionary<string, string>();
+            var doc = System.Xml.Linq.XDocument.Load(path);
+            foreach (var element in doc.Root.Elements())
             {
-                var currentLang = dictionaries.FirstOrDefault(a => a["LanguageName"] != null && a.Source == null);
-                if (currentLang != null)
+                var key = (string)element.Attribute(xamlNs + "Key");
+                if (key != null && !element.Value.IsNullOrEmpty())
                 {
-                    dictionaries.Remove(currentLang);
+                    result[key] = element.Value;
                 }
             }
 
+            return result;
+        }
+
+        /// <summary>Loads the English source strings (LocSource.xaml). Call once at startup.</summary>
+        public static void LoadSourceStrings(string locSourcePath)
+        {
+            var strings = ParseStringsFile(locSourcePath);
+            lock (stringsLock)
+            {
+                sourceStrings = strings;
+            }
+        }
+
+        /// <summary>Gets a localized string, falling back to English, or null when the key is unknown.</summary>
+        public static string GetString(string key)
+        {
+            lock (stringsLock)
+            {
+                if (languageStrings.TryGetValue(key, out var value) ||
+                    addonStrings.TryGetValue(key, out value) ||
+                    sourceStrings.TryGetValue(key, out value))
+                {
+                    return value;
+                }
+            }
+
+            return null;
+        }
+
+        public static void SetLanguage(string language)
+        {
+            var strings = new Dictionary<string, string>();
             var langFile = Path.Combine(PlaynitePaths.LocalizationsPath, language + ".xaml");
             if (File.Exists(langFile) && language != SourceLanguageId)
             {
-                ResourceDictionary res = null;
                 try
                 {
-                    res = Xaml.FromFile<ResourceDictionary>(langFile);
-                    res.Source = new Uri(langFile, UriKind.Absolute);
-                    // Unstranslated strings are imported as empty entries by Crowdin.
-                    // We need to remove them to make sure that origina English text will be displayed instead.
-                    foreach (var key in res.Keys)
-                    {
-                        if (res[key] is string locString && locString.IsNullOrEmpty())
-                        {
-                            res.Remove(key);
-                        }
-                    }
+                    // Untranslated strings are imported as empty entries by Crowdin;
+                    // ParseStringsFile drops them so English is shown instead.
+                    strings = ParseStringsFile(langFile);
                 }
                 catch (Exception e) when (!PlayniteEnvironment.ThrowAllErrors)
                 {
                     logger.Error(e, $"Failed to parse localization file {langFile}");
                     return;
                 }
-
-                dictionaries.Add(res);
 
                 ApplicationLanguageCultureInfo = new CultureInfo(language.Replace("_", "-"), false);
             }
@@ -186,41 +219,34 @@ namespace Playnite
                 ApplicationLanguageCultureInfo = new CultureInfo("en-US", false); // english is the default language
             }
 
+            lock (stringsLock)
+            {
+                languageStrings = strings;
+            }
+
             CurrentLanguage = language;
+            LanguageChanged?.Invoke(null, EventArgs.Empty);
         }
 
         public static void LoadAddonLocalization(string addonDir)
         {
-            var dictionaries = Application.Current.Resources.MergedDictionaries;
-            void loadString(string xamlPath)
+            void loadStrings(string xamlPath)
             {
-                ResourceDictionary res = null;
                 try
                 {
-                    res = Xaml.FromFile<ResourceDictionary>(xamlPath);
-                    res.Source = new Uri(xamlPath, UriKind.Absolute);
-                    foreach (var key in res.Keys)
+                    var strings = ParseStringsFile(xamlPath);
+                    lock (stringsLock)
                     {
-                        if (res[key] is string locString)
+                        foreach (var pair in strings)
                         {
-                            if (locString.IsNullOrEmpty())
-                            {
-                                res.Remove(key);
-                            }
-                        }
-                        else
-                        {
-                            res.Remove(key);
+                            addonStrings[pair.Key] = pair.Value;
                         }
                     }
                 }
                 catch (Exception e) when (!PlayniteEnvironment.ThrowAllErrors)
                 {
                     logger.Error(e, $"Failed to parse localization file {xamlPath}");
-                    return;
                 }
-
-                dictionaries.Add(res);
             }
 
             var localDir = Path.Combine(addonDir, PlaynitePaths.LocalizationsDirName);
@@ -235,13 +261,13 @@ namespace Playnite
                 return;
             }
 
-            loadString(enXaml);
+            loadStrings(enXaml);
             if (CurrentLanguage != "english" && CurrentLanguage != "en_US")
             {
                 var langXaml = Path.Combine(localDir, $"{CurrentLanguage}.xaml");
                 if (File.Exists(langXaml))
                 {
-                    loadString(langXaml);
+                    loadStrings(langXaml);
                 }
             }
         }

@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Tests for Playnite.Core on Linux. Compiles upstream's Playnite.Tests sources in
+    place (linked) where they cover core code, plus Linux-specific tests in this folder.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <!-- SDK and core grant internals access to "Playnite.Tests". -->
+    <AssemblyName>Playnite.Tests</AssemblyName>
+    <RootNamespace>Playnite.Tests</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);CS1591;CA1416;NUnit2005;NUnit2006</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Playnite.Core\Playnite.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- NUnit 3: upstream tests use classic Assert.AreEqual, removed from NUnit 4's Assert. -->
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="System.IO.Packaging" Version="10.0.1" />
+    <PackageReference Include="Moq" Version="4.21.0" />
+    <PackageReference Include="System.IO.Abstractions.TestingHelpers" Version="2.1.0.227" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude="bin\**;obj\**" />
+    <Compile Include="..\Playnite.Tests\_TestTools\*.cs;..\Playnite.Tests\Database\**\*.cs;..\Playnite.Tests\Models\**\*.cs;..\Playnite.Tests\Emulators\**\*.cs;..\Playnite.Tests\Settings\**\*.cs;..\Playnite.Tests\Manifests\**\*.cs;..\Playnite.Tests\CloneObjectTests.cs;..\Playnite.Tests\CueSheetTests.cs;..\Playnite.Tests\DictionaryTests.cs;..\Playnite.Tests\GameFieldComparerTests.cs;..\Playnite.Tests\IniParserTests.cs;..\Playnite.Tests\ListExtensionsTests.cs;..\Playnite.Tests\M3UTests.cs;..\Playnite.Tests\ReleaseDateTests.cs;..\Playnite.Tests\SerializationTests.cs;..\Playnite.Tests\SortableNameConverterTests.cs;..\Playnite.Tests\StringExtensionsTests.cs;..\Playnite.Tests\PathsTests.cs;..\Playnite.Tests\SelectableDbItemListTests.cs;..\Playnite.Tests\FileSystemTests.cs"
+             Exclude="..\Playnite.Tests\_TestTools\MockWindowFactory.cs;..\Playnite.Tests\_TestTools\TestPlayniteApplication.cs;..\Playnite.Tests\_TestTools\MockDialogsFactory.cs;..\Playnite.Tests\_TestTools\TestResourceProvider.cs;..\Playnite.Tests\_TestTools\TestsSetupClass.cs"
+             LinkBase="Upstream" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\Playnite.Tests\Resources\**\*" LinkBase="Resources" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

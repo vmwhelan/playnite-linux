@@ -1,4 +1,4 @@
-﻿using Moq;
+using Moq;
 using Playnite.API;
 using Playnite.Metadata;
 using Playnite.SDK;
@@ -65,13 +65,9 @@ namespace Playnite.Tests
 
         public static void SetEntryAssembly(Assembly assembly)
         {
-            AppDomainManager manager = new AppDomainManager();
-            FieldInfo entryAssemblyfield = manager.GetType().GetField("m_entryAssembly", BindingFlags.Instance | BindingFlags.NonPublic);
-            entryAssemblyfield.SetValue(manager, assembly);
-
-            AppDomain domain = AppDomain.CurrentDomain;
-            FieldInfo domainManagerField = domain.GetType().GetField("_domainManager", BindingFlags.Instance | BindingFlags.NonPublic);
-            domainManagerField.SetValue(domain, manager);
+            // Linux port: .NET has a supported API for this; the AppDomainManager
+            // reflection hack only worked on .NET Framework.
+            Assembly.SetEntryAssembly(assembly);
         }
 
         public static Mock<IPlayniteAPI> GetTestingApi()

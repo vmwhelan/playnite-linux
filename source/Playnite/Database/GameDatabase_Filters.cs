@@ -1,5 +1,4 @@
-﻿using Playnite.SDK.Models;
-using Playnite.ViewModels;
+using Playnite.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -195,7 +194,7 @@ namespace Playnite.Database
                 return game.Name.IndexOf(filterSettings.Name.Substring(1), StringComparison.OrdinalIgnoreCase) >= 0;
             }
 
-            return SearchViewModel.MatchTextFilter(filterSettings.Name, game.Name, true);
+            return TextMatching.MatchTextFilter(filterSettings.Name, game.Name, true);
         }
 
         private bool MatchReleaseYear(Game game)

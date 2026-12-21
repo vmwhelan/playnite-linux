@@ -1,11 +1,11 @@
-﻿using Playnite.SDK.Models;
+using Playnite.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Controls;
 
 namespace Playnite.SDK.Controls
 {
@@ -35,27 +35,22 @@ namespace Playnite.SDK.Controls
         /// <summary>
         ///
         /// </summary>
-        public static readonly DependencyProperty GameContextProperty = DependencyProperty.Register(
-            nameof(GameContext),
-            typeof(Game),
-            typeof(PluginUserControl),
-            new PropertyMetadata(null, GameContextPropertyChangedCallback));
+        public static readonly StyledProperty<Game> GameContextProperty =
+            AvaloniaProperty.Register<PluginUserControl, Game>(nameof(GameContext));
 
-        private static void GameContextPropertyChangedCallback(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+        static PluginUserControl()
         {
-            var newContext = e.NewValue as Game;
-            var oldContext = e.OldValue as Game;
-            if (sender is PluginUserControl obj)
+            GameContextProperty.Changed.AddClassHandler<PluginUserControl>((obj, e) =>
             {
                 try
                 {
-                    obj.GameContextChanged(oldContext, newContext);
+                    obj.GameContextChanged(e.OldValue as Game, e.NewValue as Game);
                 }
                 catch (Exception exc)
                 {
                     logger.Error(exc, $"GameContextChanged from {obj.GetType().Name} plugin control failed.");
                 }
-            }
+            });
         }
 
         /// <summary>

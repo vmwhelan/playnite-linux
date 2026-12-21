@@ -1,0 +1,72 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        x:Class="Playnite.UI.Views.EditGameWindow"
+        x:DataType="vm:EditGameViewModel"
+        Title="Edit game"
+        Width="640" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PnPanel}">
+  <StackPanel Margin="24" Spacing="16">
+    <TextBlock Text="Edit game" FontSize="20" FontWeight="Bold" />
+
+    <Grid ColumnDefinitions="140,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="8">
+      <TextBlock Grid.Row="0" Text="Name" Classes="label" VerticalAlignment="Center" />
+      <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" x:Name="NameBox" />
+
+      <TextBlock Grid.Row="1" Text="Sorting name" Classes="label" VerticalAlignment="Center" />
+      <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding SortingName}" Watermark="Same as name" />
+
+      <TextBlock Grid.Row="2" Text="Install folder" Classes="label" VerticalAlignment="Center" />
+      <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding InstallDirectory}" />
+      <Button Grid.Row="2" Grid.Column="2" Content="Browse…" Click="OnBrowseInstallDir" />
+
+      <CheckBox Grid.Row="3" Grid.Column="1" Content="Installed" IsChecked="{Binding IsInstalled}" />
+    </Grid>
+
+    <Border Height="1" Background="{StaticResource PnPanelRaised}" />
+
+    <StackPanel Spacing="10">
+      <TextBlock Text="Program" FontWeight="SemiBold" />
+      <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding IsLibraryGame}">
+        <Run Text="Imported from" /> <Run Text="{Binding LibraryName}" /><Run Text=". Leave the program empty to start it through" /> <Run Text="{Binding LibraryName}" /><Run Text=", or set one to run it directly." />
+      </TextBlock>
+      <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasOtherPlayAction}">
+        <Run Text="Started with" /> <Run Text="{Binding OtherPlayAction}" /><Run Text=". This kind of action can't be edited here yet." />
+      </TextBlock>
+      <Grid ColumnDefinitions="140,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="8" IsVisible="{Binding CanEditAction}">
+        <TextBlock Grid.Row="0" Text="Program" Classes="label" VerticalAlignment="Center" />
+        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ActionPath}" Watermark="Linux program, script or Windows .exe" />
+        <Button Grid.Row="0" Grid.Column="2" Content="Browse…" Click="OnBrowseProgram" />
+
+        <TextBlock Grid.Row="1" Text="Arguments" Classes="label" VerticalAlignment="Center" />
+        <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ActionArguments}" />
+
+        <TextBlock Grid.Row="2" Text="Working folder" Classes="label" VerticalAlignment="Center" />
+        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ActionWorkingDir}" Watermark="Program's folder" />
+      </Grid>
+    </StackPanel>
+
+    <Border Height="1" Background="{StaticResource PnPanelRaised}" />
+
+    <Grid ColumnDefinitions="140,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="8">
+      <TextBlock Grid.Row="0" Text="Cover" Classes="label" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                 Text="{Binding CoverText}" />
+      <Button Grid.Row="0" Grid.Column="2" Content="Choose…" Click="OnChooseCover" />
+
+      <TextBlock Grid.Row="1" Text="Background" Classes="label" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                 Text="{Binding BackgroundText}" />
+      <Button Grid.Row="1" Grid.Column="2" Content="Choose…" Click="OnChooseBackground" />
+    </Grid>
+
+    <TextBlock x:Name="ErrorText" Foreground="#FF7A7A" TextWrapping="Wrap" IsVisible="False" />
+
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button Classes="accent" Content="Save" MinWidth="90" HorizontalContentAlignment="Center"
+              IsEnabled="{Binding CanSave}" Click="OnSave" IsDefault="True" />
+      <Button Content="Cancel" MinWidth="90" HorizontalContentAlignment="Center" Click="OnCancel" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -31,10 +31,10 @@ namespace Playnite
             get; set;
         }
 
-        public System.Windows.WindowState State
+        public Avalonia.Controls.WindowState State
         {
             get; set;
-        } = System.Windows.WindowState.Normal;
+        } = Avalonia.Controls.WindowState.Normal;
     }
 
     public class WindowPositions

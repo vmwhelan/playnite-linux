@@ -1,4 +1,4 @@
-﻿using Playnite;
+using Playnite;
 using Playnite.SDK;
 using Playnite.SDK.Models;
 using Playnite.SDK.Plugins;
@@ -11,7 +11,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
-using System.Windows.Data;
 
 namespace System
 {
@@ -527,7 +526,7 @@ namespace System
             {
                 showSelectedOnly = value;
                 OnPropertyChanged();
-                CollectionView?.Refresh();
+                OnPropertyChanged(nameof(FilteredItems));
             }
         }
 
@@ -543,20 +542,16 @@ namespace System
             {
                 searchText = value;
                 OnPropertyChanged();
-                CollectionView?.Refresh();
+                OnPropertyChanged(nameof(FilteredItems));
             }
         }
 
-        private ListCollectionView collectionView;
-        public ListCollectionView CollectionView
-        {
-            get => collectionView;
-            private set
-            {
-                collectionView = value;
-                OnPropertyChanged();
-            }
-        }
+        /// <summary>
+        /// Items matching the search text, sorted by name. Linux port: replaces the
+        /// WPF ListCollectionView; the UI binds to this and gets change notifications.
+        /// </summary>
+        public IEnumerable<SelectableItem<DatabaseObject>> FilteredItems =>
+            Items.Where(CollectionViewFilter).OrderBy(a => a.Item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
         public SelectableDbItemList(
             IEnumerable<DatabaseObject> collection,
@@ -580,9 +575,6 @@ namespace System
                 Items.Insert(0, newItem);
             }
 
-            CollectionView = (ListCollectionView)CollectionViewSource.GetDefaultView(Items);
-            CollectionView.Filter = CollectionViewFilter;
-            CollectionView.SortDescriptions.Add(new SortDescription("Item.Name", ListSortDirection.Ascending));
         }
 
         public void Add(DatabaseObject item, bool selected = false)
@@ -608,7 +600,7 @@ namespace System
                 OnSelectionChanged();
             }
 
-            CollectionView?.Refresh();
+            OnPropertyChanged(nameof(FilteredItems));
         }
 
         public void SetItems(IEnumerable<DatabaseObject> items, IEnumerable<Guid> selected = null)
@@ -655,7 +647,7 @@ namespace System
                 OnSelectionChanged();
             }
 
-            CollectionView?.Refresh();
+            OnPropertyChanged(nameof(FilteredItems));
         }
 
         public bool Remove(DatabaseObject item)
@@ -675,7 +667,7 @@ namespace System
                 }
 
                 OnCollectionChanged();
-                CollectionView?.Refresh();
+                OnPropertyChanged(nameof(FilteredItems));
                 return true;
             }
         }

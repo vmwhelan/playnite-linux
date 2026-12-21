@@ -1,4 +1,4 @@
-﻿using Playnite.API;
+using Playnite.API;
 using Playnite.Common;
 using Playnite.Plugins;
 using Playnite.SDK;
@@ -7,12 +7,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Management.Automation;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Windows.Markup;
 using Microsoft.CSharp.RuntimeBinder;
 
 namespace Playnite
@@ -80,7 +78,6 @@ namespace Playnite
                     // but the actual system player used by media player is broken somehow.
                     exception.StackTrace?.Contains("MediaPlayerState") == true ||
                     // Seems to happen with script extensions somehow calling PowerShell, or from PS, via blocking ProgressDialog
-                    exception is PSInvalidOperationException ||
                     // Typical issue in themes where theme dev uses color where brush should be and vice versa
                     exception.Message.Contains("Media.Color") && exception.Message.Contains("Media.Brush"))
                 {
@@ -89,7 +86,7 @@ namespace Playnite
                 }
 
                 // These are common suspects for issues with custom themes that often come up in automated crash reports.
-                if (customThemeInUse && exception is InvalidOperationException or InvalidCastException or XamlParseException)
+                if (customThemeInUse && exception is InvalidOperationException or InvalidCastException or System.Xml.XmlException)
                 {
                     crashInfo.IsExtensionCrash = true;
                     return crashInfo;

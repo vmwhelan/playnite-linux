@@ -1,0 +1,100 @@
+using Playnite.Common;
+using Playnite.Database;
+using Playnite.Libraries;
+using Playnite.SDK;
+using System;
+using System.IO;
+using System.Threading;
+
+namespace Playnite.UI.Services
+{
+    /// <summary>
+    /// Initializes the core (paths, logging, serialization, localization, settings,
+    /// database) and owns the services both UI modes share.
+    /// </summary>
+    public sealed class PlayniteSession : PlayniteApplication, IDisposable
+    {
+        private static readonly ILogger logger = LogManager.GetLogger();
+
+        public LibraryService Library { get; private set; }
+        public GameLauncher Launcher { get; private set; }
+        public LibraryImporter Importer { get; private set; }
+
+        private PlayniteSession(ApplicationMode mode) : base(mode)
+        {
+        }
+
+        public static PlayniteSession Start(StartupOptions options, SynchronizationContext uiContext)
+        {
+            if (!options.UserDataDir.IsNullOrEmpty())
+            {
+                PlaynitePaths.UpdateUserDataDir(options.UserDataDir);
+            }
+
+            Directory.CreateDirectory(PlaynitePaths.ConfigRootPath);
+            PlayniteSettings.ConfigureLogger();
+            SDK.Data.Serialization.Init(new DataSerializer());
+            SDK.Data.SQLite.Init((path, flags) => new Sqlite(path, flags));
+
+            Localization.LoadSourceStrings(Path.Combine(PlaynitePaths.LocalizationsPath, PlaynitePaths.EngLocSourceFileName));
+            ResourceProvider.SetGlobalProvider(new LocalizationResourceProvider());
+
+            var settings = PlayniteSettings.LoadSettings();
+            Localization.SetLanguage(settings.Language);
+
+            var mode = options.Fullscreen || (settings.StartInFullscreen && !options.Desktop)
+                ? ApplicationMode.Fullscreen
+                : ApplicationMode.Desktop;
+            var session = new PlayniteSession(mode)
+            {
+                AppSettings = settings,
+                SyncContext = uiContext
+            };
+
+            if (settings.DatabasePath.IsNullOrEmpty())
+            {
+                settings.DatabasePath = GameDatabase.GetDefaultPath(PlaynitePaths.IsPortable, null);
+                settings.FirstTimeWizardComplete = true;
+                settings.SaveSettings();
+            }
+
+            logger.Info($"Playnite {Updater.CurrentVersion} (Linux), data {PlaynitePaths.ConfigRootPath}, library {GameDatabase.GetFullDbPath(settings.DatabasePath)}");
+            session.Database = new GameDatabase(settings.DatabasePath);
+            session.Database.OpenDatabase();
+            // Game.Platforms, .Source, .Genres... resolve their ids through this.
+            SDK.Models.Game.DatabaseReference = session.Database;
+
+            session.Library = new LibraryService(session.Database);
+            session.Importer = new LibraryImporter(session.Database, LibraryImporter.CreateDefaultLibraries(), () => settings.PlaytimeImportMode);
+            session.Launcher = new GameLauncher(session.Database, session.Importer);
+            return session;
+        }
+
+        public void SwitchMode(ApplicationMode mode)
+        {
+            Mode = mode;
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                AppSettings?.SaveSettings();
+            }
+            catch (Exception e)
+            {
+                logger.Error(e, "Failed to save settings.");
+            }
+
+            Database?.Dispose();
+        }
+    }
+
+    /// <summary>Feeds SDK ResourceProvider.GetString (used by core and plugins) from the localization tables.</summary>
+    internal sealed class LocalizationResourceProvider : IResourceProvider
+    {
+        public string GetString(string key) => Localization.GetString(key) ?? $"<!{key}!>";
+
+        public object GetResource(string key) => Localization.GetString(key);
+    }
+}

@@ -1,0 +1,34 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <SolidColorBrush x:Key="PnBackground" Color="#14161B" />
+    <SolidColorBrush x:Key="PnPanel" Color="#1C1F26" />
+    <SolidColorBrush x:Key="PnPanelRaised" Color="#252933" />
+    <SolidColorBrush x:Key="PnAccent" Color="#4C8DFF" />
+    <SolidColorBrush x:Key="PnTextDim" Color="#9AA3B2" />
+  </Styles.Resources>
+
+  <!-- Cover tile in the desktop grid. -->
+  <Style Selector="Border.cover">
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Background" Value="{StaticResource PnPanelRaised}" />
+  </Style>
+
+  <Style Selector="TextBlock.dim">
+    <Setter Property="Foreground" Value="{StaticResource PnTextDim}" />
+  </Style>
+
+  <Style Selector="TextBlock.label">
+    <Setter Property="Foreground" Value="{StaticResource PnTextDim}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <Style Selector="Button.play">
+    <Setter Property="Background" Value="{StaticResource PnAccent}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Padding" Value="28,10" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+</Styles>

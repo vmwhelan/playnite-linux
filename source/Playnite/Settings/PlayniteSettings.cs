@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -13,9 +13,9 @@ using NLog.Targets;
 using System.Configuration;
 using Playnite.Common;
 using System.Runtime.CompilerServices;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia;
 using Newtonsoft.Json.Serialization;
 using System.Runtime.Serialization;
 using Playnite.Metadata;
@@ -2638,12 +2638,12 @@ namespace Playnite
 
         public static string GetAppConfigValue(string key)
         {
-            return ConfigurationManager.AppSettings[key];
+            return AppConfig.Get(key);
         }
 
         public static bool GetAppConfigBoolValue(string key)
         {
-            if (bool.TryParse(ConfigurationManager.AppSettings[key], out var result))
+            if (bool.TryParse(AppConfig.Get(key), out var result))
             {
                 return result;
             }

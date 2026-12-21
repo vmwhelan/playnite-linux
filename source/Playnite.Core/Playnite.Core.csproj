@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    UI-agnostic core of the Linux port: database, models, settings, emulation,
+    metadata and plugin manifests. Must never reference Avalonia controls or WPF.
+    During the port, sources are compiled in place from ../Playnite; files are
+    moved here with git mv once they build cleanly.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Playnite</AssemblyName>
+    <RootNamespace>Playnite</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS1591;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Playnite.Tests" />
+    <InternalsVisibleTo Include="Playnite.UI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PlayniteSDK\Playnite.SDK.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- LiteDB stays on v4: same on-disk format as Windows Playnite 10 libraries. -->
+    <PackageReference Include="SharpCompress" Version="1.0.0" />
+    <PackageReference Include="DiscordRichPresence" Version="1.143.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageReference Include="LiteDB" Version="4.1.4" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="NLog" Version="4.7.15" />
+    <PackageReference Include="Nett" Version="0.10.1" />
+    <PackageReference Include="YamlDotNet" Version="5.4.0" />
+    <PackageReference Include="Flurl" Version="2.7.1" />
+    <PackageReference Include="Polly" Version="5.1.0" />
+    <PackageReference Include="Markdig" Version="0.18.0" />
+    <PackageReference Include="Crc32.NET" Version="1.2.0" />
+    <PackageReference Include="CommandLineParser" Version="2.8.0" />
+    <PackageReference Include="NSec.Cryptography" Version="20.2.0" />
+    <PackageReference Include="System.IO.Abstractions" Version="2.1.0.227" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude="bin\**;obj\**" />
+    <Compile Include="..\Playnite\Addons\**\*.cs;..\Playnite\Database\**\*.cs;..\Playnite\Emulators\**\*.cs;..\Playnite\Manifests\**\*.cs;..\Playnite\Metadata\**\*.cs;..\Playnite\Plugins\**\*.cs;..\Playnite\Settings\**\*.cs;..\Playnite\ThirdPartyClients\**\*.cs;..\Playnite\Common\**\*.cs;..\Playnite\API\**\*.cs;..\Playnite\Controllers\**\*.cs;..\Playnite\Localization\*.cs;..\Playnite\Scripting\PlayniteScript.cs;..\Playnite\Services\**\*.cs;..\Playnite\Extensions\GameExtensions.cs;..\Playnite\Commands\GlobalCommands.cs;..\Playnite\*.cs"
+             Exclude="..\Playnite\BindingProxy.cs;..\Playnite\ControlTemplateTools.cs;..\Playnite\ElementTreeHelper.cs;..\Playnite\MenuHelpers.cs;..\Playnite\MenuItems.cs;..\Playnite\GamesCollectionView.cs;..\Playnite\GamesCollectionViewEntry.cs;..\Playnite\ImageSourceManager.cs;..\Playnite\Themes.cs;..\Playnite\SdkHelpers.cs;..\Playnite\WindowsNotifyIconManager.cs;..\Playnite\CefTools.cs;..\Playnite\GamesEditor.cs;..\Playnite\ResourceProvider.cs;..\Playnite\Common\BindingTools.cs;..\Playnite\Common\Xaml.cs;..\Playnite\Common\Resources.cs;..\Playnite\Common\SystemDialogs.cs;..\Playnite\Common\Images.cs;..\Playnite\Common\TGASharpLib.cs;..\Playnite\Common\MarkupConverter.cs;..\Playnite\Common\Media\**\*.cs;..\Playnite\Common\Extensions\BitmapExtensions.cs;..\Playnite\Common\Extensions\BitmapIconExtensions.cs;..\Playnite\Common\Extensions\IconExtension.cs;..\Playnite\Common\Extensions\ItemsControlExtensions.cs;..\Playnite\Common\Extensions\WindowExtensions.cs;..\Playnite\Common\Extensions\KeyExtensions.cs;..\Playnite\Database\DatabaseExplorer.cs;..\Playnite\API\DesignData\**\*.cs;..\Playnite\PipeServer.cs;..\Playnite\Common\Programs.cs;..\Playnite\Common\Programs2.cs;..\Playnite\Common\SigningTools.cs;..\Playnite\GoogleImageDownloader.cs;..\Playnite\ItemSelector.cs;..\Playnite\API\PlayniteAPI.cs;..\Playnite\HdrUtilities.cs;..\Playnite\SystemIntegration.cs"
+             LinkBase="Linked" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Data files the core reads from PlaynitePaths.ProgramPath at runtime. -->
+    <None Include="..\Playnite\Emulation\**\*" LinkBase="Emulation" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Playnite\Localization\*.xaml;..\Playnite\Localization\locstatus.json" LinkBase="Localization" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -13,6 +13,7 @@ namespace Playnite.Tests
     public class PathsTests
     {
         [Test]
+        [Platform("Win", Reason = "Linux port: Windows drive paths; see Playnite.Core.Tests/Linux")]
         public void GetFinalPathNameTest()
         {
             Assert.AreEqual(@"C:\Users", Paths.GetFinalPathName(@"c:\Documents and Settings"));
@@ -21,6 +22,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows requires a file extension; see Playnite.Core.Tests/Linux")]
         public void GetValidFilePathTest()
         {
             Assert.IsTrue(Paths.IsValidFilePath(@"test.db"));
@@ -35,6 +38,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows directory separator; see Playnite.Core.Tests/Linux")]
         public void FixSeparatorsTest()
         {
             Assert.AreEqual(@"D:\GOG Games\AAAlbion\DOSBOX\dosbox.exe", Paths.FixSeparators(@"D:/GOG Games//AAAlbion\\\DOSBOX/\dosbox.exe"));
@@ -45,6 +50,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: case-insensitive Windows paths; see Playnite.Core.Tests/Linux")]
         public void AreEqualTest()
         {
             Assert.IsTrue(Paths.AreEqual(@"c:\test", @"c:\TesT"));
@@ -62,6 +69,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows drive paths; see Playnite.Core.Tests/Linux")]
         public void IsFullPathTest()
         {
             Assert.IsTrue(Paths.IsFullPath(@"c:\test"));
@@ -78,12 +87,16 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows invalid file name characters; see Playnite.Core.Tests/Linux")]
         public void GetSafeFilenameTest()
         {
             Assert.AreEqual("test aaa", Paths.GetSafePathName("test >> aaa "));
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows path test data; see Playnite.Core.Tests/Linux")]
         public void GetCommonDirectoryTest()
         {
             Assert.AreEqual(@"c:\test\", Paths.GetCommonDirectory(new string[]
@@ -123,6 +136,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows path test data; see Playnite.Core.Tests/Linux")]
         public void MathcesFilePattern()
         {
             Assert.IsTrue(Paths.MathcesFilePattern(@"c:\test\aa.txt", "*.txt"));
@@ -134,6 +149,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows MAX_PATH prefix; see Playnite.Core.Tests/Linux")]
         public void FixPathLengthTests()
         {
             Assert.AreEqual(
@@ -147,6 +164,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows invalid file name characters; see Playnite.Core.Tests/Linux")]
         public void ContainsInvalidFileNameCharsTest()
         {
             Assert.IsTrue(Paths.ContainsInvalidPathChars(@"c:\<>\aaa.txt"));

@@ -1,27 +1,27 @@
-﻿using Microsoft.Win32;
-using Playnite.SDK;
-using Playnite.Native;
+﻿using Playnite.SDK;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Linq;
-using System.Management;
-using System.Runtime.InteropServices;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 
+// Linux port: rewritten. Upstream used WMI, the Registry, WinForms Screen and
+// user32 power APIs. Public members keep their names so callers compile; the
+// Windows* members describe the Linux distribution instead.
 namespace Playnite.Common
 {
     public class SystemInfo
     {
         public bool Is64Bit { get; set; }
 
+        /// <summary>Kernel version string (uname -r).</summary>
         public string WindowsVersion { get; set; }
 
+        /// <summary>Distribution name from /etc/os-release, e.g. "CachyOS Linux".</summary>
         public string ActualWindowsVersion { get; set; }
 
+        /// <summary>Desktop session, e.g. "KDE (wayland)".</summary>
         public string WindowsEdition { get; set; }
 
         public int WindowsBuildVersion { get; set; }
@@ -37,26 +37,12 @@ namespace Playnite.Common
 
     public class ComputerScreen
     {
-        public System.Drawing.Rectangle WorkingArea { get; private set; }
-        public bool Primary { get; private set; }
-        public string DeviceName { get; private set; }
-        public System.Drawing.Rectangle Bounds { get; private set; }
-        public int BitsPerPixel { get; private set; }
-        public double Dpi { get; private set; } = 1;
-
-        public ComputerScreen()
-        {
-        }
-
-        public ComputerScreen(Screen screen)
-        {
-            WorkingArea = screen.WorkingArea;
-            Primary = screen.Primary;
-            DeviceName = screen.DeviceFriendlyName();
-            Bounds = screen.Bounds;
-            BitsPerPixel = screen.BitsPerPixel;
-            Dpi = Computer.GetScreenDpi(screen);
-        }
+        public System.Drawing.Rectangle WorkingArea { get; set; }
+        public bool Primary { get; set; }
+        public string DeviceName { get; set; }
+        public System.Drawing.Rectangle Bounds { get; set; }
+        public int BitsPerPixel { get; set; } = 32;
+        public double Dpi { get; set; } = 1;
     }
 
     public enum WindowsVersion
@@ -81,410 +67,292 @@ namespace Playnite.Common
     {
         private static readonly ILogger logger = LogManager.GetLogger();
 
-        public static readonly (string path, string args) ShutdownCmd = ("shutdown.exe", "-s -hybrid -t 0");
-        public static readonly (string path, string args) RestartCmd = ("shutdown.exe", "-r -t 0");
+        public static readonly (string path, string args) ShutdownCmd = ("systemctl", "poweroff");
+        public static readonly (string path, string args) RestartCmd = ("systemctl", "reboot");
 
-        public static WindowsVersion WindowsVersion
-        {
-            get
-            {
-                var version = Environment.OSVersion.Version;
-                if (version.Major == 6 && version.Minor == 1)
-                {
-                    return WindowsVersion.Win7;
-                }
-                else if (version.Major == 6 && (version.Minor == 2 || version.Minor == 3))
-                {
-                    return WindowsVersion.Win8;
-                }
-                else if (version.Major == 10)
-                {
-                    // Apparently some people are spoofing Windows 10 build versions but whatherer they are using
-                    // is not updating instaled product name, so we need to check that as well.
-                    var windowsProd = Computer.GetWindowsProductName();
-                    if (windowsProd?.Contains("Windows 7") == true)
-                        return WindowsVersion.Win7;
+        /// <summary>
+        /// Set by the UI layer, which knows the monitor layout. Core code has no
+        /// windowing system access.
+        /// </summary>
+        public static Func<List<ComputerScreen>> ScreenProvider { get; set; }
 
-                    if (windowsProd?.Contains("Windows 8") == true)
-                        return WindowsVersion.Win8;
+        /// <summary>Set by the UI layer to hide/show the pointer (fullscreen mode).</summary>
+        public static Action<bool> CursorVisibilityHandler { get; set; }
 
-                    return version.Build >= 22000 ? WindowsVersion.Win11 : WindowsVersion.Win10;
-                }
-                else
-                {
-                    return WindowsVersion.Unknown;
-                }
-            }
-        }
+        /// <summary>Always Unknown on Linux; kept so shared code compiles.</summary>
+        public static WindowsVersion WindowsVersion => WindowsVersion.Unknown;
 
         public static bool IsTLS13SystemWideEnabled()
         {
-            try
-            {
-                using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols\TLS 1.3\Client"))
-                {
-                    if (key != null)
-                    {
-                        var isEnabled = key.GetValue("Enabled");
-                        if (isEnabled != null)
-                        {
-                            return Convert.ToBoolean(isEnabled);
-                        }
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                logger.Error(e, "Failed to test TLS 1.3 state.");
-            }
-
-            return false;
+            // OpenSSL on every supported distribution enables TLS 1.3.
+            return true;
         }
 
         public static int GetWindowsReleaseId()
         {
-            var relVal = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ReleaseId", "");
-            if (relVal?.ToString().IsNullOrEmpty() == true)
-            {
-                return 0;
-            }
-            else
-            {
-                return Convert.ToInt32(relVal);
-            }
+            return Environment.OSVersion.Version.Major * 100 + Environment.OSVersion.Version.Minor;
         }
 
         public static string GetWindowsProductName()
         {
-            return Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName", "")?.ToString();
+            return GetOsRelease().TryGetValue("PRETTY_NAME", out var name) ? name : "Linux";
+        }
+
+        public static Dictionary<string, string> GetOsRelease()
+        {
+            var result = new Dictionary<string, string>();
+            foreach (var path in new[] { "/etc/os-release", "/usr/lib/os-release" })
+            {
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                foreach (var line in File.ReadLines(path))
+                {
+                    var eq = line.IndexOf('=');
+                    if (eq > 0)
+                    {
+                        result[line.Substring(0, eq)] = line.Substring(eq + 1).Trim('"');
+                    }
+                }
+
+                break;
+            }
+
+            return result;
         }
 
         public static Guid GetMachineGuid()
         {
-            RegistryKey root = null;
-            if (Environment.Is64BitOperatingSystem)
-            {
-                root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-            }
-            else
-            {
-                root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
-            }
-
             try
             {
-                using (var cryptography = root.OpenSubKey("SOFTWARE\\Microsoft\\Cryptography"))
+                // 32 hex chars, same shape as a GUID.
+                var id = File.ReadAllText("/etc/machine-id").Trim();
+                if (Guid.TryParseExact(id, "N", out var guid))
                 {
-                    return Guid.Parse((string)cryptography.GetValue("MachineGuid"));
+                    return guid;
                 }
             }
-            finally
+            catch (Exception e)
             {
-                root.Dispose();
+                logger.Error(e, "Failed to read machine id.");
             }
+
+            return Guid.Empty;
         }
 
         public static SystemInfo GetSystemInfo()
         {
+            var session = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "unknown";
+            var sessionType = Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? "unknown";
             var info = new SystemInfo
             {
                 Is64Bit = Environment.Is64BitOperatingSystem,
-                WindowsVersion = Environment.OSVersion.VersionString,
-                ActualWindowsVersion = Computer.WindowsVersion.ToString(),
+                WindowsVersion = ReadFirstLine("/proc/sys/kernel/osrelease") ?? Environment.OSVersion.VersionString,
+                ActualWindowsVersion = GetWindowsProductName(),
                 WindowsBuildVersion = GetWindowsReleaseId(),
-                WindowsEdition = GetWindowsProductName()
+                WindowsEdition = $"{session} ({sessionType})",
+                Cpu = GetCpuName(),
+                Ram = GetTotalRamMb(),
+                Gpus = GetGpus().Select(a => a.name).ToList(),
+                Screens = GetScreens()
             };
 
-            using (var win32Proc = new ManagementObjectSearcher("SELECT * FROM Win32_Processor"))
-            {
-                foreach (var obj in win32Proc.Get())
-                {
-                    info.Cpu = obj["Name"].ToString().Trim();
-                    break;
-                }
-            }
-
-            using (var memory = new ManagementObjectSearcher("SELECT * FROM Win32_ComputerSystem"))
-            {
-                double totalCapacity = 0;
-                foreach (var obj in memory.Get())
-                {
-                    totalCapacity += Convert.ToDouble(obj["TotalPhysicalMemory"]);
-                }
-
-                info.Ram = Convert.ToInt32(totalCapacity / 1048576);
-            }
-
-            using (var video = new ManagementObjectSearcher("SELECT * FROM Win32_VideoController"))
-            {
-                info.Gpus = new List<string>();
-                foreach (var obj in video.Get())
-                {
-                    info.Gpus.Add(obj["Name"].ToString());
-                }
-            }
-
-            info.Screens = GetScreens();
             return info;
+        }
+
+        private static string ReadFirstLine(string path)
+        {
+            try
+            {
+                return File.ReadLines(path).FirstOrDefault()?.Trim();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string GetCpuName()
+        {
+            try
+            {
+                var line = File.ReadLines("/proc/cpuinfo").FirstOrDefault(a => a.StartsWith("model name"));
+                return line?.Substring(line.IndexOf(':') + 1).Trim();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static int GetTotalRamMb()
+        {
+            try
+            {
+                var line = File.ReadLines("/proc/meminfo").First(a => a.StartsWith("MemTotal:"));
+                var kb = long.Parse(Regex.Match(line, @"\d+").Value);
+                return (int)(kb / 1024);
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        /// <summary>
+        /// GPUs from /sys/class/drm. Uses PCI vendor ids; names come from lspci when
+        /// it's installed, otherwise the vendor name.
+        /// </summary>
+        private static List<(HwCompany vendor, string name)> GetGpus()
+        {
+            var gpus = new List<(HwCompany, string)>();
+            try
+            {
+                foreach (var card in Directory.GetDirectories("/sys/class/drm", "card*").Where(a => Regex.IsMatch(Path.GetFileName(a), @"^card\d+$")))
+                {
+                    var vendorId = ReadFirstLine(Path.Combine(card, "device", "vendor"));
+                    var vendor = vendorId switch
+                    {
+                        "0x8086" => HwCompany.Intel,
+                        "0x1002" => HwCompany.AMD,
+                        "0x10de" => HwCompany.Nvidia,
+                        "0x15ad" => HwCompany.VMware,
+                        _ => HwCompany.Uknown
+                    };
+
+                    var slot = Path.GetFileName(new DirectoryInfo(Path.Combine(card, "device")).ResolveLinkTarget(true)?.FullName ?? string.Empty);
+                    gpus.Add((vendor, GetLspciName(slot) ?? vendor.ToString()));
+                }
+            }
+            catch (Exception e)
+            {
+                logger.Error(e, "Failed to enumerate GPUs.");
+            }
+
+            return gpus;
+        }
+
+        private static string GetLspciName(string pciSlot)
+        {
+            if (pciSlot.IsNullOrEmpty())
+            {
+                return null;
+            }
+
+            try
+            {
+                var info = new ProcessStartInfo("lspci", $"-s {pciSlot}")
+                {
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false
+                };
+                using var proc = Process.Start(info);
+                var output = proc.StandardOutput.ReadToEnd();
+                proc.WaitForExit(2000);
+                // "01:00.0 VGA compatible controller: Advanced Micro Devices ... [Radeon RX 7900 XTX]"
+                var idx = output.IndexOf(": ", StringComparison.Ordinal);
+                return idx > 0 ? output.Substring(idx + 2).Trim() : null;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         public static List<ComputerScreen> GetScreens()
         {
-            return Screen.AllScreens.Select(a => a.ToComputerScreen()).ToList();
+            return ScreenProvider?.Invoke() ?? new List<ComputerScreen>();
         }
 
         public static ComputerScreen GetPrimaryScreen()
         {
-            return Screen.PrimaryScreen?.ToComputerScreen();
+            var screens = GetScreens();
+            return screens.FirstOrDefault(a => a.Primary) ?? screens.FirstOrDefault();
         }
 
         public static int GetGetPrimaryScreenIndex()
         {
-            var allScreens = Screen.AllScreens;
-            for (int i = 0; i < allScreens.Length; i++)
-            {
-                if (allScreens[i].Primary)
-                {
-                    return i;
-                }
-            }
-
-            return 0;
+            var screens = GetScreens();
+            var index = screens.FindIndex(a => a.Primary);
+            return index < 0 ? 0 : index;
         }
 
         public static void SetMouseCursorVisibility(bool show)
         {
-            if (show)
+            CursorVisibilityHandler?.Invoke(show);
+        }
+
+        private static bool RunPowerCommand(string program, params string[] args)
+        {
+            try
             {
-                while (User32.ShowCursor(true) < 0)
+                var info = new ProcessStartInfo(program) { UseShellExecute = false };
+                foreach (var arg in args)
                 {
+                    info.ArgumentList.Add(arg);
                 }
+
+                using var proc = Process.Start(info);
+                proc.WaitForExit(10000);
+                return proc.HasExited && proc.ExitCode == 0;
             }
-            else
+            catch (Exception e)
             {
-                while (User32.ShowCursor(false) >= 0)
-                {
-                }
+                logger.Error(e, $"Failed to run {program} {string.Join(" ", args)}");
+                return false;
             }
         }
 
         public static void Shutdown()
         {
-            // Used instead of shutdown.exe because it doesn't replicate the same shutdown behavior
-            // as user initiated "from start menu" shutdown: https://github.com/JosefNemec/Playnite/issues/3947
-            // EnablePrivilege needed https://stackoverflow.com/a/24726453/1107424
-            if (!User32.EnablePrivilege("SeShutdownPrivilege", true) ||
-                !User32.ExitWindowsEx(
-                    User32.ExitWindowsFlags.EWX_SHUTDOWN |
-                    User32.ExitWindowsFlags.EWX_HYBRID_SHUTDOWN |
-                    User32.ExitWindowsFlags.EWX_ARSO,
-                    0))
-            {
-                logger.Error("ExitWindowsEx shutdown failed, using fallback via shutdown.exe");
-                logger.Error(Marshal.GetLastWin32Error().ToString());
-                ProcessStarter.StartProcess(ShutdownCmd.path, ShutdownCmd.args);
-            }
+            RunPowerCommand("systemctl", "poweroff");
         }
 
         public static void Restart()
         {
-            ProcessStarter.StartProcess(RestartCmd.path, RestartCmd.args);
+            RunPowerCommand("systemctl", "reboot");
         }
 
         public static bool Sleep()
         {
-            return Powrprof.SetSuspendState(false, true, false);
+            return RunPowerCommand("systemctl", "suspend");
         }
 
         public static bool Hibernate()
         {
-            return Powrprof.SetSuspendState(true, true, false);
+            return RunPowerCommand("systemctl", "hibernate");
         }
 
         public static bool Lock()
         {
-            return User32.LockWorkStation();
+            return RunPowerCommand("loginctl", "lock-session");
         }
 
         public static bool Logout()
         {
-            return User32.ExitWindowsEx(User32.ExitWindowsFlags.EWX_LOGOFF, 0);
-        }
-
-        public static ComputerScreen ToComputerScreen(this Screen screen)
-        {
-            if (screen == null)
-            {
-                return null;
-            }
-            else
-            {
-                return new ComputerScreen(screen);
-            }
+            var sessionId = Environment.GetEnvironmentVariable("XDG_SESSION_ID");
+            return sessionId.IsNullOrEmpty()
+                ? RunPowerCommand("loginctl", "terminate-user", Environment.UserName)
+                : RunPowerCommand("loginctl", "terminate-session", sessionId);
         }
 
         public static List<HwCompany> GetGpuVendors()
         {
-            var gpus = new List<string>();
-            var vendors = new List<HwCompany>();
-            try
+            var vendors = GetGpus().Select(a => a.vendor).Distinct().ToList();
+            if (vendors.Count == 0)
             {
-                using (var video = new ManagementObjectSearcher("SELECT * FROM Win32_VideoController"))
-                {
-                    foreach (var obj in video.Get())
-                    {
-                        gpus.Add(obj["Name"].ToString());
-                    }
-                }
-
-                foreach (var gpu in gpus)
-                {
-                    if (gpu.Contains("intel", StringComparison.OrdinalIgnoreCase))
-                    {
-                        vendors.AddMissing(HwCompany.Intel);
-                    }
-                    else if (gpu.Contains("nvidia", StringComparison.OrdinalIgnoreCase))
-                    {
-                        vendors.AddMissing(HwCompany.Nvidia);
-                    }
-                    else if (gpu.Contains("amd", StringComparison.OrdinalIgnoreCase))
-                    {
-                        vendors.AddMissing(HwCompany.AMD);
-                    }
-                    else if (gpu.Contains("vmware", StringComparison.OrdinalIgnoreCase))
-                    {
-                        vendors.AddMissing(HwCompany.VMware);
-                    }
-                    else
-                    {
-                        return new List<HwCompany> { HwCompany.Uknown };
-                    }
-                }
-
-                if (vendors.Count > 0)
-                {
-                    return vendors;
-                }
-            }
-            catch (Exception e)
-            {
-                logger.Error(e, "Failed to get GPU vendor.");
+                vendors.Add(HwCompany.Uknown);
             }
 
-            return new List<HwCompany> { HwCompany.Uknown };
-        }
-
-        private static string GetMonitorFriendlyName(LUID adapterId, uint targetId)
-        {
-            var deviceName = new DISPLAYCONFIG_TARGET_DEVICE_NAME
-            {
-                header =
-                {
-                    size = (uint)Marshal.SizeOf(typeof (DISPLAYCONFIG_TARGET_DEVICE_NAME)),
-                    adapterId = adapterId,
-                    id = targetId,
-                    type = DISPLAYCONFIG_DEVICE_INFO_TYPE.DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME
-                }
-            };
-            var error = User32.DisplayConfigGetDeviceInfo(ref deviceName);
-            if (error != WinError.ERROR_SUCCESS)
-            {
-                throw new Win32Exception(error);
-            }
-
-            return deviceName.monitorFriendlyDeviceName;
-        }
-
-        private static IEnumerable<string> GetAllMonitorsFriendlyNames()
-        {
-            var error = User32.GetDisplayConfigBufferSizes(
-                QUERY_DEVICE_CONFIG_FLAGS.QDC_ONLY_ACTIVE_PATHS,
-                out uint pathCount,
-                out uint modeCount);
-            if (error != WinError.ERROR_SUCCESS)
-            {
-                throw new Win32Exception(error);
-            }
-
-            var displayPaths = new DISPLAYCONFIG_PATH_INFO[pathCount];
-            var displayModes = new DISPLAYCONFIG_MODE_INFO[modeCount];
-            error = User32.QueryDisplayConfig(
-                QUERY_DEVICE_CONFIG_FLAGS.QDC_ONLY_ACTIVE_PATHS,
-                ref pathCount,
-                displayPaths,
-                ref modeCount,
-                displayModes,
-                IntPtr.Zero);
-            if (error != WinError.ERROR_SUCCESS)
-            {
-                throw new Win32Exception(error);
-            }
-
-            for (var i = 0; i < modeCount; i++)
-            {
-                if (displayModes[i].infoType == DISPLAYCONFIG_MODE_INFO_TYPE.DISPLAYCONFIG_MODE_INFO_TYPE_TARGET)
-                {
-                    yield return GetMonitorFriendlyName(displayModes[i].adapterId, displayModes[i].id);
-                }
-            }
-        }
-
-        public static string DeviceFriendlyName(this Screen screen)
-        {
-            try
-            {
-                var allFriendlyNames = GetAllMonitorsFriendlyNames();
-                for (var index = 0; index < Screen.AllScreens.Length; index++)
-                {
-                    if (Equals(screen, Screen.AllScreens[index]))
-                    {
-                        return allFriendlyNames.ToArray()[index];
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                logger.Error(e, "Failed to get display name.");
-            }
-
-            return screen.DeviceName;
+            return vendors;
         }
 
         public static bool GetScreenReaderActive()
         {
-            // In theory this method should be using SystemParametersInfo API with SPI_GETSCREENREADER
-            // but according to my testing that returns screen reader presence even if no screen reader is running.
-            // No idea why, so for now we will just check for Narrator, NVDA and JAWS readers.
-
-            if (Process.GetProcessesByName("narrator").HasItems())
-            {
-                return true;
-            }
-
-            if (Process.GetProcessesByName("nvda").HasItems())
-            {
-                return true;
-            }
-
-            if (Process.GetProcessesByName("jfw").HasItems())
-            {
-                return true;
-            }
-
+            // No portable way to detect Orca etc.; accessibility is handled by Avalonia's AT-SPI support.
             return false;
-        }
-
-        public static double GetScreenDpi(Screen screen)
-        {
-            var point = new POINT(screen.Bounds.Left + 1, screen.Bounds.Top + 1);
-            var monitorHandle = User32.MonitorFromPoint(point, MonitorOptions.MONITOR_DEFAULTTONULL);
-            if (monitorHandle == IntPtr.Zero)
-                return 1d;
-
-            if (User32.GetDpiForMonitor(monitorHandle, DpiType.Effective, out var dpiX, out _) == 0)
-                return dpiX / 96f;
-
-            return 1d;
         }
     }
 }

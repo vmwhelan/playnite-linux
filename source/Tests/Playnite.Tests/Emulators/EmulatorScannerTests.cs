@@ -1,4 +1,4 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 using Playnite.Common;
 using Playnite.Emulators;
 using Playnite.SDK.Models;
@@ -16,6 +16,7 @@ namespace Playnite.Tests.Emulators
     public class EmulatorScannerTests
     {
         [Test]
+        [Platform("Win", Reason = "Linux port: Windows path test data; see Playnite.Core.Tests/Linux")]
         public void RelativePathTest()
         {
             var programDir = PlaynitePaths.ProgramPath;

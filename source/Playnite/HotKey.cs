@@ -1,18 +1,18 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Windows.Input;
+using Avalonia.Input;
 
 namespace Playnite
 {
     public class HotKey
     {
         public Key Key { get; }
-        public ModifierKeys Modifiers { get; }
+        public KeyModifiers Modifiers { get; }
 
-        public HotKey(Key key, ModifierKeys modifiers)
+        public HotKey(Key key, KeyModifiers modifiers)
         {
             Key = key;
             Modifiers = modifiers;
@@ -21,22 +21,22 @@ namespace Playnite
         public override string ToString()
         {
             var str = "";
-            if (Modifiers.HasFlag(ModifierKeys.Control))
+            if (Modifiers.HasFlag(KeyModifiers.Control))
             {
                 str += "Ctrl + ";
             }
 
-            if (Modifiers.HasFlag(ModifierKeys.Shift))
+            if (Modifiers.HasFlag(KeyModifiers.Shift))
             {
                 str += "Shift + ";
             }
 
-            if (Modifiers.HasFlag(ModifierKeys.Alt))
+            if (Modifiers.HasFlag(KeyModifiers.Alt))
             {
                 str += "Alt + ";
             }
 
-            if (Modifiers.HasFlag(ModifierKeys.Windows))
+            if (Modifiers.HasFlag(KeyModifiers.Meta))
             {
                 str += "Win + ";
             }

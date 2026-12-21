@@ -1,4 +1,4 @@
-﻿using Playnite.Plugins;
+using Playnite.Plugins;
 using Playnite.SDK;
 using Playnite.SDK.Models;
 using Playnite.SDK.Plugins;
@@ -8,7 +8,6 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Data;
 
 namespace Playnite.Database
 {
@@ -312,19 +311,6 @@ namespace Playnite.Database
 
             context.Send((a) =>
             {
-                BindingOperations.EnableCollectionSynchronization(ReleaseYears, syncLockYears);
-                BindingOperations.EnableCollectionSynchronization(Genres, syncLockGenres);
-                BindingOperations.EnableCollectionSynchronization(Platforms, syncLockPlatforms);
-                BindingOperations.EnableCollectionSynchronization(AgeRatings, syncLockAges);
-                BindingOperations.EnableCollectionSynchronization(Categories, syncLockCategories);
-                BindingOperations.EnableCollectionSynchronization(Publishers, syncLockPublishers);
-                BindingOperations.EnableCollectionSynchronization(Developers, syncLockDevelopers);
-                BindingOperations.EnableCollectionSynchronization(Regions, syncLockRegions);
-                BindingOperations.EnableCollectionSynchronization(Series, syncLockSeries);
-                BindingOperations.EnableCollectionSynchronization(Sources, syncLockSources);
-                BindingOperations.EnableCollectionSynchronization(Tags, syncLockTags);
-                BindingOperations.EnableCollectionSynchronization(Features, syncLockFeatures);
-                BindingOperations.EnableCollectionSynchronization(CompletionStatuses, syncLockCompletionStatuses);
             }, null);
         }
 

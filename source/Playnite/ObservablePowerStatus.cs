@@ -1,12 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Threading;
-using System.Windows.Forms;
 using Playnite.Common;
-using System.Windows;
+using System.IO;
 
 namespace Playnite
 {
@@ -24,9 +23,47 @@ namespace Playnite
         private CancellationTokenSource watcherToken;
         private Task currentTask;
 
+        // Linux port: battery state from /sys/class/power_supply instead of WinForms
+        // SystemInformation. Handhelds (Steam Deck, Legion Go...) expose BAT0/BAT1.
+        private static string FindBattery()
+        {
+            try
+            {
+                foreach (var dir in Directory.GetDirectories("/sys/class/power_supply"))
+                {
+                    var type = ReadValue(Path.Combine(dir, "type"));
+                    var scope = ReadValue(Path.Combine(dir, "scope"));
+                    // Skip controller/mouse batteries, which report scope "Device".
+                    if (type == "Battery" && scope != "Device")
+                    {
+                        return dir;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return null;
+        }
+
+        private static string ReadValue(string path)
+        {
+            try
+            {
+                return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static readonly string batteryDir = FindBattery();
+
         public int PercentCharge
         {
-            get => (int)(SystemInformation.PowerStatus.BatteryLifePercent * 100);
+            get => int.TryParse(ReadValue(Path.Combine(batteryDir ?? string.Empty, "capacity")), out var percent) ? percent : 100;
         }
 
         public BatteryChargeLevel Charge
@@ -55,12 +92,12 @@ namespace Playnite
 
         public bool IsCharging
         {
-            get => SystemInformation.PowerStatus.BatteryChargeStatus.HasFlag(BatteryChargeStatus.Charging);
+            get => batteryDir != null && ReadValue(Path.Combine(batteryDir, "status")) is "Charging" or "Full";
         }
 
         public bool IsBatteryAvailable
         {
-            get => !SystemInformation.PowerStatus.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery);
+            get => batteryDir != null;
         }
 
         public ObservablePowerStatus()

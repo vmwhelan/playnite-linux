@@ -1,4 +1,4 @@
-﻿using Playnite.Common;
+using Playnite.Common;
 using Playnite.Controllers;
 using Playnite.Database;
 using Playnite.Emulators;
@@ -63,68 +63,8 @@ namespace Playnite
             }
 
             var game = new Game();
-            if (string.Equals(Path.GetExtension(path), ".lnk", StringComparison.OrdinalIgnoreCase))
-            {
-                var prog = Programs.GetLnkShortcutData(path);
-                var fileInfo = new FileInfo(prog.Path);
-                if (!fileInfo.Exists && prog.Path.Contains("Program Files (x86)"))
-                {
-                    var newPath = prog.Path.Replace("Program Files (x86)", "Program Files");
-                    if (File.Exists(newPath))
-                    {
-                        fileInfo = new FileInfo(newPath);
-                        if (prog.WorkDir.Contains("Program Files (x86)"))
-                        {
-                            prog.WorkDir = prog.WorkDir.Replace("Program Files (x86)", "Program Files");
-                        }
-                    }
-                }
-
-                game.GameId = path.MD5();
-                game.Name = Path.GetFileNameWithoutExtension(path);
-                game.InstallDirectory = prog.WorkDir.IsNullOrEmpty() ? fileInfo.Directory.FullName : prog.WorkDir;
-
-                game.GameActions = [];
-                if (lnkImportMode == LnkImportMode.Direct)
-                    game.GameActions.Add(
-                        new GameAction
-                        {
-                            Type = GameActionType.File,
-                            Path = path,
-                            IsPlayAction = true,
-                            Name = game.Name,
-                            TrackingMode = TrackingMode.Process,
-                        });
-                else
-                    game.GameActions.Add(
-                        new GameAction
-                        {
-                            Type = GameActionType.File,
-                            WorkingDir = ExpandableVariables.InstallationDirectory,
-                            Path = fileInfo.FullName.Replace(game.InstallDirectory.EndWithDirSeparator(), ExpandableVariables.InstallationDirectory.EndWithDirSeparator()),
-                            Arguments = prog.Arguments,
-                            IsPlayAction = true,
-                            Name = game.Name,
-                        });
-
-                if (!prog.Icon.IsNullOrEmpty())
-                {
-                    var iconPath = Regex.Replace(prog.Icon, @",\d+$", "");
-                    if (File.Exists(iconPath))
-                    {
-                        game.Icon = iconPath;
-                    }
-                    else if (iconPath.Contains("Program Files (x86)"))
-                    {
-                        iconPath = iconPath.Replace("Program Files (x86)", "Program Files");
-                        if (File.Exists(iconPath))
-                        {
-                            game.Icon = iconPath;
-                        }
-                    }
-                }
-            }
-            else if (string.Equals(Path.GetExtension(path), ".url", StringComparison.OrdinalIgnoreCase))
+            // Linux port: Windows .lnk shortcut import removed.
+            if (string.Equals(Path.GetExtension(path), ".url", StringComparison.OrdinalIgnoreCase))
             {
                 var urlData = IniParser.Parse(File.ReadAllLines(path));
                 var shortcut = urlData["InternetShortcut"];

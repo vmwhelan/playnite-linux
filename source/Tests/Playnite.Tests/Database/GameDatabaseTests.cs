@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -52,6 +52,8 @@ namespace Playnite.Tests.Database
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows directory separator; see Playnite.Core.Tests/Linux")]
         public void GetFullDbPathTest()
         {
             var appData = Environment.ExpandEnvironmentVariables("%AppData%");

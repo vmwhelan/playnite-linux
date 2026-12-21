@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -14,12 +14,6 @@ using ImageMagick;
 
 namespace Playnite.Common
 {
-    public class ImageProperties
-    {
-        public int Height { get; set; }
-        public int Width { get; set; }
-    }
-
     public class Images
     {
         private static readonly ILogger logger = LogManager.GetLogger();

@@ -1,4 +1,4 @@
-﻿using Playnite.Common;
+using Playnite.Common;
 using Playnite.SDK;
 using System;
 using System.Collections.Generic;
@@ -70,13 +70,16 @@ namespace Playnite
         static PlaynitePaths()
         {
             ProgramPath = Path.GetDirectoryName(AppDomain.CurrentDomain.BaseDirectory);
-            UninstallerPath = Path.Combine(ProgramPath, "unins000.exe");
-            IsPortable = !File.Exists(UninstallerPath);
+            // Linux port: no installer/uninstaller. Portable only when a "portable"
+            // marker file sits next to the executable; otherwise use XDG data dirs.
+            UninstallerPath = null;
+            IsPortable = File.Exists(Path.Combine(ProgramPath, "portable"));
 
             LocalizationsPath = Path.Combine(ProgramPath, LocalizationsDirName);
-            DesktopExecutablePath = Path.Combine(ProgramPath, "Playnite.DesktopApp.exe");
-            FullscreenExecutablePath = Path.Combine(ProgramPath, "Playnite.FullscreenApp.exe");
-            BrowserProcessExecutablePath = Path.Combine(ProgramPath, "Playnite.BrowserProcess.exe");
+            // Linux port: one executable for both modes; fullscreen is "Playnite.UI --fullscreen".
+            DesktopExecutablePath = Path.Combine(ProgramPath, "Playnite.UI");
+            FullscreenExecutablePath = DesktopExecutablePath;
+            BrowserProcessExecutablePath = null;
             PlayniteAssemblyPath = Path.Combine(ProgramPath, "Playnite.dll");
             PlayniteSDKAssemblyPath = Path.Combine(ProgramPath, "Playnite.SDK.dll");
             ExtensionsProgramPath = Path.Combine(ProgramPath, ExtensionsDirName);
@@ -86,7 +89,19 @@ namespace Playnite
             TempPath = Path.Combine(Path.GetTempPath(), "Playnite");
 
             // We need to always initialize some default set for environments like Blend or Rider
-            UpdateUserDataDir(IsPortable ? ProgramPath : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Playnite"));
+            UpdateUserDataDir(IsPortable ? ProgramPath : GetXdgDataDir());
+        }
+
+        /// <summary>$XDG_DATA_HOME/playnite, by default ~/.local/share/playnite.</summary>
+        public static string GetXdgDataDir()
+        {
+            var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+            if (string.IsNullOrEmpty(dataHome) || !Path.IsPathRooted(dataHome))
+            {
+                dataHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+            }
+
+            return Path.Combine(dataHome, "playnite");
         }
 
         public static void UpdateUserDataDir(string dir)

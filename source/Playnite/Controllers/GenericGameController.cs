@@ -1,7 +1,7 @@
-﻿using Playnite.Common;
+using Playnite.Common;
 using Playnite.Database;
 using Playnite.Emulators;
-using Playnite.Scripting.PowerShell;
+using Playnite.Scripting;
 using Playnite.SDK;
 using Playnite.SDK.Events;
 using Playnite.SDK.Exceptions;
@@ -37,8 +37,8 @@ namespace Playnite.Controllers
         private GameDatabase database;
         private static ILogger logger = LogManager.GetLogger();
         private readonly IPlayniteAPI playniteApi;
-        private IPowerShellRuntime scriptRuntime;
-        private PowerShellRuntime playRuntime;
+        private IScriptRuntime scriptRuntime;
+        private ShellScriptRuntime playRuntime;
         private Task playTask;
         private bool isDisposed = false;
         private EmulatorProfile currentEmuProfile;
@@ -55,7 +55,7 @@ namespace Playnite.Controllers
         public GenericPlayController(
             GameDatabase db,
             Game game,
-            IPowerShellRuntime scriptRuntime,
+            IScriptRuntime scriptRuntime,
             IPlayniteAPI playniteApi) : base(game)
         {
             execContext = SynchronizationContext.Current;
@@ -371,12 +371,12 @@ namespace Playnite.Controllers
             }
         }
 
-        private void RunScript(string runtimeName, Action<PowerShellRuntime> startAction, Dictionary<string, object> variables, bool asyncExec = true)
+        private void RunScript(string runtimeName, Action<ShellScriptRuntime> startAction, Dictionary<string, object> variables, bool asyncExec = true)
         {
             variables.Add("Game", Game.GetClone());
             variables.Add("PlayniteApi", playniteApi);
             variables.Add("IsPlayAction", asyncExec);
-            playRuntime = new PowerShellRuntime(runtimeName);
+            playRuntime = new ShellScriptRuntime(runtimeName);
             var stopWatch = Stopwatch.StartNew();
 
             if (asyncExec)
@@ -517,7 +517,11 @@ namespace Playnite.Controllers
                 Process proc;
                 if (action.Type == GameActionType.File)
                 {
-                    proc = ProcessStarter.StartProcess(action.Path, action.Arguments, action.WorkingDir);
+                    // Linux port: Windows programs run through umu/Proton or Wine in the
+                    // game's own prefix.
+                    proc = Playnite.Linux.WindowsCompat.IsWindowsProgram(action.Path)
+                        ? Playnite.Linux.WindowsCompat.Start(gameClone, action.Path, action.Arguments, action.WorkingDir)
+                        : ProcessStarter.StartProcess(action.Path, action.Arguments, action.WorkingDir);
                 }
                 else if (action.Type == GameActionType.URL)
                 {
@@ -538,14 +542,7 @@ namespace Playnite.Controllers
                         {
                             var scanDirectory = gameClone.InstallDirectory;
 
-                            if (!gameClone.GameId.IsNullOrEmpty())
-                            {
-                                var prg = Programs.GetUWPApps().FirstOrDefault(a => a.AppId == gameClone.GameId);
-                                if (prg != null)
-                                {
-                                    scanDirectory = prg.WorkDir;
-                                }
-                            }
+                            // Linux port: no UWP app lookup.
 
                             var monitor = new MonitorDirectory(scanDirectory);
                             if (monitor.IsTrackable())

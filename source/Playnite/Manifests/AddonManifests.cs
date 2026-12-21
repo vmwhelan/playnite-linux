@@ -1,10 +1,8 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Playnite.Common;
 using Playnite.Common.Web;
 using Playnite.Plugins;
 using Playnite.SDK;
-using Playnite.ViewModels;
-using Playnite.Windows;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -68,6 +66,12 @@ namespace Playnite
 
     public class AddonManifest : AddonManifestBase
     {
+        /// <summary>
+        /// Linux port: set by the UI to show an addon's license (text, addon name);
+        /// returns true when accepted. Replaces the WPF LicenseAgreement window.
+        /// </summary>
+        public static Func<string, string, bool> LicenseAgreementPrompt { get; set; }
+
         private static ILogger logger = LogManager.GetLogger();
 
         private AddonInstallerManifest installerManifest;
@@ -176,12 +180,7 @@ namespace Playnite
                     if (acceptState == null || acceptState < UserAgreement.Updated)
                     {
                         var license = HttpDownloader.DownloadString(UserAgreement.AgreementUrl);
-                        var licenseAgree = new LicenseAgreementViewModel(
-                            new LicenseAgreementWindowFactory(),
-                            license,
-                            Name);
-
-                        if (licenseAgree.OpenView() == true)
+                        if (LicenseAgreementPrompt?.Invoke(license, Name) == true)
                         {
                             ExtensionInstaller.AgreeAddonLicense(AddonId);
                             return true;

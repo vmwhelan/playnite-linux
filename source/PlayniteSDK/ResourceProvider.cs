@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Windows;
+using Avalonia;
+using Avalonia.Controls;
 
 namespace Playnite.SDK
 {
@@ -64,7 +65,7 @@ namespace Playnite.SDK
             }
             else
             {
-                var resource = Application.Current?.TryFindResource(key);
+                var resource = FindAppResource(key);
                 return resource == null ? $"<!{key}!>" : resource as string;
             }
         }
@@ -82,7 +83,7 @@ namespace Playnite.SDK
             }
             else
             {
-                return Application.Current?.TryFindResource(key);
+                return FindAppResource(key);
             }
         }
 
@@ -94,7 +95,18 @@ namespace Playnite.SDK
         /// <returns></returns>
         public static T GetResource<T>(string key)
         {
-            return (T)Application.Current?.TryFindResource(key);
+            return (T)FindAppResource(key);
+        }
+
+        private static object FindAppResource(string key)
+        {
+            var app = Application.Current;
+            if (app != null && app.TryGetResource(key, app.ActualThemeVariant, out var value))
+            {
+                return value;
+            }
+
+            return null;
         }
 
         internal static void SetGlobalProvider(IResourceProvider provider)

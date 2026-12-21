@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -15,6 +15,7 @@ namespace Playnite.Tests
     public class FileSystemTests
     {
         [Test]
+        [Platform("Win", Reason = "Linux port: Windows folder permissions; see Playnite.Core.Tests/Linux")]
         public void CanWriteToFolderTest()
         {
             Assert.IsTrue(FileSystem.CanWriteToFolder(PlaynitePaths.ProgramPath));
@@ -22,6 +23,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows drive letters; see Playnite.Core.Tests/Linux")]
         public void GetFreeSpaceTest()
         {
             Assert.AreNotEqual(0, FileSystem.GetFreeSpace(@"c:\"));
@@ -32,6 +35,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows mandatory file locks; see Playnite.Core.Tests/Linux")]
         public async Task ReadFileAsStringSafeTest()
         {
             var testPath = Path.Combine(PlayniteTests.TempPath, "ReadFileAsStringSafeTest.txt");
@@ -48,6 +53,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows mandatory file locks; see Playnite.Core.Tests/Linux")]
         public async Task WriteStringToFileSafeTest()
         {
             var testPath = Path.Combine(PlayniteTests.TempPath, "WriteStringToFileSafeTest.txt");

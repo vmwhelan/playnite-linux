@@ -1,4 +1,4 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 using Playnite.Common;
 using System;
 using System.Collections.Generic;
@@ -98,6 +98,8 @@ namespace Playnite.Tests
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows directory separator; see Playnite.Core.Tests/Linux")]
         public void EndWithDirSeparatorTest()
         {
             Assert.AreEqual(@"", "".EndWithDirSeparator());

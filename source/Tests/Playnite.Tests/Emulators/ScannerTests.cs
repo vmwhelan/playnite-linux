@@ -1,4 +1,4 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 using Playnite.Common;
 using Playnite.Emulators;
 using Playnite.SDK.Models;
@@ -282,6 +282,8 @@ namespace Playnite.Tests.Emulators
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows path test data; see Playnite.Core.Tests/Linux")]
         public void ExclusionFileTest()
         {
             var exList = new List<string>
@@ -355,6 +357,8 @@ namespace Playnite.Tests.Emulators
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows path test data; see Playnite.Core.Tests/Linux")]
         public void ExclusionDirectoryTest()
         {
             var exList = new List<string>

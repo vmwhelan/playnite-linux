@@ -1,7 +1,5 @@
-﻿using Playnite.Common;
+using Playnite.Common;
 using Playnite.Database;
-using Playnite.Native;
-using Playnite.Scripting.PowerShell;
 using Playnite.SDK;
 using Playnite.SDK.Models;
 using System;
@@ -537,67 +535,10 @@ namespace Playnite.Emulators
 
             if (emuProf.ScriptGameImport)
             {
-                object scannedGames = null;
-                Exception failExc = null;
-                var importRuntime = new PowerShellRuntime("Emu game import");
-                var scriptTask = Task.Run(() =>
-                {
-                    try
-                    {
-                        scannedGames = importRuntime.ExecuteFile(
-                            Emulation.GetGameImportScriptPath(Emulation.GetDefition(emulator.BuiltInConfigId)),
-                            emulator.InstallDir,
-                            new Dictionary<string, object>
-                            {
-                                { "CancelToken", cancelToken },
-                                { "Emulator", emulator },
-                                { "EmulatorProfile", emuProf },
-                                { "ScanDirectory", directory },
-                                { "PlayniteApi", SDK.API.Instance },
-                                { "ImportedFiles", importedFiles }
-                            });
-                    }
-                    catch (Exception e)
-                    {
-                        failExc = e;
-                        logger.Error(e, "Failed to scan directory using emulator.");
-                    }
-                    finally
-                    {
-                        importRuntime.Dispose();
-                    }
-                });
-
-                while (true)
-                {
-                    Thread.Sleep(200);
-                    if (cancelToken.IsCancellationRequested)
-                    {
-                        scriptTask.Wait(5000);
-                        if (!importRuntime.IsDisposed)
-                        {
-                            importRuntime.Dispose();
-                        }
-
-                        return new List<ScannedGame>();
-                    }
-
-                    if (failExc != null)
-                    {
-                        throw failExc;
-                    }
-
-                    if (scriptTask.IsCompleted)
-                    {
-                        var scriptResults = ParseScriptScanResult(scannedGames, emuProf);
-                        return FilterScriptScanResults(scriptResults, fileExclusions, directoryExclusions);
-                    }
-
-                    if (scriptTask.IsCanceled || scriptTask.IsFaulted)
-                    {
-                        return new List<ScannedGame>();
-                    }
-                }
+                // Linux port: script-based import relies on PowerShell scripts shipped in
+                // the emulator definitions. Not supported yet.
+                logger.Warn($"Emulator {emulator.Name} uses a PowerShell import script, which isn't supported on Linux. Skipping {directory}.");
+                return new List<ScannedGame>();
             }
             else
             {
@@ -735,8 +676,10 @@ namespace Playnite.Emulators
             try
             {
                 directory = Paths.FixPathLength(directory);
-                files = Directory.GetFiles(directory).ToList();
-                dirs = Directory.GetDirectories(directory).ToList();
+                // Linux port: Linux file systems return entries unsorted (NTFS returns them
+                // in name order), so sort to keep import order stable and predictable.
+                files = Directory.GetFiles(directory).OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToList();
+                dirs = Directory.GetDirectories(directory).OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToList();
             }
             catch (Exception e) when (!PlayniteEnvironment.ThrowAllErrors)
             {
@@ -1299,61 +1242,14 @@ namespace Playnite.Emulators
 
         private bool IsFileDataAvailable(string path)
         {
+            // Linux port: upstream skipped Windows cloud placeholder files (OneDrive,
+            // Google Drive). Linux has no equivalent file attributes.
             if (!Paths.IsFullPath(path))
             {
                 path = Path.GetFullPath(path);
             }
 
-            if (!FileSystem.FileExists(path))
-            {
-                return false;
-            }
-
-            var longPath = @"\\?\" + path;
-            var att = Kernel32.GetFileAttributesW(longPath);
-            if ((Winnt.FILE_ATTRIBUTE_OFFLINE & att) > 0)
-            {
-                return false;
-            }
-
-            // Used by OneDrive
-            if ((Winnt.FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS & att) > 0)
-            {
-                return false;
-            }
-
-            if ((Winnt.FILE_ATTRIBUTE_SPARSE_FILE & att) > 0)
-            {
-                return false;
-            }
-
-            // GoogleDrive file check
-            var driveLetter = Path.GetPathRoot(path);
-            if (!isGoogleDriveCache.TryGetValue(driveLetter, out var isGoogleDrive))
-            {
-                var drive = DriveInfo.GetDrives().First(a => string.Equals(a.Name, driveLetter, StringComparison.OrdinalIgnoreCase));
-                isGoogleDrive = drive.VolumeLabel?.Contains("Google") == true;
-                isGoogleDriveCache.Add(driveLetter, isGoogleDrive);
-            }
-
-            if (isGoogleDrive)
-            {
-                // Based on undocumented file metadata
-                // https://stackoverflow.com/questions/51439810/get-google-drive-files-links-using-drive-file-stream/52107704#52107704
-                longPath = longPath += ":user.drive.itemprotostr";
-                try
-                {
-                    // Downloaded files (even partially) will have "content-entry" property
-                    var fileMetadata = File.ReadAllText(longPath);
-                    return fileMetadata.Contains("key: \"content-entry\"");
-                }
-                catch (Exception e) when (!PlayniteEnvironment.ThrowAllErrors)
-                {
-                    logger.Error(e, $"Failed to get file metadata from Google Drive file. {longPath}");
-                }
-            }
-
-            return true;
+            return FileSystem.FileExists(path);
         }
     }
 

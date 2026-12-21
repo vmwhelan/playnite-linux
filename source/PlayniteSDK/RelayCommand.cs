@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using Avalonia.Input;
 
 namespace Playnite.SDK
 {
@@ -24,15 +25,27 @@ namespace Playnite.SDK
         /// <summary>
         ///
         /// </summary>
-        public string GestureText => Gesture?.GetDisplayStringForCulture(CultureInfo.CurrentUICulture);
+        public string GestureText => Gesture?.ToString();
 
         /// <summary>
         ///
         /// </summary>
         public event EventHandler CanExecuteChanged
         {
-            add { CommandManager.RequerySuggested += value; }
-            remove { CommandManager.RequerySuggested -= value; }
+            add { RequerySuggested += value; }
+            remove { RequerySuggested -= value; }
+        }
+
+        // WPF's CommandManager.RequerySuggested has no Avalonia equivalent.
+        // The host calls InvalidateRequerySuggested() when command state may have changed.
+        private static event EventHandler RequerySuggested;
+
+        /// <summary>
+        /// Asks every relay command to re-evaluate CanExecute.
+        /// </summary>
+        public static void InvalidateRequerySuggested()
+        {
+            RequerySuggested?.Invoke(null, EventArgs.Empty);
         }
 
         /// <summary>

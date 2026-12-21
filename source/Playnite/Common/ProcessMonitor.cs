@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Management;
+using Playnite.Linux;
 using System.Threading;
 using System.IO;
 using Playnite.SDK;
@@ -43,7 +43,7 @@ namespace Playnite.Common
             }
 
             var runningIds = new List<int>();
-            foreach (var proc in Process.GetProcesses().Where(a => a.SessionId != 0))
+            foreach (var proc in LinuxProc.GetUserProcesses())
             {
                 if (proc.TryGetParentId(out var parent))
                 {
@@ -84,7 +84,7 @@ namespace Playnite.Common
 
             if (FileSystem.DirectoryExists(dir))
             {
-                var executables = Directory.GetFiles(dir, "*.exe", SearchOption.AllDirectories);
+                var executables = LinuxExecutables.FindExecutables(dir);
                 procNames = executables.Select(a => Path.GetFileName(a)).ToList();
                 procNamesNoExt = executables.Select(a => Path.GetFileNameWithoutExtension(a)).ToList();
             }
@@ -97,7 +97,7 @@ namespace Playnite.Common
 
         public int IsProcessRunning()
         {
-            foreach (var process in Process.GetProcesses().Where(a => a.SessionId != 0))
+            foreach (var process in LinuxProc.GetUserProcesses())
             {
                 if (process.TryGetMainModuleFileName(out var procPath))
                 {
@@ -151,7 +151,7 @@ namespace Playnite.Common
 
         public int IsProcessRunning()
         {
-            foreach (var process in Process.GetProcesses().Where(a => a.SessionId != 0))
+            foreach (var process in LinuxProc.GetUserProcesses())
             {
                 if (process.TryGetMainModuleFileName(out var procPath) &&
                     procPath.StartsWith(dir, StringComparison.OrdinalIgnoreCase))
@@ -181,7 +181,7 @@ public class MonitorProcessName
 
     public int IsProcessRunning()
     {
-        foreach (var process in Process.GetProcesses().Where(a => a.SessionId != 0))
+        foreach (var process in LinuxProc.GetUserProcesses())
         {
             using (process)
             {

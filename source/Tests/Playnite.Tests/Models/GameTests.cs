@@ -1,4 +1,4 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 using Playnite;
 using Playnite.Database;
 using Playnite.SDK.Models;
@@ -200,6 +200,8 @@ namespace Playnite.Tests.Models
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows drive letters; see Playnite.Core.Tests/Linux")]
         public void InstallDriveTest()
         {
             var database = new InMemoryGameDatabase();

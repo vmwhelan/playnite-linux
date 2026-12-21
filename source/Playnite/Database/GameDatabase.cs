@@ -1,9 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using System.Windows.Media.Imaging;
 using Playnite.Emulators;
 using Playnite.SDK;
 using Playnite.SDK.Models;
@@ -15,7 +14,6 @@ using Playnite.Common.Web;
 using System.Drawing.Imaging;
 using System.Threading;
 using System.Collections.Concurrent;
-using Playnite.Common.Media.Icons;
 using System.Reflection;
 using SdkModels = Playnite.SDK.Models;
 
@@ -61,7 +59,6 @@ namespace Playnite.Database
         string AddFile(MetadataFile file, Guid parentId, bool isImage, CancellationToken cancelToken);
         string AddFile(string path, Guid parentId, bool isImage, CancellationToken cancelToken);
         void RemoveFile(string dbPath);
-        BitmapSource GetFileAsImage(string dbPath, BitmapLoadProperties loadProperties = null);
         void CopyFile(string dbPath, string targetPath);
         void BeginBufferUpdate();
         void EndBufferUpdate();
@@ -433,13 +430,14 @@ namespace Playnite.Database
                 return Path.Combine(userDataDirOverride, "library");
             }
 
+            // Linux port: forward slashes, and the XDG data dir instead of %AppData%.
             if (portable)
             {
-                return ExpandableVariables.PlayniteDirectory + @"\library";
+                return ExpandableVariables.PlayniteDirectory + "/library";
             }
             else
             {
-                return @"%AppData%\Playnite\library";
+                return Path.Combine(PlaynitePaths.ConfigRootPath, "library");
             }
         }
 
@@ -483,11 +481,16 @@ namespace Playnite.Database
 
             if (path.Contains(ExpandableVariables.PlayniteDirectory, StringComparison.OrdinalIgnoreCase))
             {
-                return path?.Replace(ExpandableVariables.PlayniteDirectory, PlaynitePaths.ProgramPath);
+                return Paths.FixSeparators(path?.Replace(ExpandableVariables.PlayniteDirectory, PlaynitePaths.ProgramPath));
             }
             else if (path.Contains("%AppData%", StringComparison.OrdinalIgnoreCase))
             {
-                return path?.Replace("%AppData%", Environment.ExpandEnvironmentVariables("%AppData%"), StringComparison.OrdinalIgnoreCase);
+                // Linux port: a Windows config's "%AppData%\Playnite\..." maps to the
+                // Linux user data dir (~/.local/share/playnite/...).
+                var relative = Paths.FixSeparators(path);
+                relative = System.Text.RegularExpressions.Regex.Replace(relative, "^%AppData%/Playnite/?", string.Empty, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                relative = System.Text.RegularExpressions.Regex.Replace(relative, "^%AppData%/?", string.Empty, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                return Path.Combine(PlaynitePaths.ConfigRootPath, relative);
             }
             else if (!Paths.IsFullPath(path))
             {
@@ -949,6 +952,15 @@ namespace Playnite.Database
                 return;
             }
 
+            // Linux port: an absolute dbPath makes GetFullFilePath return it unchanged;
+            // never delete files the library doesn't own.
+            var filesDir = Path.GetFullPath(FilesDirectoryPath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!Path.GetFullPath(filePath).StartsWith(filesDir, StringComparison.Ordinal))
+            {
+                logger.Warn($"Not removing {filePath}: outside the library files folder.");
+                return;
+            }
+
             try
             {
                 lock (GetFileLock(dbPath))
@@ -983,31 +995,6 @@ namespace Playnite.Database
             }
 
             DatabaseFileChanged?.Invoke(this, new DatabaseFileEventArgs(dbPath, FileEvent.Removed));
-        }
-
-        public BitmapSource GetFileAsImage(string dbPath, BitmapLoadProperties loadProperties = null)
-        {
-            CheckDbState();
-            var filePath = GetFullFilePath(dbPath);
-            if (!File.Exists(filePath))
-            {
-                return null;
-            }
-
-            try
-            {
-                lock (GetFileLock(dbPath))
-                {
-                    using (var fStream = FileSystem.OpenReadFileStreamSafe(filePath))
-                    {
-                        return BitmapExtensions.BitmapFromStream(fStream, loadProperties);
-                    }
-                }
-            }
-            finally
-            {
-                ReleaseFileLock(dbPath);
-            }
         }
 
         public void CopyFile(string dbPath, string targetPath)

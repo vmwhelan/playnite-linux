@@ -1,4 +1,4 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 using Playnite.Common;
 using Playnite.Emulators;
 using Playnite.SDK;
@@ -17,6 +17,7 @@ namespace Playnite.Tests.Emulators
     public class ScannedGameTests
     {
         [Test]
+        [Platform("Win", Reason = "Linux port: Windows path test data; see Playnite.Core.Tests/Linux")]
         public void ToGameImportWithRelativeEmuPathsTest()
         {
             var emulator = new Emulator
@@ -53,6 +54,8 @@ namespace Playnite.Tests.Emulators
         }
 
         [Test]
+
+        [Platform("Win", Reason = "Linux port: Windows path test data; see Playnite.Core.Tests/Linux")]
         public void ToGameImportWithRelativeProgramDirPathsTest()
         {
             var emulator = new Emulator

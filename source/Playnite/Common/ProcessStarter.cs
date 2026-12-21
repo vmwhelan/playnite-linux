@@ -1,5 +1,5 @@
-﻿using Playnite.SDK;
-using Playnite.Native;
+using Playnite.SDK;
+using Playnite.Linux;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -22,64 +22,43 @@ namespace Playnite.Common
     {
         private static ILogger logger = LogManager.GetLogger();
 
-        public static int ShellExecute(string cmdLine)
+        private static bool IsExecutable(string path)
         {
-            logger.Debug($"Executing shell command: {cmdLine}");
-            var startInfo = new STARTUPINFO();
-            var procInfo = new PROCESS_INFORMATION();
-            var procAtt = new SECURITY_ATTRIBUTES();
-            var threadAtt = new SECURITY_ATTRIBUTES();
-            procAtt.nLength = Marshal.SizeOf(procAtt);
-            threadAtt.nLength = Marshal.SizeOf(threadAtt);
-
             try
             {
-                if (Kernel32.CreateProcess(
-                    null,
-                    cmdLine,
-                    ref procAtt,
-                    ref threadAtt,
-                    false,
-                    0x0020,
-                    IntPtr.Zero,
-                    null,
-                    ref startInfo,
-                    out procInfo))
-                {
-                    return procInfo.dwProcessId;
-                }
-                else
-                {
-                    throw new Win32Exception(Marshal.GetLastWin32Error());
-                }
+                return (File.GetUnixFileMode(path) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0;
             }
-            finally
+            catch
             {
-                if (procInfo.hProcess != IntPtr.Zero)
-                {
-                    Kernel32.CloseHandle(procInfo.hProcess);
-                }
-
-                if (procInfo.hThread != IntPtr.Zero)
-                {
-                    Kernel32.CloseHandle(procInfo.hThread);
-                }
+                return false;
             }
         }
 
+        /// <summary>
+        /// Runs a command line through /bin/sh and returns the shell's process id.
+        /// </summary>
+        public static int ShellExecute(string cmdLine)
+        {
+            logger.Debug($"Executing shell command: {cmdLine}");
+            var info = new ProcessStartInfo("/bin/sh") { UseShellExecute = false };
+            info.ArgumentList.Add("-c");
+            info.ArgumentList.Add(cmdLine);
+            using (var proc = Process.Start(info))
+            {
+                return proc.Id;
+            }
+        }
+
+        /// <summary>
+        /// Opens a URL, URI (steam://, heroic://...) or document with the desktop's
+        /// default handler via xdg-open.
+        /// </summary>
         public static Process StartUrl(string url)
         {
             logger.Debug($"Opening URL: {url}");
-            try
-            {
-                return Process.Start(url);
-            }
-            catch (Exception e)
-            {
-                // There are some crash report with 0x80004005 error when opening standard URL.
-                logger.Error(e, "Failed to open URL.");
-                return Process.Start(CmdLineTools.Cmd, $"/C start {url}");
-            }
+            var info = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+            info.ArgumentList.Add(url);
+            return Process.Start(info);
         }
 
         public static Process StartProcess(string path, bool asAdmin = false)
@@ -106,16 +85,31 @@ namespace Playnite.Common
                 startupPath = Path.GetFullPath(path);
             }
 
-            var info = new ProcessStartInfo(startupPath)
+            // Linux port: .NET Framework shell-executed everything by default. Run real
+            // executables directly and hand documents, folders and URIs to xdg-open.
+            if (WindowsCompat.IsWindowsProgram(startupPath) && File.Exists(startupPath))
             {
-                Arguments = arguments,
-                WorkingDirectory = string.IsNullOrEmpty(workDir) ? (new FileInfo(startupPath)).Directory.FullName : workDir
-            };
+                // Windows emulators/tools: shared default prefix. Game actions pass
+                // their own prefix via WindowsCompat directly.
+                return WindowsCompat.Start(null, startupPath, arguments, workDir);
+            }
+
+            if (!File.Exists(startupPath) || !IsExecutable(startupPath))
+            {
+                return StartUrl(startupPath);
+            }
 
             if (asAdmin)
             {
-                info.Verb = "runas";
+                logger.Warn($"Elevated start isn't supported on Linux, starting normally: {startupPath}");
             }
+
+            var info = new ProcessStartInfo(startupPath)
+            {
+                Arguments = arguments,
+                UseShellExecute = false,
+                WorkingDirectory = string.IsNullOrEmpty(workDir) ? (new FileInfo(startupPath)).Directory.FullName : workDir
+            };
 
             return Process.Start(info);
         }

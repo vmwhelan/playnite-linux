@@ -1,4 +1,4 @@
-﻿using Playnite.SDK;
+using Playnite.SDK;
 using Playnite.SDK.Models;
 using Playnite.SDK.Plugins;
 using System;
@@ -8,7 +8,6 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media.Imaging;
 
 namespace Playnite.Database
 {
@@ -126,11 +125,6 @@ namespace Playnite.Database
         }
 
         public void RemoveFile(string dbPath)
-        {
-            throw new NotImplementedException();
-        }
-
-        public BitmapSource GetFileAsImage(string dbPath, BitmapLoadProperties loadProperties = null)
         {
             throw new NotImplementedException();
         }

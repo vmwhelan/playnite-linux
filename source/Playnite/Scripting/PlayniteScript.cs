@@ -1,4 +1,3 @@
-﻿using Playnite.Scripting.PowerShell;
 using Playnite.SDK;
 using Playnite.SDK.Events;
 using Playnite.SDK.Models;
@@ -83,23 +82,11 @@ namespace Playnite.Scripting
 
         public static PlayniteScript FromFile(string path, string name)
         {
-            var extension = System.IO.Path.GetExtension(path).ToLower();
-            if (extension == ".psm1" || extension == ".psd1")
-            {
-                if (PowerShellRuntime.IsInstalled)
-                {
-                    return new PowerShellScript(path, name);
-                }
-                else
-                {
-                    logger.Warn("Cannot load PowerShell script, PowerShell 3+ not installed.");
-                    return null;
-                }
-            }
-            else
-            {
-                throw new Exception("Cannot load script file, uknown format.");
-            }
+            // Linux port: PowerShell script extensions call into .NET and Playnite
+            // objects directly and can't be translated to bash. They are skipped and
+            // reported as failed extensions; port them as C# plugins instead.
+            logger.Warn($"Skipping script extension {path}: PowerShell script extensions aren't supported on Linux.");
+            return null;
         }
 
         public override string ToString()

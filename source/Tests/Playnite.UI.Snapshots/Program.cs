@@ -1,0 +1,307 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Playnite.Libraries;
+using Playnite.SDK.Models;
+using Playnite.SDK.Plugins;
+using Playnite.UI;
+using Playnite.UI.Services;
+using Playnite.UI.ViewModels;
+using Playnite.UI.Views;
+using System;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+
+namespace Playnite.UI.Snapshots
+{
+    internal class NullShell : IAppShell
+    {
+        public void SwitchToDesktop() { }
+        public void SwitchToFullscreen() { }
+        public void Exit() { }
+    }
+
+    /// <summary>A library whose games "launch" a native test process.</summary>
+    internal class FakeLibrary : LocalLibraryPlugin
+    {
+        public static readonly Guid FakeId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        public override Guid Id => FakeId;
+        public override string Name => "Fake";
+        public override bool IsAvailable => true;
+        public string NeverStartsDir { get; set; }
+
+        protected override System.Collections.Generic.IEnumerable<GameMetadata> Scan(CancellationToken cancelToken)
+        {
+            yield return new GameMetadata { GameId = "sleeper", Name = "Library Launch Test", IsInstalled = true };
+            yield return new GameMetadata { GameId = "never", Name = "Never Starts", IsInstalled = true, InstallDirectory = NeverStartsDir };
+        }
+
+        public override AutomaticPlayController GetPlayController(Game game) => game.GameId == "sleeper"
+            ? new AutomaticPlayController(game) { Type = AutomaticPlayActionType.File, Path = "/bin/sleep", Arguments = "2", TrackingMode = TrackingMode.Process }
+            // Nothing ever runs from this folder: stays "launching" until cancelled.
+            : new AutomaticPlayController(game) { Type = AutomaticPlayActionType.File, Path = "/bin/true", TrackingMode = TrackingMode.Directory, TrackingPath = NeverStartsDir, TrackingFrequency = 200 };
+    }
+
+    internal static class Program
+    {
+        private static readonly (string name, string platform, Color a, Color b, ulong hours)[] demoGames =
+        {
+            ("Nebula Drift", "PC (Linux)", Color.Parse("#2B5876"), Color.Parse("#4E4376"), 42),
+            ("Hollow Lantern", "PC (Windows)", Color.Parse("#614385"), Color.Parse("#516395"), 12),
+            ("Pixel Harbor", "Nintendo SNES", Color.Parse("#02AAB0"), Color.Parse("#00CDAC"), 3),
+            ("Iron Meadow", "PC (Linux)", Color.Parse("#ED4264"), Color.Parse("#FFEDBC"), 0),
+            ("Starfall Tactics", "PC (Windows)", Color.Parse("#1D2B64"), Color.Parse("#F8CDDA"), 77),
+            ("Glacier Run", "Sony PlayStation 2", Color.Parse("#83A4D4"), Color.Parse("#B6FBFF"), 5),
+            ("Rust & Bloom", "PC (Linux)", Color.Parse("#D38312"), Color.Parse("#A83279"), 18),
+            ("Moonlit Arcade", "Sega Genesis", Color.Parse("#000428"), Color.Parse("#004E92"), 1),
+            ("Verdant Echo", "PC (Windows)", Color.Parse("#11998E"), Color.Parse("#38EF7D"), 9),
+            ("Cinder Keep", "PC (Linux)", Color.Parse("#CB356B"), Color.Parse("#BD3F32"), 0),
+        };
+
+        public static int Main(string[] args)
+        {
+            var realImport = args.Contains("--real-import");
+            args = args.Where(a => a != "--real-import").ToArray();
+            var outDir = Path.GetFullPath(args.Length > 0 ? args[0] : "snapshots");
+            Directory.CreateDirectory(outDir);
+            var dataDir = Path.Combine(outDir, "userdata");
+            if (Directory.Exists(dataDir))
+            {
+                Directory.Delete(dataDir, true);
+            }
+
+            AppBuilder.Configure<App>()
+                .UseSkia()
+                .WithInterFont()
+                .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                .SetupWithoutStarting();
+
+            var session = PlayniteSession.Start(new StartupOptions { UserDataDir = dataDir }, SynchronizationContext.Current ?? new AvaloniaSynchronizationContext());
+            if (realImport)
+            {
+                return RealImport(session, outDir);
+            }
+
+            var emptyLibrary = new LibraryViewModel(session.Library, session.Launcher, session.Importer);
+            Snapshot(new DesktopWindow { DataContext = new DesktopViewModel(emptyLibrary, new NullShell()), Width = 1400, Height = 860 }, Path.Combine(outDir, "desktop-empty.png"));
+
+            SeedLibrary(session, Path.Combine(outDir, "covers"));
+            Pump(300); // database events reach the library on the UI thread
+            var library = new LibraryViewModel(session.Library, session.Launcher, session.Importer);
+            Console.WriteLine($"Library: {library.Games.Count} games");
+
+            var desktop = new DesktopWindow { DataContext = new DesktopViewModel(library, new NullShell()), Width = 1400, Height = 860 };
+            library.SelectedGame = library.Games.First(a => a.Name == "Nebula Drift");
+            Snapshot(desktop, Path.Combine(outDir, "desktop.png"));
+
+            var fullscreen = new FullscreenWindow { DataContext = new FullscreenViewModel(library, new NullShell()), Width = 1280, Height = 800 };
+            library.SelectedGame = library.Games.First(a => a.Name == "Hollow Lantern");
+            Snapshot(fullscreen, Path.Combine(outDir, "fullscreen.png"));
+
+            ((FullscreenViewModel)fullscreen.DataContext).HandleInput(SDK.Events.ControllerInput.Start);
+            Snapshot(fullscreen, Path.Combine(outDir, "fullscreen-menu.png"));
+
+            library.SelectedGame = library.Games.First(a => a.Name == "Nebula Drift");
+            var editor = new EditGameWindow { DataContext = library.CreateEditor(library.SelectedGame.Id) };
+            Snapshot(editor, Path.Combine(outDir, "edit-game.png"));
+            editor.Close();
+
+            var ok = LaunchTest(session, library);
+            ok &= LibraryLaunchAndCancelTest(session, Path.Combine(outDir, "never-starts"));
+            ok &= EditTest(session, library, Path.Combine(outDir, "covers", "Nebula Drift.png"));
+            session.Dispose();
+            Console.WriteLine(ok ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");
+            return ok ? 0 : 1;
+        }
+
+        private static bool Check(bool condition, string what)
+        {
+            Console.WriteLine($"{(condition ? "ok  " : "FAIL")} {what}");
+            return condition;
+        }
+
+        /// <summary>Plays a library game with no play action of its own, then cancels one that never starts.</summary>
+        private static bool LibraryLaunchAndCancelTest(PlayniteSession session, string neverDir)
+        {
+            Directory.CreateDirectory(neverDir);
+            var fake = new FakeLibrary { NeverStartsDir = neverDir };
+            var importer = new LibraryImporter(session.Database, new LocalLibraryPlugin[] { fake }, () => SDK.PlaytimeImportMode.NewImportsOnly);
+            var import = importer.ImportAll();
+            var ok = Check(import.Added == 2, $"fake library import added {import.Added} games");
+            Pump(200);
+            var launcher = new GameLauncher(session.Database, importer);
+
+            var sleeper = session.Database.Games.First(a => a.GameId == "sleeper");
+            var stopped = false;
+            launcher.GameStopped += (g, s) => stopped |= g.Id == sleeper.Id;
+            launcher.StartFailed += (g, m) => Console.WriteLine($"Start failed: {g.Name}: {m}");
+            launcher.Play(sleeper);
+            var watch = Stopwatch.StartNew();
+            while (!stopped && watch.Elapsed.TotalSeconds < 15)
+            {
+                Pump(100);
+            }
+
+            var played = session.Database.Games[sleeper.Id];
+            ok &= Check(stopped && played.Playtime >= 1 && played.PlayCount == 1, $"library play controller tracked: playtime={played.Playtime}s count={played.PlayCount}");
+
+            var never = session.Database.Games.First(a => a.GameId == "never");
+            launcher.Play(never);
+            Pump(800);
+            ok &= Check(session.Database.Games[never.Id].IsLaunching, "never-starting game is launching");
+            launcher.Cancel(never.Id);
+            Pump(300);
+            var cancelled = session.Database.Games[never.Id];
+            ok &= Check(!cancelled.IsLaunching && !cancelled.IsRunning && cancelled.PlayCount == 0 && !launcher.IsRunning(never.Id), "cancel cleared launch state, no play recorded");
+            return ok;
+        }
+
+        /// <summary>Adds a game from a file, edits it, removes it.</summary>
+        private static bool EditTest(PlayniteSession session, LibraryViewModel library, string coverFile)
+        {
+            var added = library.AddGameFromFile("/usr/bin/true");
+            Pump(300);
+            var ok = Check(library.SelectedGame?.Id == added.Id, "added game is selected");
+            var editor = library.CreateEditor(added.Id);
+            editor.Name = "Edited Name";
+            editor.ActionArguments = "--flag";
+            editor.NewCoverPath = coverFile;
+            editor.Save();
+            Pump(300);
+            var saved = session.Database.Games[added.Id];
+            ok &= Check(saved.Name == "Edited Name" && saved.GameActions[0].Arguments == "--flag", "edit saved name and arguments");
+            ok &= Check(saved.CoverImage != null && !Path.IsPathRooted(saved.CoverImage) && File.Exists(session.Database.GetFullFilePath(saved.CoverImage)),
+                $"cover copied into library ({saved.CoverImage})");
+
+            var vm = library.Games.First(a => a.Id == added.Id);
+            library.RemoveGame(vm, excludeFromImport: false);
+            Pump(300);
+            ok &= Check(session.Database.Games[added.Id] == null && library.Games.All(a => a.Id != added.Id), "removed game is gone");
+            return ok;
+        }
+
+        private static int RealImport(PlayniteSession session, string outDir)
+        {
+            var result = session.Importer.ImportAll();
+            Pump(500);
+            Console.WriteLine(LibraryViewModel.FormatImportResult(result));
+            var library = new LibraryViewModel(session.Library, session.Launcher, session.Importer);
+            library.Sort = LibrarySort.LastPlayed;
+            library.SelectedGame = library.Games.FirstOrDefault();
+            Snapshot(new DesktopWindow { DataContext = new DesktopViewModel(library, new NullShell()), Width = 1400, Height = 860 }, Path.Combine(outDir, "real-desktop.png"));
+            Snapshot(new FullscreenWindow { DataContext = new FullscreenViewModel(library, new NullShell()), Width = 1280, Height = 800 }, Path.Combine(outDir, "real-fullscreen.png"));
+            session.Dispose();
+            return 0;
+        }
+
+        private static void SeedLibrary(PlayniteSession session, string coverDir)
+        {
+            Directory.CreateDirectory(coverDir);
+            var db = session.Database;
+            var rnd = new Random(7);
+            foreach (var demo in demoGames)
+            {
+                var platform = db.Platforms.Add(demo.platform);
+                var game = new Game(demo.name)
+                {
+                    PlatformIds = new System.Collections.Generic.List<Guid> { platform.Id },
+                    IsInstalled = demo.platform.StartsWith("PC") || rnd.Next(2) == 0,
+                    Playtime = demo.hours * 3600 + (ulong)rnd.Next(3600),
+                    LastActivity = demo.hours > 0 ? DateTime.Now.AddDays(-rnd.Next(60)) : null,
+                    Added = DateTime.Now.AddDays(-rnd.Next(400)),
+                    Description = $"<p><b>{demo.name}</b> is a demo entry generated by the snapshot harness.</p><p>Covers are rendered locally; no real game data is used.</p>",
+                    CoverImage = RenderCover(Path.Combine(coverDir, $"{demo.name}.png"), demo.name, demo.a, demo.b, 300, 420),
+                    BackgroundImage = RenderCover(Path.Combine(coverDir, $"{demo.name}-bg.png"), string.Empty, demo.b, demo.a, 1280, 720)
+                };
+                db.Games.Add(game);
+            }
+
+            // A native "game" for the launch test: sleeps 2 s, tracked as a process.
+            db.Games.Add(new Game("Launch Test")
+            {
+                IsInstalled = true,
+                GameActions = new ObservableCollection<GameAction>
+                {
+                    new GameAction { Name = "Play", IsPlayAction = true, Type = GameActionType.File, Path = "/bin/sleep", Arguments = "2" }
+                }
+            });
+        }
+
+        private static string RenderCover(string path, string title, Color a, Color b, int w, int h)
+        {
+            var target = new RenderTargetBitmap(new PixelSize(w, h));
+            using (var ctx = target.CreateDrawingContext())
+            {
+                var brush = new LinearGradientBrush
+                {
+                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                    EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+                    GradientStops = { new GradientStop(a, 0), new GradientStop(b, 1) }
+                };
+                ctx.FillRectangle(brush, new Rect(0, 0, w, h));
+                for (int i = 0; i < 6; i++)
+                {
+                    ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)), null,
+                        new Point(w * (0.2 + 0.13 * i), h * (0.25 + 0.09 * (i % 3))), w * 0.18, w * 0.18);
+                }
+
+                if (!string.IsNullOrEmpty(title))
+                {
+                    var text = new FormattedText(title, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                        new Typeface("Inter", FontStyle.Normal, FontWeight.Bold), 34, Brushes.White)
+                    { MaxTextWidth = w - 40 };
+                    ctx.DrawText(text, new Point(20, h - text.Height - 28));
+                }
+            }
+
+            target.Save(path);
+            return path;
+        }
+
+        private static void Pump(int ms)
+        {
+            var watch = Stopwatch.StartNew();
+            while (watch.ElapsedMilliseconds < ms)
+            {
+                Dispatcher.UIThread.RunJobs();
+                Thread.Sleep(15);
+            }
+        }
+
+        private static void Snapshot(Window window, string path)
+        {
+            window.Show();
+            Pump(1500); // lets async cover loads and transitions finish
+            using var frame = window.CaptureRenderedFrame();
+            frame?.Save(path);
+            Console.WriteLine($"Saved {path}");
+        }
+
+        private static bool LaunchTest(PlayniteSession session, LibraryViewModel library)
+        {
+            var game = session.Database.Games.First(a => a.Name == "Launch Test");
+            var stopped = false;
+            session.Launcher.GameStopped += (g, s) => stopped = true;
+            session.Launcher.StartFailed += (g, m) => { Console.WriteLine($"Start failed: {m}"); stopped = true; };
+            session.Launcher.Play(game);
+            Pump(300);
+            var running = session.Database.Games[game.Id].IsRunning;
+            var watch = Stopwatch.StartNew();
+            while (!stopped && watch.Elapsed.TotalSeconds < 15)
+            {
+                Pump(100);
+            }
+
+            var result = session.Database.Games[game.Id];
+            Console.WriteLine($"Launch test: running-while-playing={running} stopped={stopped} playtime={result.Playtime}s playcount={result.PlayCount} isRunning={result.IsRunning}");
+            return running && stopped && result.Playtime >= 1 && result.PlayCount == 1 && !result.IsRunning;
+        }
+    }
+}

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Security.Cryptography;
 using Playnite.SDK;
 using System.Diagnostics;
-using Playnite.Native;
+using Playnite.Linux;
 using System.Runtime.InteropServices;
 
 namespace Playnite.Common
@@ -406,23 +406,11 @@ namespace Playnite.Common
                 return 0;
             }
 
-            // From https://stackoverflow.com/a/3751135
-            int result = Kernel32.GetDiskFreeSpaceW(fileInfo.Directory.Root.FullName, out uint sectorsPerCluster, out uint bytesPerSector, out _, out _);
-            if (result == 0)
-            {
-                throw new System.ComponentModel.Win32Exception();
-            }
-
-            uint clusterSize = sectorsPerCluster * bytesPerSector;
-            uint losize = Kernel32.GetCompressedFileSizeW(Paths.FixPathLength(fileInfo.FullName), out uint hosize);
-            int error = Marshal.GetLastWin32Error();
-            if (losize == 0xFFFFFFFF && error != 0)
-            {
-                throw new System.ComponentModel.Win32Exception(error);
-            }
-
-            var size = (long)hosize << 32 | losize;
-            return ((size + clusterSize - 1) / clusterSize) * clusterSize;
+            // Linux port: approximates size on disk by rounding up to 4 KiB blocks,
+            // the block size of ext4, btrfs and xfs defaults. Sparse/compressed files
+            // are overestimated.
+            const long blockSize = 4096;
+            return ((fileInfo.Length + blockSize - 1) / blockSize) * blockSize;
         }
 
         private static bool IsDirectorySubdirSafeToRecurse(DirectoryInfo childDirectory)

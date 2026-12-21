@@ -1,0 +1,119 @@
+# Playnite for Linux
+
+A port of [Playnite](https://github.com/JosefNemec/Playnite) 10 to Linux: the C#
+core moved to .NET 10 and the UI rebuilt in [Avalonia](https://avaloniaui.net).
+This is an independent fork. Upstream's next version (Playnite 11) is a private,
+Windows-only rewrite, so changes here won't flow back and forth automatically.
+
+License: MIT, same as upstream.
+
+## Status
+
+Early. What works today:
+
+- **Library**: the upstream game database (LiteDB 4), so a library folder copied
+  from Windows Playnite opens unchanged. Settings, emulator definitions and
+  localization files are shared with upstream.
+- **Library import**: installed games from Steam (every library folder, plus
+  non-Steam games added to Steam) and Lutris, with Steam's own artwork, play
+  time and last played. Runs on startup and with *Update library* (F5). Games
+  uninstalled in Steam or Lutris are flagged as not installed. Steam games
+  in a library brought over from Windows Playnite are matched, not duplicated.
+- **Desktop mode**: cover grid, search, sort, installed filter, details panel,
+  add a game from any program, script or `.exe`, edit name, folder, program and
+  artwork, and remove games (optionally keeping library games out of future
+  imports).
+- **Fullscreen mode**: controller-first UI (SDL2), keyboard fallback, menu with
+  switch-to-desktop, exit, suspend, restart and power off.
+- **Launching**: native programs, URLs and URIs (`xdg-open`), shell scripts,
+  emulators, and Windows `.exe`/`.bat`/`.msi` through
+  [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (Proton) or
+  Wine, one prefix per game.
+- **Tracking**: play time and last played, including games running under
+  Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
+
+Not yet: metadata download, more libraries (Heroic for Epic/GOG/Amazon, itch,
+Bottles), installing games from the library, themes, settings UI, statistics,
+the addon browser.
+
+## Build and run
+
+Needs the .NET 10 SDK (`sudo pacman -S dotnet-sdk` or Microsoft's
+`dotnet-install.sh`), SDL2 for controllers, and umu-launcher or Wine for Windows
+games.
+
+```sh
+linux/dev.sh build
+linux/dev.sh test                 # core tests + headless UI smoke test
+linux/dev.sh run                  # desktop mode
+linux/dev.sh run --fullscreen     # fullscreen mode
+linux/dev.sh run --user-data-dir /tmp/pn-test   # throwaway library
+```
+
+User data lives in `$XDG_DATA_HOME/playnite` (by default `~/.local/share/playnite`).
+A file named `portable` next to the executable keeps data beside it instead.
+
+Desktop keys: Enter plays, F2 edits, Delete removes, F5 updates the library,
+Ctrl+F searches, F11 opens fullscreen mode.
+
+Fullscreen keys (controller in brackets): arrows navigate, Enter (A) plays, Esc
+or F1 (B, Start) opens the menu, Page Up and Page Down (LB, RB) jump ten games, Y
+toggles installed/all, X stops tracking a game that is starting or running.
+
+If a launch never starts (the launcher failed quietly), use *Stop tracking*:
+Playnite stops waiting. The game itself is never killed.
+
+## Layout
+
+| Project | What it is |
+|---|---|
+| `source/PlayniteSDK` | Plugin SDK, now on .NET 10 with Avalonia types instead of WPF |
+| `source/Playnite.Core` | UI-free core: database, models, settings, emulation, launching, Linux platform code (`Linux/`), Steam and Lutris import (`Libraries/`) |
+| `source/Playnite.UI` | Avalonia app, both modes (`Playnite.UI --fullscreen`) |
+| `source/Tests/Playnite.Core.Tests` | Upstream's core tests on Linux, plus Linux tests in `Linux/` |
+| `source/Tests/Playnite.UI.Snapshots` | Headless render of both modes and a real launch/tracking test |
+
+`Playnite.Core` compiles most of its sources in place from `source/Playnite`,
+upstream's WPF library, so diffs against upstream stay readable. The original
+WPF projects remain in the tree for reference but don't build on Linux.
+`source/Playnite.Linux.slnx` contains only the projects that do.
+
+## Porting decisions
+
+- **Windows APIs.** WMI, the Registry, user32/kernel32 and WinForms calls were
+  replaced with `/proc`, `/sys`, `systemctl`/`loginctl` and libc. Search for
+  `Linux port:` comments to find every change made to upstream files.
+- **Paths are case-sensitive.** Path comparison no longer ignores case, `\` is
+  converted to `/`, and the Windows long-path (`\\?\`) handling is gone.
+  Upstream tests that assume Windows paths are marked `[Platform("Win")]`, and
+  each has a Linux counterpart in `Tests/Playnite.Core.Tests/Linux`.
+- **Scripts are bash.** Game, emulator and play-action scripts run with bash
+  instead of PowerShell. Script variables become environment variables, for
+  example `PLAYNITE_GAME_NAME`, `PLAYNITE_GAME_INSTALL_DIR` and
+  `PLAYNITE_SELECTED_ROM_FILE`. PowerShell script extensions aren't supported.
+- **Libraries are built in, not plugins (yet).** Steam and Lutris importers
+  read local files only (`libraryfolders.vdf`, app manifests, `localconfig.vdf`,
+  `shortcuts.vdf`; Lutris's `pga.db`, opened read-only). They need no
+  accounts or network access, and only see installed games. The Steam importer
+  uses upstream's Steam plugin id, so Windows libraries line up.
+- **Lutris entries that just open a Steam shortcut are skipped.** Steam imports
+  those itself, with the real game folder, so play time can be tracked.
+- **GPL tools run only as external programs.** umu-launcher, Wine and Lutris
+  are GPL, so they're executed, never linked or copied.
+- **Offline by default.** Upstream's online services (addon database, updates)
+  serve Windows builds and addons, so they're disabled. They can be configured
+  in `playnite.config.json` next to the executable.
+- **Themes.** Theme API 3.0 is for Avalonia themes. WPF themes (2.x) are
+  rejected by the version check.
+
+## Known issues
+
+- LiteDB 4.1.4 has a critical advisory (GHSA-3x49-g6rc-c284) about deserializing
+  untrusted data. It matters only when opening a database file from someone
+  else. Upstream stayed on v4 because of problems with v5. Moving to v5 means a
+  one-way format upgrade and needs testing.
+- Emulator definitions are upstream's Windows ones (for example
+  `retroarch.exe`). Windows emulators work through Wine, but native Linux and
+  Flatpak emulator definitions are still to do.
+- Icons can't yet be extracted from `.exe` files.
+- The desktop grid isn't virtualized, so very large libraries will scroll slowly.

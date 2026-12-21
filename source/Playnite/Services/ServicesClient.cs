@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using Newtonsoft.Json;
 using Playnite.Common;
 using Playnite.SDK;
@@ -23,7 +23,7 @@ namespace Playnite.Services
 
         private static ILogger logger = LogManager.GetLogger();
 
-        public ServicesClient() : this(ConfigurationManager.AppSettings["ServicesUrl"])
+        public ServicesClient() : this(AppConfig.Get("ServicesUrl"))
         {
         }
 

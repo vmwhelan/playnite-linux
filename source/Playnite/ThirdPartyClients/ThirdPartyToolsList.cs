@@ -1,4 +1,4 @@
-﻿using Playnite.Common;
+using Playnite.Common;
 using Playnite.SDK;
 using Playnite.SDK.Plugins;
 using System;
@@ -17,7 +17,8 @@ namespace Playnite
 
         public string Name { get; set; }
 
-        public System.Windows.Controls.Image Icon { get; set; }
+        /// <summary>Path to the client icon file; the UI loads it.</summary>
+        public string IconPath { get; set; }
 
         public void Start()
         {
@@ -48,11 +49,7 @@ namespace Playnite
 
                             if (plugin.Client?.Icon != null && File.Exists(plugin.Client.Icon))
                             {
-                                tool.Icon = Images.GetImageFromFile(
-                                    plugin.Client.Icon,
-                                    System.Windows.Media.BitmapScalingMode.Fant,
-                                    double.NaN,
-                                    double.NaN);
+                                tool.IconPath = plugin.Client.Icon;
                             }
 
                             tools.Add(tool);
