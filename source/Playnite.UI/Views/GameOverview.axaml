@@ -8,7 +8,7 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="28,24" Spacing="18">
       <DockPanel>
-        <Border x:Name="CoverBox" Classes="cover" Width="180" Height="252" Margin="0,0,24,0" VerticalAlignment="Top"
+        <Border x:Name="CoverBox" Classes="cover" IsVisible="{Binding ShowCover}" Width="180" Height="252" Margin="0,0,24,0" VerticalAlignment="Top"
                 DockPanel.Dock="Left" BoxShadow="0 6 24 0 #80000000">
           <Panel>
             <TextBlock Text="{Binding Initials}" FontSize="44" FontWeight="Bold" Classes="dim"
@@ -49,7 +49,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <StackPanel Spacing="6" IsVisible="{Binding HasLinks}" Margin="0,8,0,0">
+          <StackPanel Spacing="6" IsVisible="{Binding ShowLinks}" Margin="0,8,0,0">
             <TextBlock Text="Links" Classes="section" />
             <ItemsControl ItemsSource="{Binding Links}">
               <ItemsControl.ItemsPanel>
@@ -65,7 +65,7 @@
             </ItemsControl>
           </StackPanel>
         </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="6" x:Name="DescriptionPanel" IsVisible="{Binding HasDescription}">
+        <StackPanel Grid.Column="1" Spacing="6" x:Name="DescriptionPanel" IsVisible="{Binding ShowDescription}">
           <TextBlock Text="Description" Classes="section" Margin="0,0,0,4" />
           <SelectableTextBlock Text="{Binding DescriptionText}" TextWrapping="Wrap" LineHeight="21" />
         </StackPanel>

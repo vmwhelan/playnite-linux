@@ -53,6 +53,13 @@ namespace Playnite.Libraries
         /// </summary>
         public virtual bool? IsGameInstalled(Game game) => null;
 
+        /// <summary>Whether Playnite can close this launcher's client (upstream's "auto close clients").</summary>
+        public virtual bool CanShutdownClient => false;
+
+        public virtual void ShutdownClient()
+        {
+        }
+
         protected abstract IEnumerable<GameMetadata> Scan(System.Threading.CancellationToken cancelToken);
 
         /// <summary>How to start an installed game of this library.</summary>

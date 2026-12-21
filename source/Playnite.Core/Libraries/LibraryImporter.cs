@@ -11,7 +11,8 @@ namespace Playnite.Libraries
 {
     public class LibraryImportResult
     {
-        public int Added { get; set; }
+        public int Added => AddedGames.Count;
+        public List<Game> AddedGames { get; } = new List<Game>();
         public int Uninstalled { get; set; }
         public List<string> Libraries { get; } = new List<string>();
         public List<string> Errors { get; } = new List<string>();
@@ -66,7 +67,7 @@ namespace Playnite.Libraries
 
                 try
                 {
-                    result.Added += database.ImportGames(library, cancelToken, playtimeMode()).Count;
+                    result.AddedGames.AddRange(database.ImportGames(library, cancelToken, playtimeMode()));
                     result.Uninstalled += MarkMissingUninstalled(library);
                     FillMissingPlatforms(library);
                     result.Warnings.AddRange(library.ScanWarnings);
@@ -132,7 +133,7 @@ namespace Playnite.Libraries
                 return result;
             }
 
-            result.Added += database.ImportGames(library, cancelToken, playtimeMode()).Count;
+            result.AddedGames.AddRange(database.ImportGames(library, cancelToken, playtimeMode()));
             result.Uninstalled += MarkMissingUninstalled(library);
             FillMissingPlatforms(library);
             result.Libraries.Add(library.Name);

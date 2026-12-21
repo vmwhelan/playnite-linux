@@ -79,6 +79,9 @@ namespace Playnite.UI.Snapshots
 
         public override bool CanInstall(Game game) => !game.IsInstalled;
         public override bool CanUninstall(Game game) => game.IsInstalled;
+        public override bool CanShutdownClient => true;
+        public int ShutdownRequests { get; private set; }
+        public override void ShutdownClient() => ShutdownRequests++;
 
         public override void Install(Game game)
         {
@@ -131,6 +134,8 @@ namespace Playnite.UI.Snapshots
                 .SetupWithoutStarting();
 
             var session = PlayniteSession.Start(new StartupOptions { UserDataDir = dataDir }, SynchronizationContext.Current ?? new AvaloniaSynchronizationContext());
+            // Never touch the real ~/.config/autostart.
+            SettingsViewModel.AutostartPath = Path.Combine(dataDir, "autostart", "playnite.desktop");
             NullShell.Session = session;
             if (realImport)
             {
@@ -176,9 +181,18 @@ namespace Playnite.UI.Snapshots
             fullscreen.Close();
             fullscreenModel.Dispose();
 
-            var settingsWindow = new SettingsWindow { DataContext = new NullShell().CreateSettings(), Width = 760, Height = 1500 };
+            var settingsModel = new NullShell().CreateSettings();
+            var settingsWindow = new SettingsWindow { DataContext = settingsModel, Width = 1000, Height = 760 };
             Snapshot(settingsWindow, Path.Combine(outDir, "settings.png"));
-            settingsWindow.Close();
+            settingsModel.SelectedPage = settingsModel.AllPages.First(a => a.Title == "Grid View");
+            Snapshot(settingsWindow, Path.Combine(outDir, "settings-grid.png"));
+            settingsModel.SelectedPage = settingsModel.AllPages.First(a => a.Title == "Metadata");
+            Snapshot(settingsWindow, Path.Combine(outDir, "settings-metadata.png"));
+            settingsModel.SelectedPage = settingsModel.AllPages.First(a => a.Title == "Auto Close Clients");
+            Snapshot(settingsWindow, Path.Combine(outDir, "settings-autoclose.png"));
+            settingsModel.SelectedPage = settingsModel.Pages.First(a => a.Title == "Appearance");
+            ok &= Check(settingsModel.SelectedPage?.Title == "Background", "a parent settings page opens its first child");
+            settingsWindow.Close(); // closing without Save is a cancel
 
             library.SelectedGame = library.Games.First(a => a.Name == "Nebula Drift");
             var editor = new EditGameWindow { DataContext = library.CreateEditor(library.SelectedGame.Id) };
@@ -189,6 +203,8 @@ namespace Playnite.UI.Snapshots
             ok &= LibraryLaunchAndCancelTest(session, Path.Combine(outDir, "never-starts"));
             ok &= EditTest(session, library, Path.Combine(outDir, "covers", "Nebula Drift.png"));
             ok &= SettingsTest(session, Path.Combine(outDir, "never-starts"));
+            ok &= SettingsPagesTest(session);
+            ok &= ClientShutdownTest();
             ok &= InstallTest(session, outDir);
             session.Dispose();
             Console.WriteLine(ok ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");
@@ -292,6 +308,72 @@ namespace Playnite.UI.Snapshots
             {
                 Pump(100);
             }
+        }
+
+        /// <summary>Save and Cancel, start at login, metadata fields and sorting names.</summary>
+        private static bool SettingsPagesTest(PlayniteSession session)
+        {
+            var settings = session.AppSettings;
+            var model = new NullShell().CreateSettings();
+            ChoiceSetting Find(string page, string title) =>
+                model.AllPages.First(a => a.Title == page).Items.OfType<ChoiceSetting>().First(a => a.Title == title);
+
+            var wasFullscreen = settings.StartInFullscreen;
+            Find("General", "Start in fullscreen mode").IsOn = !wasFullscreen;
+            Find("Details View", "Genres").IsOn = false;
+            Find("Grid View", "Cover shape").Selected = Find("Grid View", "Cover shape").Options.First(a => (string)a.Value == "16:9");
+            var ok = Check(settings.StartInFullscreen != wasFullscreen && !settings.DetailsVisibility.Genres && settings.GridItemHeightRatio == 9,
+                "settings change while the window is open");
+            model.Cancel();
+            ok &= Check(settings.StartInFullscreen == wasFullscreen && settings.DetailsVisibility.Genres && settings.GridItemHeightRatio == 4,
+                "Cancel puts settings back, nested ones too");
+
+            model = new NullShell().CreateSettings();
+            Find("General", "Start Playnite when I log in").IsOn = true;
+            model.Save();
+            var entry = SettingsViewModel.AutostartPath;
+            ok &= Check(File.Exists(entry) && File.ReadAllText(entry).Contains("Exec="), "start at login writes an autostart entry");
+            Find("General", "Start Playnite when I log in").IsOn = false;
+            model.Save();
+            ok &= Check(!File.Exists(entry), "turning it off removes the entry");
+
+            model.SetAllMetadataFields(false);
+            ok &= Check(!SettingsViewModel.IsMetadataFieldEnabled(settings, "Description") && !SettingsViewModel.IsMetadataFieldEnabled(settings, "CoverImage"),
+                "deselect all turns metadata fields off");
+            model.SetAllMetadataFields(true);
+            ok &= Check(SettingsViewModel.IsMetadataFieldEnabled(settings, "Description"), "select all turns them back on");
+
+            var witcher = new Game("The Witcher 3: Wild Hunt");
+            session.Database.Games.Add(witcher);
+            model.SortingArticles = "The\nA\n";
+            model.FillSortingNames();
+            ok &= Check(session.Database.Games[witcher.Id].SortingName == "Witcher 03: Wild Hunt", $"sorting name filled ({session.Database.Games[witcher.Id].SortingName})");
+            session.Database.Games.Remove(witcher.Id);
+            model.Cancel();
+            return ok;
+        }
+
+        /// <summary>Closes the launcher after a long enough session, not after a short one or while games run.</summary>
+        private static bool ClientShutdownTest()
+        {
+            var library = new InstallableLibrary();
+            var options = new AutoClientShutdownSettings { ShutdownClients = true, GraceTimeout = 0, MinimalSessionTime = 60, ShutdownPlugins = new System.Collections.Generic.List<Guid> { library.Id } };
+            var running = 0;
+            var shutdown = new Playnite.UI.Services.ClientShutdown(() => options, _ => library, () => running) { Delay = (_, _) => System.Threading.Tasks.Task.CompletedTask };
+            var game = new Game("Shop game") { PluginId = library.Id };
+
+            shutdown.GameStopped(game, 30).Wait();
+            var ok = Check(library.ShutdownRequests == 0, "short session doesn't close the launcher");
+            running = 1;
+            shutdown.GameStopped(game, 600).Wait();
+            ok &= Check(library.ShutdownRequests == 0, "launcher stays while another game runs");
+            running = 0;
+            shutdown.GameStopped(game, 600).Wait();
+            ok &= Check(library.ShutdownRequests == 1, "launcher closed after the game");
+            options.ShutdownClients = false;
+            shutdown.GameStopped(game, 600).Wait();
+            ok &= Check(library.ShutdownRequests == 1, "nothing closed when the option is off");
+            return ok;
         }
 
         /// <summary>Changes settings the way fullscreen mode does, saves them, and checks they take effect.</summary>

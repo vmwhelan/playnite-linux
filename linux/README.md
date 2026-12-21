@@ -24,10 +24,19 @@ Early. What works today:
 - **Installing**: *Install* and *Uninstall* on Steam games hand the job to Steam
   (`steam://install`, `steam://uninstall`). Playnite watches Steam's app
   manifests and updates the game when Steam finishes.
-- **Settings** (F4, or *Settings* in the fullscreen menu): start mode, what
-  happens when a game starts and closes, library update frequency, play-time
-  import, which libraries to import, the Windows runner and Proton version,
-  the Steam API key, and the list of games kept out of updates.
+- **Settings** (F4): upstream's window, with a page tree and Save/Cancel.
+  Changes preview right away and Cancel undoes them. The pages are:
+  - General: start mode, start at login (an XDG autostart entry), start
+    minimized, what happens when a game starts and closes;
+  - Appearance: background blur and darkening; which fields the details pane
+    shows; Grid View cover size, shape, spacing, names and darkening;
+  - Fullscreen, Libraries (which to import, update frequency, Steam API key),
+    Metadata (which fields to download), Sorting (automatic sorting names), and
+    Windows Games (runner and Proton version);
+  - Auto Close Clients (close Steam with `steam://exit` after a game), Import
+    Exclusion List, Input (guide button, swap A/B) and Advanced (folders).
+
+  Fullscreen mode has its own controller-friendly settings list.
 - **Desktop mode**: laid out like upstream's default theme (same colors, blurred
   game background): Details, Grid and List views, a filter panel (installed,
   favorites, hidden, library, platform, genre, developer, publisher, category,

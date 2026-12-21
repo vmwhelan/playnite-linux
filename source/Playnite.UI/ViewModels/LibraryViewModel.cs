@@ -49,6 +49,9 @@ namespace Playnite.UI.ViewModels
         /// <summary>Whether a library update should be followed by a metadata download for new games.</summary>
         public Func<bool> DownloadMetadataAfterUpdate { get; set; } = () => false;
 
+        /// <summary>Runs (off the UI thread) after a library update adds games, before metadata.</summary>
+        public Action<LibraryImportResult> AfterImport { get; set; }
+
         /// <summary>Pause between store requests; the Steam Store allows about 200 per 5 minutes.</summary>
         public TimeSpan MetadataRequestSpacing { get; set; } = TimeSpan.FromSeconds(1.5);
         private Guid selectOnRefresh;
@@ -228,7 +231,16 @@ namespace Playnite.UI.ViewModels
             StatusMessage = "Updating library…";
             try
             {
-                var result = await Task.Run(() => importer.ImportAll());
+                var result = await Task.Run(() =>
+                {
+                    var imported = importer.ImportAll();
+                    if (imported.Added > 0)
+                    {
+                        AfterImport?.Invoke(imported);
+                    }
+
+                    return imported;
+                });
                 StatusMessage = FormatImportResult(result);
                 if (result.Added > 0 && DownloadMetadataAfterUpdate() && !IsDownloadingMetadata)
                 {

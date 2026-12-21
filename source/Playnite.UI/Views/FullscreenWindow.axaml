@@ -188,7 +188,7 @@
             <TextBlock Classes="prompt" Text="{Binding Library.SelectedGame.StopText, FallbackValue=Stop}" />
           </StackPanel>
           <StackPanel Orientation="Horizontal">
-            <Border Classes="glyph"><TextBlock Text="A" /></Border>
+            <Border Classes="glyph"><TextBlock Text="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).ConfirmGlyph}" /></Border>
             <TextBlock Classes="prompt" Text="Details" />
           </StackPanel>
           <StackPanel Orientation="Horizontal">
@@ -204,7 +204,7 @@
             <TextBlock Classes="prompt" Text="Filters" />
           </StackPanel>
           <StackPanel Orientation="Horizontal">
-            <Border Classes="glyph"><TextBlock Text="B" /></Border>
+            <Border Classes="glyph"><TextBlock Text="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).BackGlyph}" /></Border>
             <TextBlock Classes="prompt" Text="Menu" />
           </StackPanel>
         </StackPanel>
@@ -244,7 +244,7 @@
             <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,8,0,8">
               <Border Background="#247BA0" CornerRadius="8" Padding="22,12">
                 <StackPanel Orientation="Horizontal">
-                  <Border Classes="glyph" Background="#44FFFFFF"><TextBlock Text="A" /></Border>
+                  <Border Classes="glyph" Background="#44FFFFFF"><TextBlock Text="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).ConfirmGlyph}" /></Border>
                   <TextBlock Text="{Binding PrimaryActionText}" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
               </Border>
@@ -281,7 +281,7 @@
         <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="26" VerticalAlignment="Center" HorizontalAlignment="Right">
           <StackPanel Orientation="Horizontal"><Border Classes="glyph"><TextBlock Text="↕" /></Border><TextBlock Classes="prompt" Text="Scroll" /></StackPanel>
           <StackPanel Orientation="Horizontal"><Border Classes="glyph"><TextBlock Text="↔" /></Border><TextBlock Classes="prompt" Text="Previous / next game" /></StackPanel>
-          <StackPanel Orientation="Horizontal"><Border Classes="glyph"><TextBlock Text="B" /></Border><TextBlock Classes="prompt" Text="Back" /></StackPanel>
+          <StackPanel Orientation="Horizontal"><Border Classes="glyph"><TextBlock Text="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).BackGlyph}" /></Border><TextBlock Classes="prompt" Text="Back" /></StackPanel>
         </StackPanel>
       </Grid>
     </Panel>
@@ -291,7 +291,7 @@
       <Border Classes="panel" Width="520" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,48,48,48">
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Text="{Binding ListMenuTitle}" FontSize="30" FontWeight="Bold" Margin="12,4,12,20" TextTrimming="CharacterEllipsis" />
-          <TextBlock DockPanel.Dock="Bottom" FontSize="18" Classes="dim" Margin="12,12,12,0" Text="A  Select      B  Back" />
+          <TextBlock DockPanel.Dock="Bottom" FontSize="18" Classes="dim" Margin="12,12,12,0" Text="{Binding SelectBackHint}" />
           <ListBox Classes="menu" ItemsSource="{Binding ListMenuItems}" SelectedItem="{Binding SelectedMenuItem}" Background="Transparent" Focusable="False">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:FullscreenMenuItem">
@@ -309,7 +309,7 @@
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Text="{Binding ChoiceListTitle}" FontSize="30" FontWeight="Bold" Margin="12,4,12,16" />
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="12,12,12,0" Spacing="40">
-            <TextBlock FontSize="18" Classes="dim" Text="◀ ▶  Change      B  Done" />
+            <TextBlock FontSize="18" Classes="dim" Text="{Binding ChangeDoneHint}" />
             <TextBlock FontSize="18" Classes="dim" Text="Y  Clear filters" IsVisible="{Binding IsFiltersOpen}" />
           </StackPanel>
           <ListBox x:Name="SettingsList" Classes="menu" ItemsSource="{Binding ChoiceItems}" SelectedItem="{Binding SelectedSetting}"
@@ -317,7 +317,7 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:ChoiceSetting">
                 <StackPanel Spacing="4">
-                  <TextBlock Text="{Binding Section}" FontSize="16" Foreground="#55CDFF" Margin="0,6,0,4" IsVisible="{Binding IsFirstInSection}" />
+                  <TextBlock Text="{Binding Section}" FontSize="16" Foreground="#55CDFF" Margin="0,6,0,4" IsVisible="{Binding StartsFullscreenSection}" />
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" FontSize="21" VerticalAlignment="Center" MaxWidth="480" TextTrimming="CharacterEllipsis">
                       <Run Text="‹ " Foreground="Gray" /><Run Text="{Binding Selected.Label}" /><Run Text=" ›" Foreground="Gray" />
@@ -366,7 +366,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Classes="dim" FontSize="18" HorizontalAlignment="Center" Text="A  Type      X  Delete      Y  Space      B  Done      (or type on a keyboard)" />
+          <TextBlock Classes="dim" FontSize="18" HorizontalAlignment="Center" Text="{Binding KeyboardHint}" />
         </StackPanel>
       </Border>
     </Border>

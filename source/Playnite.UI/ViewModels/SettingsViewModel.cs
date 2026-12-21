@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Playnite.Database;
 using Playnite.Libraries;
 using Playnite.Linux;
+using Playnite.Metadata;
 using Playnite.SDK;
 using Playnite.SDK.Models;
 using System;
@@ -15,28 +16,100 @@ namespace Playnite.UI.ViewModels
 {
     public record SettingOption(string Label, object Value);
 
-    /// <summary>
-    /// One setting with a fixed set of choices. Desktop mode shows it as a drop-down,
-    /// fullscreen mode as a row changed with left/right. Changes apply right away.
-    /// </summary>
-    public partial class ChoiceSetting : ObservableObject
+    /// <summary>One row of the settings window.</summary>
+    public abstract partial class SettingItem : ObservableObject
     {
-        private readonly Action<object> apply;
-
         public string Section { get; }
         public string Title { get; }
         public string Description { get; }
-        public IReadOnlyList<SettingOption> Options { get; }
+        public bool HasDescription => !Description.IsNullOrWhiteSpace();
+        /// <summary>Starts a section in the desktop settings page.</summary>
         public bool IsFirstInSection { get; set; }
 
-        [ObservableProperty]
-        private SettingOption selected;
+        /// <summary>Starts a section in fullscreen mode's settings list.</summary>
+        public bool StartsFullscreenSection { get; set; }
 
-        public ChoiceSetting(string section, string title, string description, IReadOnlyList<SettingOption> options, object current, Action<object> apply)
+        /// <summary>Shown greyed out while false (e.g. options of a switched-off feature).</summary>
+        [ObservableProperty]
+        private bool isEnabled = true;
+
+        protected SettingItem(string section, string title, string description)
         {
             Section = section;
             Title = title;
             Description = description;
+        }
+    }
+
+    /// <summary>A number picked with a slider.</summary>
+    public partial class NumberSetting : SettingItem
+    {
+        private readonly Action<double> apply;
+
+        public double Minimum { get; }
+        public double Maximum { get; }
+        public double Tick { get; }
+        public string Unit { get; }
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(ValueText))]
+        private double value;
+
+        public string ValueText => $"{Value:0.##}{Unit}";
+
+        public NumberSetting(string section, string title, string description, double minimum, double maximum, double tick, double current, Action<double> apply, string unit = "")
+            : base(section, title, description)
+        {
+            Minimum = minimum;
+            Maximum = maximum;
+            Tick = tick;
+            Unit = unit;
+            this.apply = apply;
+            value = Math.Clamp(current, minimum, maximum);
+        }
+
+        partial void OnValueChanged(double value)
+        {
+            var snapped = Math.Round(value / Tick) * Tick;
+            if (snapped != value)
+            {
+                Value = snapped;
+                return;
+            }
+
+            apply(value);
+        }
+    }
+
+    /// <summary>
+    /// One setting with a fixed set of choices. Desktop mode shows it as a drop-down (or a
+    /// check box for on/off), fullscreen mode as a row changed with left/right. Changes apply
+    /// to the settings right away; the desktop window's Cancel puts them back.
+    /// </summary>
+    public partial class ChoiceSetting : SettingItem
+    {
+        private readonly Action<object> apply;
+
+        public IReadOnlyList<SettingOption> Options { get; }
+        public bool IsToggle { get; private init; }
+        public bool IsChoice => !IsToggle;
+
+        /// <summary>Shown in fullscreen mode's settings list.</summary>
+        public bool InFullscreen { get; set; } = true;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsOn))]
+        private SettingOption selected;
+
+        public bool IsOn
+        {
+            get => Selected?.Value is true;
+            set => Selected = Options.FirstOrDefault(a => Equals(a.Value, value)) ?? Selected;
+        }
+
+        public ChoiceSetting(string section, string title, string description, IReadOnlyList<SettingOption> options, object current, Action<object> apply)
+            : base(section, title, description)
+        {
             Options = options;
             this.apply = apply;
             selected = options.FirstOrDefault(a => Equals(a.Value, current)) ?? options.FirstOrDefault();
@@ -46,14 +119,20 @@ namespace Playnite.UI.ViewModels
         {
             return new ChoiceSetting(section, title, description,
                 new[] { new SettingOption("On", true), new SettingOption("Off", false) },
-                current, value => apply((bool)value));
+                current, value => apply((bool)value))
+            {
+                IsToggle = true
+            };
         }
+
+        public event Action<SettingOption> Changed;
 
         partial void OnSelectedChanged(SettingOption value)
         {
             if (value != null)
             {
                 apply(value.Value);
+                Changed?.Invoke(value);
             }
         }
 
@@ -72,6 +151,44 @@ namespace Playnite.UI.ViewModels
 
     public record SettingsSection(string Title, IReadOnlyList<ChoiceSetting> Items);
 
+    /// <summary>A page of the desktop settings window's tree, as in upstream.</summary>
+    public partial class SettingsPage : ObservableObject
+    {
+        public string Title { get; }
+        public IReadOnlyList<SettingItem> Items { get; }
+        public IReadOnlyList<SettingsPage> Children { get; }
+
+        /// <summary>A page with more than plain rows: "Libraries", "Metadata", "Sorting", "Exclusions", "Advanced".</summary>
+        public string Extra { get; }
+
+        public bool IsLibrariesPage => Extra == "Libraries";
+        public bool IsMetadataPage => Extra == "Metadata";
+        public bool IsSortingPage => Extra == "Sorting";
+        public bool IsExclusionsPage => Extra == "Exclusions";
+        public bool IsAdvancedPage => Extra == "Advanced";
+
+        [ObservableProperty]
+        private bool isExpanded = true;
+
+        public SettingsPage(string title, IReadOnlyList<SettingItem> items, string extra = null, params SettingsPage[] children)
+        {
+            Title = title;
+            Items = items ?? Array.Empty<SettingItem>();
+            Extra = extra;
+            Children = children;
+            // Section headers, except one repeating the page title or on a page with a single section.
+            var singleSection = Items.Select(a => a.Section).Distinct().Count() <= 1;
+            for (var i = 0; i < Items.Count; i++)
+            {
+                var section = Items[i].Section;
+                Items[i].IsFirstInSection = !singleSection && !string.Equals(section, title, StringComparison.OrdinalIgnoreCase) &&
+                    (i == 0 || section != Items[i - 1].Section);
+            }
+        }
+
+        public IEnumerable<SettingsPage> SelfAndDescendants() => new[] { this }.Concat(Children.SelectMany(a => a.SelfAndDescendants()));
+    }
+
     public partial class SettingsViewModel : ObservableObject
     {
         public const string SectionGeneral = "General";
@@ -79,15 +196,38 @@ namespace Playnite.UI.ViewModels
         public const string SectionLibrary = "Library";
         public const string SectionWindows = "Windows games";
 
+        /// <summary>Where "start when I log in" writes; tests point it elsewhere.</summary>
+        public static string AutostartPath { get; set; }
+
         private readonly PlayniteSettings settings;
+        private readonly PlayniteSettings snapshot;
         private readonly GameDatabase database;
 
+        /// <summary>The settings fullscreen mode shows (a flat list of choices).</summary>
         public IReadOnlyList<ChoiceSetting> Items { get; }
         public IReadOnlyList<SettingsSection> Sections { get; }
+
+        /// <summary>The desktop window's page tree.</summary>
+        public IReadOnlyList<SettingsPage> Pages { get; }
+
+        [ObservableProperty]
+        private SettingsPage selectedPage;
+
         public ObservableCollection<ImportExclusionItem> Exclusions { get; } = new();
         public bool HasExclusions => Exclusions.Count > 0;
         public string DataFolder => PlaynitePaths.ConfigRootPath;
         public string LibraryFolder => GameDatabase.GetFullDbPath(settings.DatabasePath);
+
+        /// <summary>Metadata fields Steam Store can fill; the rest have no source yet.</summary>
+        public static readonly IReadOnlySet<string> SteamStoreFields = new HashSet<string>
+        {
+            "Description", "Genre", "Developer", "Publisher", "Feature", "ReleaseDate", "CriticScore", "Links", "CoverImage", "BackgroundImage"
+        };
+
+        public IReadOnlyList<ChoiceSetting> MetadataFields { get; }
+
+        [ObservableProperty]
+        private string sortingStatus;
 
         public string SteamApiKey
         {
@@ -99,38 +239,67 @@ namespace Playnite.UI.ViewModels
             }
         }
 
+        /// <summary>Words dropped from the start of automatic sorting names, one per line.</summary>
+        public string SortingArticles
+        {
+            get => string.Join("\n", settings.GameSortingNameRemovedArticles ?? new List<string>());
+            set
+            {
+                settings.GameSortingNameRemovedArticles = (value ?? string.Empty)
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                OnPropertyChanged();
+            }
+        }
+
         public SettingsViewModel(PlayniteSettings settings, LibraryImporter importer, GameDatabase database, IEnumerable<ProtonVersion> protonVersions = null)
         {
             this.settings = settings;
             this.database = database;
+            snapshot = settings.GetClone();
             var linux = settings.Linux;
-
-            var items = new List<ChoiceSetting>
+            settings.MetadataSettings ??= MetadataDownloaderSettings.GetDefaultSettings();
+            settings.GameSortingNameRemovedArticles ??= SortingNames.DefaultArticles.ToList();
+            var libraries = importer?.Libraries ?? Enumerable.Empty<LocalLibraryPlugin>();
+            ChoiceSetting Toggle(string section, string title, string description, bool current, Action<bool> apply, bool inFullscreen = true)
             {
-                ChoiceSetting.Toggle(SectionGeneral, "Start in fullscreen mode", "Open fullscreen mode instead of the desktop window.",
-                    settings.StartInFullscreen, v => settings.StartInFullscreen = v),
-                new ChoiceSetting(SectionGeneral, "After a game starts", "What the desktop window does once a game is running.",
-                    new[]
-                    {
-                        new SettingOption("Do nothing", AfterLaunchOptions.None),
-                        new SettingOption("Minimize Playnite", AfterLaunchOptions.Minimize),
-                        new SettingOption("Close Playnite (play time isn't recorded)", AfterLaunchOptions.Close)
-                    },
-                    settings.AfterLaunch, v => settings.AfterLaunch = (AfterLaunchOptions)v),
-                new ChoiceSetting(SectionGeneral, "After a game closes", "What the desktop window does when the last running game exits.",
-                    new[]
-                    {
-                        new SettingOption("Do nothing", AfterGameCloseOptions.None),
-                        new SettingOption("Restore Playnite", AfterGameCloseOptions.Restore),
-                        new SettingOption("Exit Playnite", AfterGameCloseOptions.Exit)
-                    },
-                    // Every launch here comes from the UI, so "restore only if started from Playnite" is plain restore.
-                    settings.AfterGameClose == AfterGameCloseOptions.RestoreOnlyFromUI ? AfterGameCloseOptions.Restore : settings.AfterGameClose,
-                    v => settings.AfterGameClose = (AfterGameCloseOptions)v),
-                ChoiceSetting.Toggle(SectionGeneral, "Guide button opens fullscreen mode", "Pressing the controller's guide button in desktop mode switches to fullscreen.",
-                    settings.GuideControllerButtonSwitchesFullscreen, v => settings.GuideControllerButtonSwitchesFullscreen = v),
+                var item = ChoiceSetting.Toggle(section, title, description, current, apply);
+                item.InFullscreen = inFullscreen;
+                return item;
+            }
 
-                ChoiceSetting.Toggle(SectionFullscreen, "Minimize after a game starts", "Hide fullscreen mode while you play; it comes back when the game exits.",
+            // General
+            var startInFullscreen = Toggle(SectionGeneral, "Start in fullscreen mode", "Open fullscreen mode instead of the desktop window.",
+                settings.StartInFullscreen, v => settings.StartInFullscreen = v);
+            var afterLaunch = new ChoiceSetting(SectionGeneral, "After a game starts", "What the desktop window does once a game is running.",
+                new[]
+                {
+                    new SettingOption("Do nothing", AfterLaunchOptions.None),
+                    new SettingOption("Minimize Playnite", AfterLaunchOptions.Minimize),
+                    new SettingOption("Close Playnite (play time isn't recorded)", AfterLaunchOptions.Close)
+                },
+                settings.AfterLaunch, v => settings.AfterLaunch = (AfterLaunchOptions)v);
+            var afterClose = new ChoiceSetting(SectionGeneral, "After a game closes", "What the desktop window does when the last running game exits.",
+                new[]
+                {
+                    new SettingOption("Do nothing", AfterGameCloseOptions.None),
+                    new SettingOption("Restore Playnite", AfterGameCloseOptions.Restore),
+                    new SettingOption("Exit Playnite", AfterGameCloseOptions.Exit)
+                },
+                // Every launch here comes from the UI, so "restore only if started from Playnite" is plain restore.
+                settings.AfterGameClose == AfterGameCloseOptions.RestoreOnlyFromUI ? AfterGameCloseOptions.Restore : settings.AfterGameClose,
+                v => settings.AfterGameClose = (AfterGameCloseOptions)v);
+            var guide = Toggle(SectionGeneral, "Guide button opens fullscreen mode", "Pressing the controller's guide button in desktop mode switches to fullscreen.",
+                settings.GuideControllerButtonSwitchesFullscreen, v => settings.GuideControllerButtonSwitchesFullscreen = v);
+            var startOnBoot = Toggle(SectionGeneral, "Start Playnite when I log in", "Adds Playnite to your desktop's autostart programs.",
+                settings.StartOnBoot, v => settings.StartOnBoot = v, inFullscreen: false);
+            var startMinimized = Toggle(SectionGeneral, "Start minimized", null,
+                settings.StartMinimized, v => settings.StartMinimized = v, inFullscreen: false);
+
+            // Fullscreen
+            var fullscreenItems = new List<ChoiceSetting>
+            {
+                Toggle(SectionFullscreen, "Minimize after a game starts", "Hide fullscreen mode while you play; it comes back when the game exits.",
                     settings.Fullscreen.MinimizeAfterGameStartup, v => settings.Fullscreen.MinimizeAfterGameStartup = v),
                 new ChoiceSetting(SectionFullscreen, "Columns", "Game tiles per row.",
                     Enumerable.Range(2, 9).Select(n => new SettingOption(n.ToString(), n)).ToList(),
@@ -138,47 +307,50 @@ namespace Playnite.UI.ViewModels
                 new ChoiceSetting(SectionFullscreen, "Rows", "Rows of tiles on screen.",
                     Enumerable.Range(1, 5).Select(n => new SettingOption(n.ToString(), n)).ToList(),
                     Math.Clamp(settings.Fullscreen.Rows, 1, 5), v => settings.Fullscreen.Rows = (int)v),
-                ChoiceSetting.Toggle(SectionFullscreen, "Show game titles", "Names under the tiles.",
+                Toggle(SectionFullscreen, "Show game titles", "Names under the tiles.",
                     settings.Fullscreen.ShowGameTitles, v => settings.Fullscreen.ShowGameTitles = v),
-                ChoiceSetting.Toggle(SectionFullscreen, "Darken games that aren't installed", null,
+                Toggle(SectionFullscreen, "Darken games that aren't installed", null,
                     settings.Fullscreen.DarkenUninstalledGamesGrid, v => settings.Fullscreen.DarkenUninstalledGamesGrid = v),
-                ChoiceSetting.Toggle(SectionFullscreen, "Game background image", "Show the selected game's background behind the grid.",
+                Toggle(SectionFullscreen, "Game background image", "Show the selected game's background behind the grid.",
                     settings.Fullscreen.EnableMainBackgroundImage, v => settings.Fullscreen.EnableMainBackgroundImage = v),
-                ChoiceSetting.Toggle(SectionFullscreen, "Show clock", null, settings.Fullscreen.ShowClock, v => settings.Fullscreen.ShowClock = v),
-                ChoiceSetting.Toggle(SectionFullscreen, "Show battery", "Only on devices with a battery.",
+                Toggle(SectionFullscreen, "Show clock", null, settings.Fullscreen.ShowClock, v => settings.Fullscreen.ShowClock = v),
+                Toggle(SectionFullscreen, "Show battery", "Only on devices with a battery.",
                     settings.Fullscreen.ShowBattery, v => settings.Fullscreen.ShowBattery = v),
-
-                new ChoiceSetting(SectionLibrary, "Update library automatically", "When to look for newly installed and removed games.",
-                    new[]
-                    {
-                        new SettingOption("Every time Playnite starts", LibraryUpdateCheckFrequency.OnEveryStartup),
-                        new SettingOption("Once a day", LibraryUpdateCheckFrequency.OnceADay),
-                        new SettingOption("Once a week", LibraryUpdateCheckFrequency.OnceAWeek),
-                        new SettingOption("Only when I ask", LibraryUpdateCheckFrequency.Manually)
-                    },
-                    settings.CheckForLibraryUpdates, v => settings.CheckForLibraryUpdates = (LibraryUpdateCheckFrequency)v),
-                new ChoiceSetting(SectionLibrary, "Import play time", "Take play time recorded by Steam or Lutris.",
-                    new[]
-                    {
-                        new SettingOption("Always (update existing games too)", PlaytimeImportMode.Always),
-                        new SettingOption("Only for newly added games", PlaytimeImportMode.NewImportsOnly),
-                        new SettingOption("Never", PlaytimeImportMode.Never)
-                    },
-                    settings.PlaytimeImportMode, v => settings.PlaytimeImportMode = (PlaytimeImportMode)v),
-                ChoiceSetting.Toggle(SectionLibrary, "Download metadata for new games",
-                    "After a library update, get descriptions, genres and artwork from the Steam Store for games that have none.",
-                    settings.Linux.DownloadMetadataForNewGames, v => settings.Linux.DownloadMetadataForNewGames = v),
+                Toggle(SectionFullscreen, "Swap A and B", "Use B to confirm and A to go back, like Nintendo controllers.",
+                    settings.Fullscreen.SwapConfirmCancelButtons, v => settings.Fullscreen.SwapConfirmCancelButtons = v),
             };
 
-            foreach (var library in importer?.Libraries ?? Enumerable.Empty<LocalLibraryPlugin>())
+            // Library
+            var updateFrequency = new ChoiceSetting(SectionLibrary, "Update library automatically", "When to look for newly installed and removed games.",
+                new[]
+                {
+                    new SettingOption("Every time Playnite starts", LibraryUpdateCheckFrequency.OnEveryStartup),
+                    new SettingOption("Once a day", LibraryUpdateCheckFrequency.OnceADay),
+                    new SettingOption("Once a week", LibraryUpdateCheckFrequency.OnceAWeek),
+                    new SettingOption("Only when I ask", LibraryUpdateCheckFrequency.Manually)
+                },
+                settings.CheckForLibraryUpdates, v => settings.CheckForLibraryUpdates = (LibraryUpdateCheckFrequency)v);
+            var playtime = new ChoiceSetting(SectionLibrary, "Import play time", "Take play time recorded by Steam or Lutris.",
+                new[]
+                {
+                    new SettingOption("Always (update existing games too)", PlaytimeImportMode.Always),
+                    new SettingOption("Only for newly added games", PlaytimeImportMode.NewImportsOnly),
+                    new SettingOption("Never", PlaytimeImportMode.Never)
+                },
+                settings.PlaytimeImportMode, v => settings.PlaytimeImportMode = (PlaytimeImportMode)v);
+            var downloadMetadata = Toggle(SectionLibrary, "Download metadata for new games",
+                "After a library update, get descriptions, genres and artwork from the Steam Store for games that have none.",
+                settings.Linux.DownloadMetadataForNewGames, v => settings.Linux.DownloadMetadataForNewGames = v);
+            var libraryToggles = libraries.Select(library =>
             {
                 var id = library.Id;
-                items.Add(ChoiceSetting.Toggle(SectionLibrary, $"Import {library.Name} games",
+                return Toggle(SectionLibrary, $"Import {library.Name} games",
                     library.IsAvailable ? $"Include {library.Name} in library updates." : $"{library.Name} isn't installed.",
-                    linux.IsLibraryEnabled(id), v => linux.SetLibraryEnabled(id, v)));
-            }
+                    linux.IsLibraryEnabled(id), v => linux.SetLibraryEnabled(id, v));
+            }).ToList();
 
-            items.Add(new ChoiceSetting(SectionWindows, "Run Windows programs with",
+            // Windows games
+            var runner = new ChoiceSetting(SectionWindows, "Run Windows programs with",
                 "For games you added yourself. Steam and Lutris games use their own settings.",
                 new[]
                 {
@@ -186,20 +358,224 @@ namespace Playnite.UI.ViewModels
                     new SettingOption(WithAvailability("umu-run (Proton)", "umu-run"), WindowsRunner.Umu),
                     new SettingOption(WithAvailability("Wine", "wine"), WindowsRunner.Wine)
                 },
-                linux.WindowsRunner, v => { linux.WindowsRunner = (WindowsRunner)v; linux.Apply(); }));
-            items.Add(new ChoiceSetting(SectionWindows, "Proton version", "Used with umu-run.",
+                linux.WindowsRunner, v => { settings.Linux.WindowsRunner = (WindowsRunner)v; settings.Linux.Apply(); });
+            var proton = new ChoiceSetting(SectionWindows, "Proton version", "Used with umu-run.",
                 GetProtonOptions(linux.ProtonPath, protonVersions ?? ProtonVersions.Find()),
                 linux.ProtonPath.IsNullOrWhiteSpace() ? WindowsCompat.DefaultProtonPath : linux.ProtonPath,
-                v => { linux.ProtonPath = (string)v; linux.Apply(); }));
+                v => { settings.Linux.ProtonPath = (string)v; settings.Linux.Apply(); });
 
-            Items = items;
-            Sections = items.GroupBy(a => a.Section).Select(g => new SettingsSection(g.Key, g.ToList())).ToList();
+            Items = new[] { startInFullscreen, afterLaunch, afterClose, guide, startOnBoot, startMinimized }
+                .Concat(fullscreenItems)
+                .Concat(new[] { updateFrequency, playtime, downloadMetadata })
+                .Concat(libraryToggles)
+                .Concat(new[] { runner, proton })
+                .Where(a => a.InFullscreen)
+                .ToList();
+            Sections = Items.GroupBy(a => a.Section).Select(g => new SettingsSection(g.Key, g.ToList())).ToList();
             foreach (var section in Sections)
             {
-                section.Items[0].IsFirstInSection = true;
+                section.Items[0].StartsFullscreenSection = true;
             }
 
+            // Appearance (desktop only)
+            const string Background = "Background image";
+            var showBackground = Toggle(Background, "Show the selected game's background in the window", null,
+                settings.ShowBackgroundImageOnWindow, v => settings.ShowBackgroundImageOnWindow = v);
+            var blur = Toggle(Background, "Blur background", null, settings.BlurWindowBackgroundImage, v => settings.BlurWindowBackgroundImage = v);
+            var blurAmount = new NumberSetting(Background, "Blur amount", null, 0, 100, 5, settings.BackgroundImageBlurAmount, v => settings.BackgroundImageBlurAmount = v);
+            var darken = Toggle(Background, "Darken background", null, settings.DarkenWindowBackgroundImage, v => settings.DarkenWindowBackgroundImage = v);
+            var darkAmount = new NumberSetting(Background, "Darken amount", null, 0, 100, 5, Math.Round(settings.BackgroundImageDarkAmount * 100),
+                v => settings.BackgroundImageDarkAmount = (float)(v / 100), "%");
+            var onGrid = Toggle(Background, "Also show it in Grid view", null, settings.ShowBackImageOnGridView, v => settings.ShowBackImageOnGridView = v);
+            void UpdateBackgroundEnabled()
+            {
+                blur.IsEnabled = darken.IsEnabled = onGrid.IsEnabled = settings.ShowBackgroundImageOnWindow;
+                blurAmount.IsEnabled = settings.ShowBackgroundImageOnWindow && settings.BlurWindowBackgroundImage;
+                darkAmount.IsEnabled = settings.ShowBackgroundImageOnWindow && settings.DarkenWindowBackgroundImage;
+            }
+
+            showBackground.Changed += _ => UpdateBackgroundEnabled();
+            blur.Changed += _ => UpdateBackgroundEnabled();
+            darken.Changed += _ => UpdateBackgroundEnabled();
+            UpdateBackgroundEnabled();
+
+            const string Grid = "Grid view";
+            var aspect = new ChoiceSetting(Grid, "Cover shape", "Width to height of the covers.",
+                new[]
+                {
+                    new SettingOption("Portrait 3:4 (default)", "3:4"),
+                    new SettingOption("Portrait 2:3 (Steam library)", "2:3"),
+                    new SettingOption("Square 1:1", "1:1"),
+                    new SettingOption("Landscape 16:9", "16:9"),
+                    new SettingOption("Steam banner 92:43", "92:43")
+                },
+                $"{settings.GridItemWidthRatio}:{settings.GridItemHeightRatio}",
+                v =>
+                {
+                    var parts = ((string)v).Split(':');
+                    settings.GridItemWidthRatio = int.Parse(parts[0]);
+                    settings.GridItemHeightRatio = int.Parse(parts[1]);
+                });
+            var gridItems = new List<SettingItem>
+            {
+                new NumberSetting(Grid, "Cover size", null, 100, 400, 10, settings.GridItemWidth, v => settings.GridItemWidth = v, " px"),
+                aspect,
+                new NumberSetting(Grid, "Spacing", null, 0, 40, 1, settings.GridItemSpacing, v => settings.GridItemSpacing = (int)v, " px"),
+                Toggle(Grid, "Show names under covers", null, settings.ShowNamesUnderCovers, v => settings.ShowNamesUnderCovers = v),
+                Toggle(Grid, "Show the name when there's no cover", null, settings.ShowNameEmptyCover, v => settings.ShowNameEmptyCover = v),
+                Toggle(Grid, "Darken games that aren't installed", null, settings.DarkenUninstalledGamesGrid, v => settings.DarkenUninstalledGamesGrid = v),
+                Toggle(Grid, "Item background", "A panel behind each cover.", settings.ShowGridItemBackground, v => settings.ShowGridItemBackground = v),
+            };
+
+            const string Fields = "Show these fields";
+            var visibility = settings.DetailsVisibility;
+            var detailsItems = new List<SettingItem>();
+            void Field(string title, Func<bool> get, Action<bool> set) =>
+                detailsItems.Add(Toggle(Fields, title, null, get(), set));
+            Field("Library", () => visibility.Library, v => visibility.Library = v);
+            Field("Time played", () => visibility.PlayTime, v => visibility.PlayTime = v);
+            Field("Last played", () => visibility.LastPlayed, v => visibility.LastPlayed = v);
+            Field("Completion status", () => visibility.CompletionStatus, v => visibility.CompletionStatus = v);
+            Field("Platform", () => visibility.Platform, v => visibility.Platform = v);
+            Field("Genres", () => visibility.Genres, v => visibility.Genres = v);
+            Field("Developers", () => visibility.Developers, v => visibility.Developers = v);
+            Field("Publishers", () => visibility.Publishers, v => visibility.Publishers = v);
+            Field("Release date", () => visibility.ReleaseDate, v => visibility.ReleaseDate = v);
+            Field("Categories", () => visibility.Categories, v => visibility.Categories = v);
+            Field("Features", () => visibility.Features, v => visibility.Features = v);
+            Field("Tags", () => visibility.Tags, v => visibility.Tags = v);
+            Field("Series", () => visibility.Series, v => visibility.Series = v);
+            Field("Age rating", () => visibility.AgeRating, v => visibility.AgeRating = v);
+            Field("Region", () => visibility.Region, v => visibility.Region = v);
+            Field("Version", () => visibility.Version, v => visibility.Version = v);
+            Field("Critic score", () => visibility.CriticScore, v => visibility.CriticScore = v);
+            Field("Community score", () => visibility.CommunityScore, v => visibility.CommunityScore = v);
+            Field("User score", () => visibility.UserScore, v => visibility.UserScore = v);
+            Field("Install folder", () => visibility.InstallDirectory, v => visibility.InstallDirectory = v);
+            Field("Install size", () => visibility.InstallSize, v => visibility.InstallSize = v);
+            Field("Added", () => visibility.Added, v => visibility.Added = v);
+            Field("Links", () => visibility.Links, v => visibility.Links = v);
+            Field("Description", () => visibility.Description, v => visibility.Description = v);
+            Field("Cover", () => visibility.CoverImage, v => visibility.CoverImage = v);
+            Field("Background image", () => visibility.BackgroundImage, v => visibility.BackgroundImage = v);
+
+            // Metadata
+            var metadata = settings.MetadataSettings;
+            MetadataFields = new (string Field, string Title)[]
+            {
+                ("Name", "Name"), ("Genre", "Genres"), ("ReleaseDate", "Release date"), ("Developer", "Developers"), ("Publisher", "Publishers"),
+                ("Feature", "Features"), ("Tag", "Tags"), ("Description", "Description"), ("Links", "Links"), ("CriticScore", "Critic score"),
+                ("CommunityScore", "Community score"), ("AgeRating", "Age rating"), ("Series", "Series"), ("Region", "Region"), ("Platform", "Platform"),
+                ("CoverImage", "Cover image"), ("Icon", "Icon"), ("BackgroundImage", "Background image"), ("InstallSize", "Install size")
+            }.Select(f =>
+            {
+                var fieldSettings = GetMetadataField(metadata, f.Field);
+                var item = Toggle("Fields", f.Title, SteamStoreFields.Contains(f.Field) ? "Steam Store" : "No source yet",
+                    fieldSettings?.Import ?? false, v => { if (fieldSettings != null) { fieldSettings.Import = v; } });
+                item.IsEnabled = SteamStoreFields.Contains(f.Field);
+                return item;
+            }).ToList();
+
+            // Auto close clients
+            const string AutoClose = "Auto close clients";
+            var shutdown = settings.ClientAutoShutdown;
+            var closeToggle = Toggle(AutoClose, "Close a game's launcher after the game exits", "Only when no other game from it is running.",
+                shutdown.ShutdownClients, v => shutdown.ShutdownClients = v);
+            var closeItems = new List<SettingItem>
+            {
+                closeToggle,
+                new NumberSetting(AutoClose, "Wait before closing", null, 0, 600, 10, shutdown.GraceTimeout, v => shutdown.GraceTimeout = (uint)v, " s"),
+                new NumberSetting(AutoClose, "Not after sessions shorter than", null, 0, 900, 10, shutdown.MinimalSessionTime, v => shutdown.MinimalSessionTime = (uint)v, " s"),
+            };
+            foreach (var library in libraries.Where(a => a.CanShutdownClient))
+            {
+                var id = library.Id;
+                closeItems.Add(Toggle("Close these launchers", library.Name, null, shutdown.ShutdownPlugins?.Contains(id) == true, v =>
+                {
+                    shutdown.ShutdownPlugins ??= new List<Guid>();
+                    shutdown.ShutdownPlugins.Remove(id);
+                    if (v)
+                    {
+                        shutdown.ShutdownPlugins.Add(id);
+                    }
+                }));
+            }
+
+            void UpdateCloseEnabled()
+            {
+                foreach (var item in closeItems.Skip(1))
+                {
+                    item.IsEnabled = shutdown.ShutdownClients;
+                }
+            }
+
+            closeToggle.Changed += _ => UpdateCloseEnabled();
+            UpdateCloseEnabled();
+
+            const string Sorting = "Sorting";
+            var sortingItems = new List<SettingItem>
+            {
+                Toggle(Sorting, "Fill in sorting names automatically", "For games added by a library update. \"The Witcher 3\" sorts as \"Witcher 03\".",
+                    settings.GameSortingNameAutofill, v => settings.GameSortingNameAutofill = v)
+            };
+
+            const string Controller = "Controller";
+            var inputItems = new List<SettingItem>
+            {
+                guide,
+                fullscreenItems.Last() // swap A/B
+            };
+
+            Pages = new List<SettingsPage>
+            {
+                new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, afterLaunch, afterClose, playtime, downloadMetadata }),
+                new SettingsPage("Appearance", Array.Empty<SettingItem>(), null,
+                    new SettingsPage("Background", new SettingItem[] { showBackground, blur, blurAmount, darken, darkAmount, onGrid }),
+                    new SettingsPage("Details View", detailsItems),
+                    new SettingsPage("Grid View", gridItems)),
+                new SettingsPage("Fullscreen", fullscreenItems.Take(fullscreenItems.Count - 1).ToList()),
+                new SettingsPage("Libraries", new SettingItem[] { updateFrequency }.Concat(libraryToggles).ToList(), "Libraries"),
+                new SettingsPage("Metadata", MetadataFields, "Metadata"),
+                new SettingsPage("Sorting", sortingItems, "Sorting"),
+                new SettingsPage("Windows Games", new SettingItem[] { runner, proton }),
+                new SettingsPage("Auto Close Clients", closeItems),
+                new SettingsPage("Import Exclusion List", null, "Exclusions"),
+                new SettingsPage("Input", inputItems.Select(a => a).ToList()),
+                new SettingsPage("Advanced", null, "Advanced"),
+            };
+            // Appearance opens on its first sub-page.
+            selectedPage = Pages[0];
             ReloadExclusions();
+        }
+
+        private static MetadataFieldSettings GetMetadataField(MetadataDownloaderSettings metadata, string field)
+        {
+            return typeof(MetadataDownloaderSettings).GetProperty(field)?.GetValue(metadata) as MetadataFieldSettings;
+        }
+
+        /// <summary>Whether a metadata field should be downloaded, per the Metadata page.</summary>
+        public static bool IsMetadataFieldEnabled(PlayniteSettings settings, string field)
+        {
+            return settings.MetadataSettings == null || GetMetadataField(settings.MetadataSettings, field)?.Import != false;
+        }
+
+        public void SetAllMetadataFields(bool import)
+        {
+            foreach (var item in MetadataFields.Where(a => a.IsEnabled))
+            {
+                item.IsOn = import;
+            }
+        }
+
+        public IEnumerable<SettingsPage> AllPages => Pages.SelectMany(a => a.SelfAndDescendants());
+
+        partial void OnSelectedPageChanged(SettingsPage value)
+        {
+            // A parent page with no rows of its own shows its first child.
+            if (value != null && value.Items.Count == 0 && value.Extra == null && value.Children.Count > 0)
+            {
+                SelectedPage = value.Children[0];
+            }
         }
 
         private static string WithAvailability(string label, string program)
@@ -237,10 +613,37 @@ namespace Playnite.UI.ViewModels
             ReloadExclusions();
         }
 
+        /// <summary>Upstream's "Fill Sorting Name for games without one".</summary>
+        public void FillSortingNames()
+        {
+            var count = SortingNames.FillMissing(database, settings.GameSortingNameRemovedArticles);
+            SortingStatus = count == 0 ? "Every game already sorts by its name or has a sorting name." : $"Sorting names filled in for {count} games.";
+        }
+
+        /// <summary>Writes the settings to disk and applies the ones that live outside Playnite.</summary>
         public void Save()
         {
             settings.Linux.Apply();
             settings.SaveSettings();
+            try
+            {
+                var path = AutostartPath ?? Autostart.FilePath;
+                if (settings.StartOnBoot != Autostart.IsEnabled(path))
+                {
+                    Autostart.Set(settings.StartOnBoot, path: path);
+                }
+            }
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+            {
+                LogManager.GetLogger().Error(e, "Failed to update the autostart entry.");
+            }
+        }
+
+        /// <summary>Puts every setting back the way it was when the window opened.</summary>
+        public void Cancel()
+        {
+            snapshot.CopyProperties(settings, diffOnly: false, acceptJsonIgnore: true);
+            settings.Linux.Apply();
         }
     }
 }

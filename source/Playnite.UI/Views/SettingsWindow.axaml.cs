@@ -1,20 +1,38 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Playnite;
+using Playnite.Common;
 using Playnite.UI.ViewModels;
 
 namespace Playnite.UI.Views
 {
     public partial class SettingsWindow : Window
     {
+        private bool saved;
+
         public SettingsWindow()
         {
             InitializeComponent();
-            // Settings apply as they change; closing (any way) writes them to disk.
-            Closed += (_, _) => Model?.Save();
+            // Closing with the window's X is a cancel, as in upstream.
+            Closed += (_, _) =>
+            {
+                if (!saved)
+                {
+                    Model?.Cancel();
+                }
+            };
         }
 
         private SettingsViewModel Model => DataContext as SettingsViewModel;
+
+        private void OnSave(object sender, RoutedEventArgs e)
+        {
+            saved = true;
+            Model?.Save();
+            Close();
+        }
+
+        private void OnCancel(object sender, RoutedEventArgs e) => Close();
 
         private void OnAllowAgain(object sender, RoutedEventArgs e)
         {
@@ -24,6 +42,14 @@ namespace Playnite.UI.Views
             }
         }
 
-        private void OnClose(object sender, RoutedEventArgs e) => Close();
+        private void OnSelectAllFields(object sender, RoutedEventArgs e) => Model?.SetAllMetadataFields(true);
+
+        private void OnDeselectAllFields(object sender, RoutedEventArgs e) => Model?.SetAllMetadataFields(false);
+
+        private void OnFillSortingNames(object sender, RoutedEventArgs e) => Model?.FillSortingNames();
+
+        private void OnOpenDataFolder(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(Model.DataFolder);
+
+        private void OnOpenLibraryFolder(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(Model.LibraryFolder);
     }
 }

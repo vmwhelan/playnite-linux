@@ -49,6 +49,12 @@ namespace Playnite.Metadata
         /// <summary>Store language for descriptions and genre names.</summary>
         public string Language { get; set; } = "english";
 
+        /// <summary>
+        /// Which fields to fill, by upstream's metadata field names (Description, Genre, Developer,
+        /// Publisher, Feature, ReleaseDate, CriticScore, Links, CoverImage, BackgroundImage).
+        /// </summary>
+        public Func<string, bool> IsFieldEnabled { get; set; } = _ => true;
+
         public SteamStoreMetadata(GameDatabase database)
         {
             this.database = database;
@@ -118,7 +124,7 @@ namespace Playnite.Metadata
         private bool Apply(Game game, string appId, JObject data, CancellationToken cancelToken)
         {
             var changed = false;
-            if (game.Description.IsNullOrWhiteSpace())
+            if (IsFieldEnabled("Description") && game.Description.IsNullOrWhiteSpace())
             {
                 var description = (string)data["about_the_game"] ?? (string)data["detailed_description"] ?? (string)data["short_description"];
                 if (!description.IsNullOrWhiteSpace())
@@ -128,18 +134,18 @@ namespace Playnite.Metadata
                 }
             }
 
-            changed |= FillIds(game.GenreIds, ids => game.GenreIds = ids, database.Genres, Names(data["genres"], "description"));
-            changed |= FillIds(game.DeveloperIds, ids => game.DeveloperIds = ids, database.Companies, Strings(data["developers"]));
-            changed |= FillIds(game.PublisherIds, ids => game.PublisherIds = ids, database.Companies, Strings(data["publishers"]));
-            changed |= FillIds(game.FeatureIds, ids => game.FeatureIds = ids, database.Features, Names(data["categories"], "description"));
+            changed |= IsFieldEnabled("Genre") && FillIds(game.GenreIds, ids => game.GenreIds = ids, database.Genres, Names(data["genres"], "description"));
+            changed |= IsFieldEnabled("Developer") && FillIds(game.DeveloperIds, ids => game.DeveloperIds = ids, database.Companies, Strings(data["developers"]));
+            changed |= IsFieldEnabled("Publisher") && FillIds(game.PublisherIds, ids => game.PublisherIds = ids, database.Companies, Strings(data["publishers"]));
+            changed |= IsFieldEnabled("Feature") && FillIds(game.FeatureIds, ids => game.FeatureIds = ids, database.Features, Names(data["categories"], "description"));
 
-            if (game.ReleaseDate == null && ParseReleaseDate((string)data["release_date"]?["date"]) is ReleaseDate date)
+            if (IsFieldEnabled("ReleaseDate") && game.ReleaseDate == null && ParseReleaseDate((string)data["release_date"]?["date"]) is ReleaseDate date)
             {
                 game.ReleaseDate = date;
                 changed = true;
             }
 
-            if (game.CriticScore == null && data["metacritic"]?["score"]?.Value<int>() is int score && score > 0)
+            if (IsFieldEnabled("CriticScore") && game.CriticScore == null && data["metacritic"]?["score"]?.Value<int>() is int score && score > 0)
             {
                 game.CriticScore = score;
                 changed = true;
@@ -150,13 +156,13 @@ namespace Playnite.Metadata
             AddLink(links, "Steam", $"https://store.steampowered.com/app/{appId}");
             AddLink(links, "Website", (string)data["website"]);
             AddLink(links, "Steam community", $"https://steamcommunity.com/app/{appId}");
-            if (links.Count != before)
+            if (IsFieldEnabled("Links") && links.Count != before)
             {
                 game.Links = new System.Collections.ObjectModel.ObservableCollection<Link>(links);
                 changed = true;
             }
 
-            if (game.CoverImage.IsNullOrEmpty())
+            if (IsFieldEnabled("CoverImage") && game.CoverImage.IsNullOrEmpty())
             {
                 var cover = AddImage(game, cancelToken,
                     $"https://shared.steamstatic.com/store_item_assets/steam/apps/{appId}/library_600x900_2x.jpg",
@@ -168,7 +174,7 @@ namespace Playnite.Metadata
                 }
             }
 
-            if (game.BackgroundImage.IsNullOrEmpty())
+            if (IsFieldEnabled("BackgroundImage") && game.BackgroundImage.IsNullOrEmpty())
             {
                 var background = AddImage(game, cancelToken,
                     $"https://shared.steamstatic.com/store_item_assets/steam/apps/{appId}/library_hero.jpg",

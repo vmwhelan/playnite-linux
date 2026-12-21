@@ -88,6 +88,33 @@ namespace Playnite.Tests.Linux
         }
 
         [Test]
+        public void SkipsFieldsSwitchedOff()
+        {
+            using (var temp = TempDirectory.Create())
+            using (var db = new GameDatabase(Path.Combine(temp.TempPath, "db")))
+            {
+                db.OpenDatabase();
+                var game = new Game("Portal 2") { PluginId = SteamLibrary.PluginId, GameId = "620" };
+                db.Games.Add(game);
+                var metadata = new SteamStoreMetadata(db)
+                {
+                    GetText = _ => Details,
+                    GetBytes = _ => null,
+                    IsFieldEnabled = field => field is "Genre" or "Developer"
+                };
+
+                Assert.AreEqual(MetadataResult.Updated, metadata.Update(game));
+                var saved = db.Games[game.Id];
+                Assert.IsTrue(saved.GenreIds?.Count > 0 && saved.DeveloperIds?.Count > 0);
+                Assert.IsNull(saved.Description);
+                Assert.IsNull(saved.PublisherIds);
+                Assert.IsNull(saved.ReleaseDate);
+                Assert.IsNull(saved.CriticScore);
+                Assert.IsTrue(saved.Links == null || saved.Links.Count == 0);
+            }
+        }
+
+        [Test]
         public void FindsOtherGamesByExactName()
         {
             using (var temp = TempDirectory.Create())

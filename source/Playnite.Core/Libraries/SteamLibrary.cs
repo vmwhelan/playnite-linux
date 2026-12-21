@@ -250,6 +250,11 @@ namespace Playnite.Libraries
 
         public override void Uninstall(Game game) => ProcessStarter.StartUrl($"steam://uninstall/{game.GameId}");
 
+        public override bool CanShutdownClient => IsAvailable;
+
+        // steam://exit works for native and Flatpak Steam alike.
+        public override void ShutdownClient() => ProcessStarter.StartUrl("steam://exit");
+
         /// <summary>Installed when some library has its manifest with the "fully installed" flag.</summary>
         public override bool? IsGameInstalled(Game game)
         {

@@ -5,79 +5,141 @@
         x:Class="Playnite.UI.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Title="Settings"
-        Width="760" Height="720" MinWidth="600" MinHeight="400"
+        Width="1000" Height="760" MinWidth="760" MinHeight="460"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnPanel}">
+        Background="{StaticResource PnWindowBackground}">
+  <Window.Styles>
+    <Style Selector="TreeViewItem">
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="Padding" Value="4,0" />
+    </Style>
+    <Style Selector="TextBlock.pageheader">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+      <Setter Property="Margin" Value="0,14,0,2" />
+    </Style>
+  </Window.Styles>
+
+  <!-- Upstream's settings window: a page tree on the left, the page on the right, Save/Cancel below. -->
   <DockPanel>
-    <Border DockPanel.Dock="Bottom" Padding="24,12" Background="{StaticResource PnBackground}">
-      <Button Content="Close" Classes="accent" HorizontalAlignment="Right" Click="OnClose" IsDefault="True" />
+    <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+          <Button Content="Save" MinWidth="80" HorizontalContentAlignment="Center" Click="OnSave" IsDefault="True" />
+          <Button Content="Cancel" MinWidth="80" HorizontalContentAlignment="Center" Click="OnCancel" IsCancel="True" />
+        </StackPanel>
+        <TextBlock Classes="dim" VerticalAlignment="Center" FontSize="12"
+                   Text="Changes show right away; Cancel puts everything back." />
+      </DockPanel>
     </Border>
-    <ScrollViewer>
-      <StackPanel Margin="24" Spacing="24">
-        <TextBlock Text="Settings" FontSize="20" FontWeight="Bold" />
 
-        <ItemsControl ItemsSource="{Binding Sections}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <StackPanel Spacing="24" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SettingsSection">
-              <StackPanel Spacing="12">
-                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" />
-                <ItemsControl ItemsSource="{Binding Items}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <StackPanel Spacing="12" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ChoiceSetting">
-                      <Grid ColumnDefinitions="*,360" ColumnSpacing="16">
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Title}" />
-                          <TextBlock Text="{Binding Description}" Classes="dim" FontSize="12" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}"
-                                  HorizontalAlignment="Stretch" VerticalAlignment="Center">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:SettingOption">
-                              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                            </DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+    <Border DockPanel.Dock="Left" Width="210" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0">
+      <TreeView x:Name="PageTree" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" Margin="4,8">
+        <TreeView.ItemContainerTheme>
+          <ControlTheme TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}" x:DataType="vm:SettingsPage">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+          </ControlTheme>
+        </TreeView.ItemContainerTheme>
+        <TreeView.ItemTemplate>
+          <TreeDataTemplate ItemsSource="{Binding Children}" x:DataType="vm:SettingsPage">
+            <TextBlock Text="{Binding Title}" />
+          </TreeDataTemplate>
+        </TreeView.ItemTemplate>
+      </TreeView>
+    </Border>
 
-        <StackPanel Spacing="12">
-          <TextBlock Text="Steam account" FontSize="16" FontWeight="SemiBold" />
-          <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap"
-                     Text="Optional. With a Steam Web API key, library updates also add the games you own but haven't installed, so you can install them from Playnite. Get a key at steamcommunity.com/dev/apikey. The key is only sent to Steam. Without it Playnite makes no Steam web requests." />
-          <Grid ColumnDefinitions="*,360" ColumnSpacing="16">
-            <TextBlock Text="Steam Web API key" VerticalAlignment="Center" />
-            <TextBox Grid.Column="1" Text="{Binding SteamApiKey}" PasswordChar="•" PlaceholderText="Not set" />
+    <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="24,12,24,24" Spacing="10" DataContext="{Binding SelectedPage}" x:DataType="vm:SettingsPage">
+        <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="Bold" Margin="0,4,0,4" />
+
+        <!-- Libraries: Steam account key -->
+        <StackPanel Spacing="8" IsVisible="{Binding IsLibrariesPage}" Margin="0,0,0,8">
+          <Grid ColumnDefinitions="*,340" ColumnSpacing="16">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Steam Web API key" />
+              <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap"
+                         Text="Optional. With a key, library updates also add the games you own but haven't installed, so you can install them from Playnite. Get one at steamcommunity.com/dev/apikey. It is only sent to Steam." />
+            </StackPanel>
+            <TextBox Grid.Column="1" VerticalAlignment="Top" PasswordChar="•" PlaceholderText="Not set"
+                     Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).SteamApiKey}" />
           </Grid>
         </StackPanel>
 
-        <StackPanel Spacing="12">
-          <TextBlock Text="Kept out of library updates" FontSize="16" FontWeight="SemiBold" />
-          <TextBlock Classes="dim" FontSize="12" Text="Games you removed with &quot;Remove and keep out&quot;. Allow one again and the next library update adds it back."
-                     TextWrapping="Wrap" />
-          <TextBlock Text="None." Classes="dim" IsVisible="{Binding !HasExclusions}" />
-          <ItemsControl ItemsSource="{Binding Exclusions}" IsVisible="{Binding HasExclusions}">
+        <!-- Metadata: which fields to download -->
+        <StackPanel Spacing="8" IsVisible="{Binding IsMetadataPage}">
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Fields to fill in when downloading metadata. Only empty fields are filled; nothing you entered is replaced. The Steam Store is the only source so far." />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Select all" Click="OnSelectAllFields" />
+            <Button Content="Deselect all" Click="OnDeselectAllFields" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Sorting: removed words and fill button -->
+        <StackPanel Spacing="8" IsVisible="{Binding IsSortingPage}">
+          <TextBlock Text="Words removed from the start of automatic sorting names, one per line:" TextWrapping="Wrap" />
+          <TextBox AcceptsReturn="True" Height="140" TextWrapping="NoWrap"
+                   Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).SortingArticles}" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Content="Fill in sorting names for games without one" Click="OnFillSortingNames" />
+            <TextBlock Classes="dim" VerticalAlignment="Center" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).SortingStatus}" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- The page's rows -->
+        <ItemsControl ItemsSource="{Binding Items}">
+          <ItemsControl.DataTemplates>
+            <DataTemplate x:DataType="vm:ChoiceSetting">
+              <StackPanel IsEnabled="{Binding IsEnabled}">
+                <TextBlock Classes="pageheader" Text="{Binding Section}" IsVisible="{Binding IsFirstInSection}" />
+                <Grid ColumnDefinitions="*,340" ColumnSpacing="16" Margin="0,4" IsVisible="{Binding IsChoice}">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Description}" Classes="dim" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" />
+                  </StackPanel>
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}"
+                            HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SettingOption">
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+                <CheckBox IsChecked="{Binding IsOn}" IsVisible="{Binding IsToggle}" Margin="0,2">
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Description}" Classes="dim" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" />
+                  </StackPanel>
+                </CheckBox>
+              </StackPanel>
+            </DataTemplate>
+            <DataTemplate x:DataType="vm:NumberSetting">
+              <StackPanel IsEnabled="{Binding IsEnabled}">
+                <TextBlock Classes="pageheader" Text="{Binding Section}" IsVisible="{Binding IsFirstInSection}" />
+                <Grid ColumnDefinitions="*,280,60" ColumnSpacing="16" Margin="0,2">
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <Slider Grid.Column="1" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" TickFrequency="{Binding Tick}"
+                          IsSnapToTickEnabled="True" Value="{Binding Value}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding ValueText}" VerticalAlignment="Center" />
+                </Grid>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.DataTemplates>
+        </ItemsControl>
+
+        <!-- Import exclusion list -->
+        <StackPanel Spacing="8" IsVisible="{Binding IsExclusionsPage}">
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Games you removed with &quot;Remove and keep out&quot;. Allow one again and the next library update adds it back." />
+          <TextBlock Text="None." Classes="dim" IsVisible="{Binding !$parent[Window].((vm:SettingsViewModel)DataContext).HasExclusions}" />
+          <ItemsControl ItemsSource="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).Exclusions}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="models:ImportExclusionItem">
                 <DockPanel Margin="0,0,0,8">
                   <Button DockPanel.Dock="Right" Content="Allow again" Click="OnAllowAgain" />
                   <TextBlock VerticalAlignment="Center">
-                    <Run Text="{Binding Name}" /><Run Text="  ·  " /><Run Text="{Binding LibraryName}" />
+                    <Run Text="{Binding Name}" /><Run Text="  ·  " Foreground="#a3a3a3" /><Run Text="{Binding LibraryName}" Foreground="#a3a3a3" />
                   </TextBlock>
                 </DockPanel>
               </DataTemplate>
@@ -85,13 +147,16 @@
           </ItemsControl>
         </StackPanel>
 
-        <StackPanel Spacing="8">
-          <TextBlock Text="Folders" FontSize="16" FontWeight="SemiBold" />
-          <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto" RowSpacing="6">
-            <TextBlock Classes="label" Text="Settings and logs" />
-            <SelectableTextBlock Grid.Column="1" Text="{Binding DataFolder}" TextWrapping="Wrap" />
-            <TextBlock Grid.Row="1" Classes="label" Text="Library" />
-            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LibraryFolder}" TextWrapping="Wrap" />
+        <!-- Advanced: where things are -->
+        <StackPanel Spacing="10" IsVisible="{Binding IsAdvancedPage}">
+          <TextBlock Classes="pageheader" Text="Folders" />
+          <Grid ColumnDefinitions="150,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnSpacing="12">
+            <TextBlock Classes="label" Text="Settings and logs" VerticalAlignment="Center" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).DataFolder}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Content="Open" Click="OnOpenDataFolder" />
+            <TextBlock Grid.Row="1" Classes="label" Text="Library database" VerticalAlignment="Center" />
+            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).LibraryFolder}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Row="1" Grid.Column="2" Content="Open" Click="OnOpenLibraryFolder" />
           </Grid>
         </StackPanel>
       </StackPanel>

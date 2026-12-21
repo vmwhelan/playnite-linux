@@ -237,6 +237,7 @@ namespace Playnite.UI.Views
             if (Model != null)
             {
                 await new SettingsWindow { DataContext = Model.CreateSettings() }.ShowDialog(this);
+                Model.SettingsClosed();
             }
         }
 

@@ -63,6 +63,14 @@ namespace Playnite.UI.ViewModels
         public bool ShowBackground => appSettings?.Fullscreen.EnableMainBackgroundImage ?? true;
         public bool DarkenUninstalled => appSettings?.Fullscreen.DarkenUninstalledGamesGrid ?? false;
 
+        /// <summary>Settings › Input › Swap A and B: confirm with B, go back with A.</summary>
+        public bool SwapConfirmCancel => appSettings?.Fullscreen.SwapConfirmCancelButtons ?? false;
+        public string ConfirmGlyph => SwapConfirmCancel ? "B" : "A";
+        public string BackGlyph => SwapConfirmCancel ? "A" : "B";
+        public string SelectBackHint => $"{ConfirmGlyph}  Select      {BackGlyph}  Back";
+        public string ChangeDoneHint => $"◀ ▶  Change      {BackGlyph}  Done";
+        public string KeyboardHint => $"{ConfirmGlyph}  Type      X  Delete      Y  Space      {BackGlyph}  Done      (or type on a keyboard)";
+
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsDetailsOpen), nameof(IsGameMenuOpen), nameof(IsMenuOpen), nameof(IsFiltersOpen),
             nameof(IsSearchOpen), nameof(IsSettingsOpen), nameof(IsListMenuOpen), nameof(ListMenuTitle), nameof(IsGridActive))]
@@ -313,6 +321,16 @@ namespace Playnite.UI.ViewModels
         /// <summary>Handles a navigation input from controller or keyboard. Returns true if used.</summary>
         public bool HandleInput(ControllerInput input)
         {
+            if (SwapConfirmCancel)
+            {
+                input = input switch
+                {
+                    ControllerInput.A => ControllerInput.B,
+                    ControllerInput.B => ControllerInput.A,
+                    _ => input
+                };
+            }
+
             switch (Overlay)
             {
                 case FullscreenOverlay.MainMenu:

@@ -1,3 +1,4 @@
+using Playnite.Libraries;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -23,6 +24,7 @@ namespace Playnite.UI
         private ControllerService controllers;
         private Window currentWindow;
         private FullscreenViewModel fullscreenModel;
+        private ClientShutdown clientShutdown;
 
         public override void Initialize()
         {
@@ -38,13 +40,32 @@ namespace Playnite.UI
                 session = PlayniteSession.Start(StartupOptions.Current, new AvaloniaSynchronizationContext());
                 library = new LibraryViewModel(session.Library, session.Launcher, session.Importer, session.Installer)
                 {
-                    Metadata = new Playnite.Metadata.SteamStoreMetadata(session.Database),
-                    DownloadMetadataAfterUpdate = () => session.AppSettings.Linux.DownloadMetadataForNewGames
+                    Metadata = new Playnite.Metadata.SteamStoreMetadata(session.Database)
+                    {
+                        IsFieldEnabled = field => SettingsViewModel.IsMetadataFieldEnabled(session.AppSettings, field)
+                    },
+                    DownloadMetadataAfterUpdate = () => session.AppSettings.Linux.DownloadMetadataForNewGames,
+                    AfterImport = result =>
+                    {
+                        if (session.AppSettings.GameSortingNameAutofill)
+                        {
+                            SortingNames.FillMissing(session.Database, session.AppSettings.GameSortingNameRemovedArticles, result.AddedGames);
+                        }
+                    }
                 };
+                clientShutdown = new ClientShutdown(() => session.AppSettings.ClientAutoShutdown, session.Importer.GetLibrary, () => session.Launcher.ActiveCount);
                 controllers = new ControllerService();
                 controllers.ButtonPressed += OnControllerButton;
-                session.Launcher.GameStarted += game => Dispatcher.UIThread.Post(OnGameStarted);
-                session.Launcher.GameStopped += (game, _) => Dispatcher.UIThread.Post(OnGameStopped);
+                session.Launcher.GameStarted += game => Dispatcher.UIThread.Post(() =>
+                {
+                    clientShutdown.GameStarted();
+                    OnGameStarted();
+                });
+                session.Launcher.GameStopped += (game, seconds) => Dispatcher.UIThread.Post(() =>
+                {
+                    OnGameStopped();
+                    _ = clientShutdown.GameStopped(game, seconds);
+                });
                 ConfigurePlatformHooks();
 
                 if (session.Mode == ApplicationMode.Fullscreen)
@@ -54,6 +75,10 @@ namespace Playnite.UI
                 else
                 {
                     SwitchToDesktop();
+                    if (session.AppSettings.StartMinimized)
+                    {
+                        currentWindow.WindowState = WindowState.Minimized;
+                    }
                 }
 
                 if (ShouldUpdateLibraryOnStartup(session.AppSettings))

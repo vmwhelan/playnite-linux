@@ -97,43 +97,55 @@ namespace Playnite.UI.ViewModels
             Game.Links?.Where(a => !a.Url.IsNullOrWhiteSpace()).ToList() ?? new System.Collections.Generic.List<Link>();
         public bool HasLinks => Links.Count > 0;
 
+        /// <summary>Which fields the details panes show (Settings › Appearance › Details View).</summary>
+        public static Playnite.DetailsVisibilitySettings Visibility { get; set; } = new Playnite.DetailsVisibilitySettings();
+
+        public bool ShowLinks => HasLinks && Visibility.Links;
+        public bool ShowDescription => HasDescription && Visibility.Description;
+        public bool ShowCover => Visibility.CoverImage;
+        public bool ShowBackground => Visibility.BackgroundImage;
+
+        /// <summary>Re-reads everything after settings change.</summary>
+        public void RefreshAll() => OnPropertyChanged(string.Empty);
+
         /// <summary>The overview's detail lines, in upstream's order; empty fields are left out.</summary>
         public System.Collections.Generic.IReadOnlyList<DetailRow> DetailRows
         {
             get
             {
                 var rows = new System.Collections.Generic.List<DetailRow>();
-                void Add(string label, string value)
+                var V = Visibility;
+                void Add(bool visible, string label, string value)
                 {
-                    if (!value.IsNullOrWhiteSpace())
+                    if (visible && !value.IsNullOrWhiteSpace())
                     {
                         rows.Add(new DetailRow(label, value));
                     }
                 }
 
-                Add("Time played", Game.Playtime > 0 ? PlaytimeText : null);
-                Add("Last played", Game.LastActivity?.ToString("d"));
-                Add("Play count", Game.PlayCount > 0 ? Game.PlayCount.ToString() : null);
-                Add("Completion", Game.CompletionStatus?.Name);
-                Add("Library", Source);
-                Add("Platform", Platforms);
-                Add("Genre", GenresText);
-                Add("Developer", Join(Game.Developers));
-                Add("Publisher", Join(Game.Publishers));
-                Add("Release date", Game.ReleaseDate?.ToString());
-                Add("Category", Join(Game.Categories));
-                Add("Features", Join(Game.Features));
-                Add("Tags", Join(Game.Tags));
-                Add("Series", Join(Game.Series));
-                Add("Age rating", Join(Game.AgeRatings));
-                Add("Region", Join(Game.Regions));
-                Add("Version", Game.Version);
-                Add("Critic score", Game.CriticScore?.ToString());
-                Add("Community score", Game.CommunityScore?.ToString());
-                Add("User score", Game.UserScore?.ToString());
-                Add("Install folder", Game.IsInstalled ? Game.InstallDirectory : null);
-                Add("Install size", InstallSizeText);
-                Add("Added", AddedText);
+                Add(V.PlayTime, "Time played", Game.Playtime > 0 ? PlaytimeText : null);
+                Add(V.LastPlayed, "Last played", Game.LastActivity?.ToString("d"));
+                Add(V.PlayTime, "Play count", Game.PlayCount > 0 ? Game.PlayCount.ToString() : null);
+                Add(V.CompletionStatus, "Completion", Game.CompletionStatus?.Name);
+                Add(V.Library, "Library", Source);
+                Add(V.Platform, "Platform", Platforms);
+                Add(V.Genres, "Genre", GenresText);
+                Add(V.Developers, "Developer", Join(Game.Developers));
+                Add(V.Publishers, "Publisher", Join(Game.Publishers));
+                Add(V.ReleaseDate, "Release date", Game.ReleaseDate?.ToString());
+                Add(V.Categories, "Category", Join(Game.Categories));
+                Add(V.Features, "Features", Join(Game.Features));
+                Add(V.Tags, "Tags", Join(Game.Tags));
+                Add(V.Series, "Series", Join(Game.Series));
+                Add(V.AgeRating, "Age rating", Join(Game.AgeRatings));
+                Add(V.Region, "Region", Join(Game.Regions));
+                Add(V.Version, "Version", Game.Version);
+                Add(V.CriticScore, "Critic score", Game.CriticScore?.ToString());
+                Add(V.CommunityScore, "Community score", Game.CommunityScore?.ToString());
+                Add(V.UserScore, "User score", Game.UserScore?.ToString());
+                Add(V.InstallDirectory, "Install folder", Game.IsInstalled ? Game.InstallDirectory : null);
+                Add(V.InstallSize, "Install size", InstallSizeText);
+                Add(V.Added, "Added", AddedText);
                 return rows;
             }
         }

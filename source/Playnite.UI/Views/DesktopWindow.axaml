@@ -42,10 +42,11 @@
 
   <Panel>
     <!-- Backdrop: the selected game's background, blurred and fading into the window -->
-    <Panel VerticalAlignment="Top" Height="620" IsHitTestVisible="False" ClipToBounds="True">
-      <Image Source="{Binding Library.SelectedGame.Background}" Stretch="UniformToFill" Opacity="0.4">
+    <Panel VerticalAlignment="Top" Height="620" IsHitTestVisible="False" ClipToBounds="True" IsVisible="{Binding ShowBackdrop}">
+      <Image Source="{Binding Library.SelectedGame.Background}" Stretch="UniformToFill" Opacity="{Binding BackdropOpacity}"
+             IsVisible="{Binding Library.SelectedGame.ShowBackground, FallbackValue=False}">
         <Image.Effect>
-          <BlurEffect Radius="24" />
+          <BlurEffect Radius="{Binding BackdropBlur}" />
         </Image.Effect>
       </Image>
       <Border>
@@ -227,18 +228,34 @@
             <ListBox.Styles>
               <Style Selector="ListBoxItem">
                 <Setter Property="Padding" Value="6" />
-                <Setter Property="Margin" Value="2" />
+                <Setter Property="Margin" Value="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).GridItemMargin}" />
+                <Setter Property="Background" Value="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).GridItemBackground}" />
                 <Setter Property="CornerRadius" Value="8" />
               </Style>
             </ListBox.Styles>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:GameViewModel">
-                <StackPanel Width="150" Spacing="6" Loaded="OnTileLoaded" Background="Transparent">
-                  <Border Classes="cover" Classes.uninstalled="{Binding !IsInstalled}" Width="150" Height="210">
+                <StackPanel Width="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).GridTileWidth}" Spacing="6" Loaded="OnTileLoaded" Background="Transparent">
+                  <Border Classes="cover" Height="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).GridCoverHeight}">
                     <Panel>
-                      <TextBlock Text="{Binding Initials}" FontSize="36" FontWeight="Bold" Classes="dim"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
+                      <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="Bold" Classes="dim" TextWrapping="Wrap" TextAlignment="Center" Margin="10"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.IsVisible>
+                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="!HasCover" />
+                            <Binding Path="$parent[Window].((vm:DesktopViewModel)DataContext).ShowNameOnEmptyCover" />
+                          </MultiBinding>
+                        </TextBlock.IsVisible>
+                      </TextBlock>
                       <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                      <Border Background="#A0000000" IsHitTestVisible="False">
+                        <Border.IsVisible>
+                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="!IsInstalled" />
+                            <Binding Path="$parent[Window].((vm:DesktopViewModel)DataContext).DarkenUninstalled" />
+                          </MultiBinding>
+                        </Border.IsVisible>
+                      </Border>
                       <Border Background="#CC247BA0" CornerRadius="4" Padding="6,2" Margin="6"
                               HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding IsRunning}">
                         <TextBlock Text="Running" FontSize="11" Foreground="White" />
@@ -247,7 +264,8 @@
                                  IsVisible="{Binding IsFavorite}" />
                     </Panel>
                   </Border>
-                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="13" />
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="13"
+                             IsVisible="{Binding $parent[Window].((vm:DesktopViewModel)DataContext).ShowGridNames}" />
                 </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
