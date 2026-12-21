@@ -129,18 +129,22 @@
                   <MenuItem Header="Manually…" Click="OnAddGame" InputGesture="Insert" />
                   <MenuItem Header="Scan Automatically…" Click="OnScanAutomatically"
                             ToolTip.Tip="Add games from a folder scan or from your installed applications" />
-                  <MenuItem Header="Emulated Game…" InputGesture="Ctrl+Q" IsEnabled="False" ToolTip.ShowOnDisabled="True"
-                            ToolTip.Tip="Needs emulator support (Configure Emulators), which isn't built yet" />
+                  <MenuItem Header="Emulated Game…" InputGesture="Ctrl+Q" Click="OnAddEmulated"
+                            ToolTip.Tip="Scan folders of ROMs and disc images, played with the emulators in Configure Emulators" />
                   <MenuItem Header="Flatpak Application…" Click="OnAddFlatpak"
                             ToolTip.Tip="Add installed Flatpak apps (upstream: Microsoft Store application…)" />
                 </MenuItem>
                 <MenuItem Header="Library">
                   <MenuItem Header="Download Metadata…" Command="{Binding Library.DownloadMetadataCommand}"
                             ToolTip.Tip="Fill in empty fields of games without metadata, from the sources in Settings › Metadata" />
+                  <MenuItem Header="Configure Emulators…" Click="OnConfigureEmulators"
+                            ToolTip.Tip="Emulators, their profiles, and the folders scanned for emulated games" />
                 </MenuItem>
                 <MenuItem Header="Update Game Library">
                   <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xefd1;" /></MenuItem.Icon>
                   <MenuItem Header="Update All" Command="{Binding Library.UpdateLibraryCommand}" InputGesture="F5" />
+                  <MenuItem Header="Emulated Folders" Command="{Binding Library.UpdateEmulatedCommand}"
+                            ToolTip.Tip="Look for new ROMs in the scan configurations included in bulk scans" />
                 </MenuItem>
                 <MenuItem Header="Pick a Random Game" Command="{Binding PickRandomGameCommand}" InputGesture="F6">
                   <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xef03;" /></MenuItem.Icon>

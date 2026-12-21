@@ -67,6 +67,11 @@ namespace Playnite.UI.Views
                     Model?.ExitCommand.Execute(null);
                     e.Handled = true;
                 }
+                else if (e.Key == Key.Q && e.KeyModifiers == KeyModifiers.Control)
+                {
+                    OnAddEmulated(null, null);
+                    e.Handled = true;
+                }
                 else if (e.Key == Key.Insert)
                 {
                     OnAddGame(null, null);
@@ -507,6 +512,45 @@ namespace Playnite.UI.Views
             }
 
             await window.ShowDialog<int>(this);
+        }
+
+        /// <summary>Add Game › Emulated Game…: upstream's emulated game import.</summary>
+        private async void OnAddEmulated(object sender, RoutedEventArgs e)
+        {
+            if (Model == null)
+            {
+                return;
+            }
+
+            var window = new EmulatedGamesWindow { DataContext = new EmulatedGamesViewModel(Model.Library) };
+            window.ConfigureEmulators = async () =>
+            {
+                // Set up emulators first, then come back to the import.
+                if (await ShowEmulators(false) && Model.Library.Database.Emulators.Count > 0)
+                {
+                    OnAddEmulated(null, null);
+                }
+            };
+            await window.ShowDialog<int>(this);
+        }
+
+        /// <summary>Library › Configure Emulators…</summary>
+        private async void OnConfigureEmulators(object sender, RoutedEventArgs e) => await ShowEmulators(false);
+
+        private async Task<bool> ShowEmulators(bool scanConfigs)
+        {
+            if (Model == null)
+            {
+                return false;
+            }
+
+            var window = new EmulatorsWindow { DataContext = new EmulatorsViewModel(Model.Library.Database) };
+            if (scanConfigs)
+            {
+                window.ShowScanConfigs();
+            }
+
+            return await window.ShowDialog<bool>(this);
         }
 
         private void OnFocusSearch(object sender, RoutedEventArgs e) => SearchBox.Focus();

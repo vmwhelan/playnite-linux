@@ -75,8 +75,30 @@ Early. What works today:
   to Import" (browse for a program, scan a folder for programs, AppImages,
   scripts and `.exe` files, or *Detect Installed* applications from your
   desktop's menu, Flatpak apps included); *Flatpak Application…* takes the
-  place of upstream's Microsoft Store item. *Emulated Game…* waits for emulator
-  support.
+  place of upstream's Microsoft Store item. *Emulated Game…* scans folders of
+  ROMs and disc images (see Emulation).
+- **Emulation**, as upstream's, with Linux emulators:
+  - *Library › Configure Emulators…* holds the emulators, their profiles
+    (program, arguments, platforms, file types) and the auto-scan
+    configurations. *Import* (upstream's Emulation Import Wizard) finds
+    installed emulators: programs on PATH (distribution packages, AppImage
+    links), Flatpaks, and AppImages in `~/Applications`, `~/AppImages`,
+    `~/.local/bin` or a folder you scan. Each gets upstream's profiles for
+    its definition, with Linux arguments; RetroArch gets one profile per
+    installed core (from `libretro_directory`, `~/.config/retroarch/cores`
+    and the distribution's `libretro` folders).
+  - *Add Game › Emulated Game…* (Ctrl+Q) scans folders with upstream's scanner:
+    multi-disc sets and `.cue`/`.bin` pairs become one game, names and regions
+    come from the file names (`Game (USA).chd`). Choose the games and import.
+  - **ES-DE**: if ES-DE is set up, *ES-DE Systems* adds a scan for each system
+    folder with games in its ROM folder. Each uses the emulator chosen for
+    that system in ES-DE if it's set up here; otherwise a standalone emulator,
+    otherwise RetroArch with ES-DE's default core. Covers and fan art ES-DE
+    downloaded come along. ES-DE's files are only read.
+  - Scan configurations included in bulk scans are checked for new ROMs by
+    *Update Game Library › Update All* (F5) and *› Emulated Folders*.
+  - In the game editor, emulator actions pick the emulator and profile, and
+    can add to or override its arguments.
 - **Metadata**: *Download metadata* fills empty fields (description, genres,
   developers, publishers, features, tags, series, platforms, regions, release
   date, scores, age rating, links, cover and background; install size is
@@ -232,8 +254,12 @@ WPF projects remain in the tree for reference but don't build on Linux.
   untrusted data. It matters only when opening a database file from someone
   else. Upstream stayed on v4 because of problems with v5. Moving to v5 means a
   one-way format upgrade and needs testing.
-- Emulator definitions are upstream's Windows ones (for example
-  `retroarch.exe`). Windows emulators work through Wine, but native Linux and
-  Flatpak emulator definitions are still to do.
+- Emulators are set up with custom profiles built from upstream's
+  definitions; the definitions' built-in profiles (which find a Windows `.exe`
+  in the installation folder) aren't used on Linux. Upstream's profiles that
+  find games with PowerShell scripts (RPCS3's and Azahar's installed games,
+  ScummVM, shadPS4, Vita3K) are left out; RPCS3 gets an `.iso` profile instead.
+- Upstream's ROM checksum databases (No-Intro/Redump) aren't shipped, so
+  scanned games are named from their file names.
 - Icons can't yet be extracted from `.exe` files.
 - The desktop grid isn't virtualized, so very large libraries will scroll slowly.

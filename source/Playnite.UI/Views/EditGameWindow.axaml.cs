@@ -50,9 +50,12 @@ namespace Playnite.UI.Views
             return files.FirstOrDefault()?.TryGetLocalPath();
         }
 
-        private async Task<string> PickFolder(string title)
+        private Task<string> PickFolder(string title) => PickFolder(this, title);
+
+        /// <summary>Asks for one local folder; null if cancelled.</summary>
+        public static async Task<string> PickFolder(TopLevel owner, string title)
         {
-            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
+            var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
             return folders.FirstOrDefault()?.TryGetLocalPath();
         }
 

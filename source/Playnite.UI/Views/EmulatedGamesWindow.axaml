@@ -1,0 +1,121 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        xmlns:views="using:Playnite.UI.Views"
+        xmlns:sdk="using:Playnite.SDK.Models"
+        x:Class="Playnite.UI.Views.EmulatedGamesWindow"
+        x:DataType="vm:EmulatedGamesViewModel"
+        Title="Import Emulated Games"
+        Width="1000" Height="720" MinWidth="720" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PnPanel}">
+  <Window.Styles>
+    <Style Selector="ListBox#GameList ListBoxItem">
+      <Setter Property="Padding" Value="6,2" />
+    </Style>
+    <Style Selector="TextBox.cell">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="2,2" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+  </Window.Styles>
+
+  <!-- Upstream's emulated game import: set up folder scans, Start Scan, then pick the games to import. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button Classes="accent" Content="Start Scan" MinWidth="90" HorizontalContentAlignment="Center" Click="OnStartScan"
+                  IsVisible="{Binding IsSetup}" IsEnabled="{Binding !IsBusy}" />
+          <Button Classes="accent" Content="Import" MinWidth="90" HorizontalContentAlignment="Center" Click="OnImport"
+                  IsVisible="{Binding IsResults}" IsEnabled="{Binding HasChecked}" />
+          <Button Content="Close" MinWidth="80" HorizontalContentAlignment="Center" IsCancel="True" Click="OnClose" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <!-- Setup -->
+          <Button Content="Add Scanner" Click="OnAddScanner" IsVisible="{Binding IsSetup}" IsEnabled="{Binding HasEmulators}" />
+          <Button x:Name="SavedButton" Content="Add Saved Scanner ▾" Click="OnAddSaved" IsVisible="{Binding IsSetup}" IsEnabled="{Binding HasSavedConfigs}" />
+          <Button Content="ES-DE Systems" Click="OnAddEsDe" IsVisible="{Binding IsSetup}" IsEnabled="{Binding HasEsDe}"
+                  ToolTip.Tip="A scan per ES-DE system folder with games, with the emulator chosen in ES-DE where it's set up here" />
+          <!-- Results -->
+          <Button Content="‹ Back" Click="OnBack" IsVisible="{Binding IsResults}" ToolTip.Tip="Change the scan setup" />
+          <Button Content="Select All" Click="OnSelectAll" IsVisible="{Binding IsResults}" />
+          <Button Content="Deselect All" Click="OnDeselectAll" IsVisible="{Binding IsResults}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="12,0,12,6">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsBusy}">
+        <ProgressBar IsIndeterminate="True" Width="80" VerticalAlignment="Center" />
+        <Button Content="Cancel" Click="OnCancelScan" />
+      </StackPanel>
+      <TextBlock Text="{Binding StatusText}" Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" />
+    </DockPanel>
+
+    <Panel>
+      <!-- No emulators yet -->
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="460" IsVisible="{Binding !HasEmulators}">
+        <TextBlock Text="No emulators set up yet." HorizontalAlignment="Center" FontSize="15" />
+        <TextBlock Classes="dim" TextWrapping="Wrap" TextAlignment="Center"
+                   Text="Games are scanned with an emulator profile, which says which file types to look for and how to start them. Set up your emulators first: Import finds the installed ones." />
+        <Button Classes="accent" Content="Configure Emulators…" HorizontalAlignment="Center" Click="OnConfigureEmulators" />
+      </StackPanel>
+
+      <!-- Setup: one form per folder to scan -->
+      <ScrollViewer IsVisible="{Binding IsSetup}" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Scanners}" Margin="10,10,10,4" IsVisible="{Binding HasEmulators}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ScanConfigItem">
+              <Border Classes="box" Margin="0,0,0,8">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="small" VerticalAlignment="Top" Click="OnRemoveScanner" ToolTip.Tip="Remove"><TextBlock Text="✕" FontSize="13" /></Button>
+                  <Expander IsExpanded="{Binding IsExpanded}" HorizontalAlignment="Stretch" Margin="0,0,8,0">
+                    <Expander.Header>
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Summary}" Classes="dim" FontSize="12" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </Expander.Header>
+                    <views:ScanConfigEditor Margin="0,6,0,0" />
+                  </Expander>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <!-- Results -->
+      <Border IsVisible="{Binding IsResults}" Margin="10,10,10,6" BorderBrush="{StaticResource PnButtonBorder}" BorderThickness="1">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1" Padding="6,4">
+            <Grid ColumnDefinitions="56,3*,2*,1*,3*">
+              <TextBlock Text="Import" Classes="dim" />
+              <TextBlock Grid.Column="1" Text="Name" Classes="dim" />
+              <TextBlock Grid.Column="2" Text="Platform" Classes="dim" />
+              <TextBlock Grid.Column="3" Text="Region" Classes="dim" />
+              <TextBlock Grid.Column="4" Text="Files" Classes="dim" />
+            </Grid>
+          </Border>
+          <ListBox x:Name="GameList" ItemsSource="{Binding Games}" Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ScannedGameRow">
+                <Grid ColumnDefinitions="56,3*,2*,1*,3*" ColumnSpacing="6">
+                  <CheckBox IsChecked="{Binding Import}" MinWidth="0" Margin="6,0,0,0" />
+                  <TextBox Grid.Column="1" Classes="cell" Text="{Binding Name}" VerticalAlignment="Center" Margin="-2,0,0,0" />
+                  <TextBlock Grid.Column="2" Text="{Binding PlatformText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="3" Text="{Binding RegionText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="4" Text="{Binding FilesText}" Classes="dim" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding FilesTip}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+    </Panel>
+  </DockPanel>
+</Window>

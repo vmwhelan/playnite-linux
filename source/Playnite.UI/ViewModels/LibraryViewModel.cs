@@ -176,6 +176,7 @@ namespace Playnite.UI.ViewModels
 
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(UpdateLibraryCommand))]
+        [NotifyCanExecuteChangedFor(nameof(UpdateEmulatedCommand))]
         private bool isUpdating;
 
         [ObservableProperty]
@@ -498,6 +499,43 @@ namespace Playnite.UI.ViewModels
             }
         }
 
+        /// <summary>Update Game Library › Emulated Folders: scans the configurations included in bulk scans for new ROMs.</summary>
+        [RelayCommand(CanExecute = nameof(CanUpdateLibrary))]
+        private async Task UpdateEmulated()
+        {
+            IsUpdating = true;
+            StatusMessage = "Scanning emulated folders…";
+            try
+            {
+                var result = new LibraryImportResult();
+                var errors = new List<string>();
+                result.AddedGames.AddRange(await Task.Run(() => Playnite.Linux.EmulatedImport.UpdateAll(library.Database, System.Threading.CancellationToken.None, errors)));
+                result.Libraries.Add("emulated folders");
+                result.Errors.AddRange(errors);
+                if (result.Added > 0)
+                {
+                    AfterImport?.Invoke(result);
+                }
+
+                StatusMessage = library.Database.GameScanners.Any(a => a.InGlobalUpdate)
+                    ? FormatImportResult(result)
+                    : "No scan configurations are included in bulk scans (Library › Configure Emulators › Auto-scan configurations).";
+                if (result.Added > 0 && DownloadMetadataAfterUpdate() && !IsDownloadingMetadata)
+                {
+                    IsUpdating = false;
+                    await DownloadMetadataFor(library.Games.Where(a => a.NeedsMetadata).ToList());
+                }
+            }
+            catch (Exception e)
+            {
+                StatusMessage = $"Emulated folder scan failed: {e.Message}";
+            }
+            finally
+            {
+                IsUpdating = false;
+            }
+        }
+
         private bool CanDownloadMetadata() => Metadata != null && !IsDownloadingMetadata;
 
         /// <summary>Metadata for every game that has none yet.</summary>
@@ -725,13 +763,18 @@ namespace Playnite.UI.ViewModels
                 added.Add(game);
             }
 
+            SelectAfterImport(added);
+            return added;
+        }
+
+        /// <summary>Selects the first added game once the list shows it, and says how many were added.</summary>
+        public void SelectAfterImport(IReadOnlyList<Game> added)
+        {
             if (added.Count > 0)
             {
                 selectOnRefresh = added[0].Id;
                 StatusMessage = added.Count == 1 ? $"Added {added[0].Name}." : $"Added {added.Count} games.";
             }
-
-            return added;
         }
 
         /// <summary>An editor for the game's current database state; null if it was removed.</summary>

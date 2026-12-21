@@ -209,6 +209,8 @@ namespace Playnite.Libraries
                         Name = name.IsNullOrEmpty() ? $"Steam app {appId}" : name,
                         IsInstalled = false,
                         Source = new MetadataNameProperty("Steam"),
+                        // As upstream's Steam library; without it, metadata would fill in every platform the game was released on.
+                        Platforms = new HashSet<MetadataProperty> { new MetadataSpecProperty("pc_windows") },
                         Links = new List<Link> { new Link("Store", $"https://store.steampowered.com/app/{appId}") },
                         CoverImage = FileOrNull(FindCachedImage(appId, "library_600x900.jpg") ?? FindCachedImage(appId, "library_capsule.jpg")),
                         BackgroundImage = FileOrNull(FindCachedImage(appId, "library_hero.jpg")),

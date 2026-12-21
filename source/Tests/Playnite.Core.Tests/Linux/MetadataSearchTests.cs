@@ -155,7 +155,15 @@ namespace Playnite.Tests.Linux
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, "data.bin"), new byte[3000]);
 
-            var game = new Game("My Name") { IsInstalled = true, InstallDirectory = folder };
+            var game = new Game("My Name")
+            {
+                IsInstalled = true,
+                InstallDirectory = folder,
+                GameActions = new System.Collections.ObjectModel.ObservableCollection<GameAction>
+                {
+                    new GameAction { Type = GameActionType.File, Path = "{InstallDir}/game.exe", IsPlayAction = true }
+                }
+            };
             db.Games.Add(game);
             var source = new OneSource
             {
@@ -171,9 +179,8 @@ namespace Playnite.Tests.Linux
             Assert.AreEqual(MetadataResult.Updated, updater.Update(game));
             var saved = db.Games[game.Id];
             Assert.AreEqual("My Name", saved.Name, "a batch download never renames a game");
-            var platforms = saved.PlatformIds.Select(a => db.Platforms[a]).ToList();
-            Assert.AreEqual("pc_windows", platforms[0].SpecificationId, "platforms keep their id");
-            Assert.AreEqual("Odd Box", platforms[1].Name);
+            Assert.AreEqual("pc_windows", db.Platforms[saved.PlatformIds.Single()].SpecificationId,
+                "a Windows program gets PC (Windows), with its id, not every platform the source lists");
             Assert.AreEqual("europe", db.Regions[saved.RegionIds.Single()].SpecificationId);
             Assert.AreEqual(3000UL, saved.InstallSize, "measured from the install folder");
 
@@ -182,6 +189,57 @@ namespace Playnite.Tests.Linux
             db.Games.Add(other);
             off.Update(other);
             Assert.IsNull(db.Games[other.Id].InstallSize, "the field toggle is honoured");
+        }
+
+        [Test]
+        public void PlatformsComeFromWhatTheGameRunsNotEveryRelease()
+        {
+            using var temp = TempDirectory.Create();
+            using var db = new GameDatabase(Path.Combine(temp.TempPath, "db"));
+            db.OpenDatabase();
+            var gb = db.Platforms.Add(new MetadataSpecProperty("nintendo_gameboy"));
+            var gbc = db.Platforms.Add(new MetadataSpecProperty("nintendo_gameboycolor"));
+            var emulator = new Emulator("Gambatte")
+            {
+                CustomProfiles = new System.Collections.ObjectModel.ObservableCollection<CustomEmulatorProfile>
+                {
+                    new CustomEmulatorProfile { Name = "Default", Platforms = new List<Guid> { gb.Id, gbc.Id } }
+                }
+            };
+            db.Emulators.Add(emulator);
+            List<string> Pick(Guid pluginId, GameAction action, params string[] found) => MetadataIds.ChoosePlatforms(
+                found.Select(a => (MetadataProperty)new MetadataSpecProperty(a)).ToList(),
+                MetadataIds.HintFor(pluginId, action == null ? null : new[] { action }, db)).Select(a => ((MetadataSpecProperty)a).Id).ToList();
+
+            var gta = new[] { "sony_playstation3", "nintendo_64", "pc_windows", "pc_dos", "sony_playstation" };
+            var steam = Guid.NewGuid();
+            CollectionAssert.AreEqual(new[] { "pc_windows" }, Pick(steam, null, gta), "a library game is the PC version");
+            CollectionAssert.AreEqual(new[] { "pc_linux" }, Pick(Guid.Empty, new GameAction { Type = GameActionType.File, Path = "/opt/game/run" }, "pc_windows", "pc_linux", "macintosh"),
+                "a native program is the Linux version");
+            CollectionAssert.AreEqual(new[] { "pc_linux" }, Pick(Guid.Empty, new GameAction { Type = GameActionType.File, Path = "/opt/game/run" }, "pc_windows", "macintosh"),
+                "a native program stays Linux even when the source doesn't list it");
+            CollectionAssert.IsEmpty(Pick(steam, null, "sony_playstation3", "xbox360"), "a PC game matched to console releases gets nothing");
+
+            var emulated = new GameAction { Type = GameActionType.Emulator, EmulatorId = emulator.Id, EmulatorProfileId = emulator.CustomProfiles[0].Id };
+            CollectionAssert.AreEqual(new[] { "nintendo_gameboy" }, Pick(Guid.Empty, emulated, "nintendo_gameboy", "nintendo_3ds", "pc_windows"),
+                "an emulated game gets the platform its emulator runs");
+            CollectionAssert.IsEmpty(Pick(Guid.Empty, emulated, "pc_windows", "sony_playstation"));
+
+            CollectionAssert.AreEqual(new[] { "nintendo_64" }, Pick(Guid.Empty, null, "nintendo_64"), "a blank game takes a single platform");
+            CollectionAssert.IsEmpty(Pick(Guid.Empty, null, gta), "but can't choose between several");
+
+            // Regions: several are the game's release regions, so only a single one is filled.
+            var game = new Game("Region Test") { PluginId = steam };
+            db.Games.Add(game);
+            var updater = new MetadataUpdater(db, new[] { new OneSource { Data = new FetchedMetadata
+            {
+                Platforms = gta.Select(a => (MetadataProperty)new MetadataSpecProperty(a)).ToList(),
+                Regions = { new MetadataSpecProperty("usa"), new MetadataSpecProperty("europe") }
+            } } }) { GetBytes = _ => null };
+            updater.Update(game);
+            var saved = db.Games[game.Id];
+            Assert.AreEqual("pc_windows", db.Platforms[saved.PlatformIds.Single()].SpecificationId);
+            Assert.IsFalse(saved.RegionIds.HasItems());
         }
 
         [Test]

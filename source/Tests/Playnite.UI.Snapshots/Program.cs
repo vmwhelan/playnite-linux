@@ -219,6 +219,7 @@ namespace Playnite.UI.Snapshots
             ok &= SettingsPagesTest(session);
             ok &= ClientShutdownTest();
             ok &= InstallTest(session, outDir);
+            ok &= EmulatorsTest(session, library, outDir);
             session.Dispose();
             Console.WriteLine(ok ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");
             return ok ? 0 : 1;
@@ -730,6 +731,164 @@ namespace Playnite.UI.Snapshots
         }
 
         /// <summary>Add Game › Manually…, Scan Automatically… and Flatpak Application…, with a fake application list.</summary>
+        private static void WaitFor(Task task, int seconds = 10)
+        {
+            var watch = Stopwatch.StartNew();
+            while (!task.IsCompleted && watch.Elapsed.TotalSeconds < seconds)
+            {
+                Pump(50);
+            }
+        }
+
+        /// <summary>
+        /// Emulators end to end, in a temporary home with stand-in emulators: the import wizard finds them,
+        /// Configure Emulators sets up ES-DE's systems, Emulated Game scans and imports, and a game starts its emulator.
+        /// </summary>
+        private static bool EmulatorsTest(PlayniteSession session, LibraryViewModel library, string outDir)
+        {
+            var home = Path.Combine(Path.GetTempPath(), "playnite-snapshot-emu-" + Guid.NewGuid().ToString("N"));
+            var bin = Path.Combine(home, "bin");
+            var startedWith = Path.Combine(home, "started-with.txt");
+            void File(string path, string text = "rom")
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                System.IO.File.WriteAllText(path, text);
+            }
+
+            void Script(string name, string body)
+            {
+                var path = Path.Combine(bin, name);
+                File(path, "#!/bin/sh\n" + body);
+                System.IO.File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+
+            try
+            {
+                Script("azahar", $"printf '%s\\n' \"$@\" > '{startedWith}'\nsleep 1\n");
+                Script("retroarch", "sleep 1\n");
+                Script("Ryujinx", "sleep 1\n");
+                foreach (var core in new[] { "snes9x", "mupen64plus_next", "gambatte" })
+                {
+                    File(Path.Combine(home, ".config", "retroarch", "cores", core + "_libretro.so"));
+                }
+
+                var esde = Path.Combine(home, "ES-DE");
+                File(Path.Combine(esde, "settings", "es_settings.xml"), "<?xml version=\"1.0\"?>\n<string name=\"ROMDirectory\" value=\"\" />\n");
+                File(Path.Combine(esde, "gamelists", "n3ds", "gamelist.xml"),
+                    "<?xml version=\"1.0\"?>\n<alternativeEmulator>\n\t<label>Azahar (Standalone)</label>\n</alternativeEmulator>\n<gameList />\n");
+                var roms = Path.Combine(home, "ROMs");
+                File(Path.Combine(roms, "n3ds", "Lantern Quest (USA).cci"));
+                File(Path.Combine(roms, "snes", "Pixel Knights (USA).zip"));
+                File(Path.Combine(roms, "snes", "Pixel Knights II (Europe).zip"));
+                File(Path.Combine(roms, "n64", "Sky Racer 64 (USA).z64"));
+                File(Path.Combine(roms, "gb", "Tiny Tower (Japan).gb"));
+                File(Path.Combine(roms, "switch", "Hollow Garden.nsp"));
+                File(Path.Combine(roms, "ps3", "systeminfo.txt"));
+                Directory.CreateDirectory(Path.Combine(esde, "downloaded_media", "snes", "covers"));
+                System.IO.File.Copy(Path.Combine(outDir, "covers", "Iron Meadow.png"), Path.Combine(esde, "downloaded_media", "snes", "covers", "Pixel Knights (USA).png"));
+                var env = new Playnite.Linux.EmulatorEnvironment
+                {
+                    Home = home,
+                    FindInPath = name => System.IO.File.Exists(Path.Combine(bin, name)) ? Path.Combine(bin, name) : null
+                };
+
+                // Configure Emulators › Import: the Emulation Import Wizard
+                var configure = new EmulatorsViewModel(session.Database, home);
+                var wizard = new EmulatorImportViewModel(configure.IsAdded) { Environment = env };
+                WaitFor(wizard.Detect());
+                var ok = Check(wizard.Rows.Select(a => a.Name).SequenceEqual(new[] { "Azahar", "RetroArch", "Ryujinx" }) && wizard.Rows.All(a => a.Import),
+                    $"the import wizard finds the installed emulators ({string.Join(", ", wizard.Rows.Select(a => a.Name))})");
+                ok &= Check(wizard.Rows.Single(a => a.Name == "RetroArch").ProfilesText == "3 profiles", "RetroArch gets a profile per installed core");
+                var wizardWindow = new EmulatorImportWindow { DataContext = wizard, Width = 1000, Height = 600 };
+                Snapshot(wizardWindow, Path.Combine(outDir, "emulator-import.png"));
+                wizardWindow.Close();
+
+                configure.AddDetected(wizard.Checked());
+                configure.SelectedEmulator = configure.Emulators.Single(a => a.Name == "RetroArch");
+                configure.SelectedEmulator.SelectedProfile = configure.SelectedEmulator.Profiles.Single(a => a.Name == "Snes9x");
+                var configureWindow = new EmulatorsWindow { DataContext = configure, Width = 1024, Height = 720 };
+                Snapshot(configureWindow, Path.Combine(outDir, "configure-emulators.png"));
+
+                ok &= Check(configure.AddEsDeConfigs() == 5, $"ES-DE's five system folders with games get scan configurations ({configure.StatusText})");
+                configure.SelectedScanConfig = configure.ScanConfigs.Single(a => a.Name == "ES-DE: snes");
+                ok &= Check(configure.SelectedScanConfig.SelectedProfile?.Name == "Snes9x"
+                    && configure.ScanConfigs.Single(a => a.Name == "ES-DE: n3ds").SelectedEmulator?.Name == "Azahar",
+                    "each system is scanned with ES-DE's emulator choice, else its default core");
+                configureWindow.ShowScanConfigs();
+                Snapshot(configureWindow, Path.Combine(outDir, "configure-emulators-scan.png"));
+                configure.Save();
+                configureWindow.Close();
+                Pump(200);
+                ok &= Check(session.Database.Emulators.Count == 3 && session.Database.GameScanners.Count == 5, "Save stores the emulators and scan configurations");
+
+                // Add Game › Emulated Game…
+                var emulated = new EmulatedGamesViewModel(library, home);
+                ok &= Check(emulated.Scanners.Count == 1 && emulated.HasEsDe, "Emulated Game opens with one scan to set up");
+                emulated.AddEsDeSystems();
+                ok &= Check(emulated.Scanners.Count == 5 && emulated.Scanners.All(a => !a.Save), "ES-DE Systems replaces the blank setup, saved ones aren't saved again");
+                emulated.Scanners[0].IsExpanded = true;
+                var emulatedWindow = new EmulatedGamesWindow { DataContext = emulated, Width = 1000, Height = 720 };
+                Snapshot(emulatedWindow, Path.Combine(outDir, "emulated-setup.png"));
+                WaitFor(emulated.StartScan());
+                ok &= Check(emulated.IsResults && emulated.Games.Count == 6,
+                    $"Start Scan finds a game per ROM ({string.Join(", ", emulated.Games.Select(a => a.Name))}; {emulated.StatusText})");
+                Snapshot(emulatedWindow, Path.Combine(outDir, "emulated-results.png"));
+                emulated.Games.Single(a => a.Name == "Tiny Tower").Import = false;
+                var added = emulated.Import();
+                emulatedWindow.Close();
+                Pump(300);
+                ok &= Check(added.Count == 5, "Import adds the checked games");
+                ok &= Check(emulated.Games.Single(a => a.Name == "Tiny Tower").PlatformText == "Nintendo Game Boy",
+                    "an ES-DE system folder sets the platform, even when the core runs several");
+
+                var quest = session.Database.Games.Single(a => a.Name == "Lantern Quest");
+                var action = quest.GameActions.Single();
+                ok &= Check(action.Type == GameActionType.Emulator && session.Database.Emulators[action.EmulatorId].Name == "Azahar"
+                    && quest.Platforms.Single().SpecificationId == "nintendo_3ds" && quest.Regions.Single().Name == "USA" && quest.IsInstalled,
+                    "an imported game plays with its emulator, with platform and region from the ROM");
+                var knights = session.Database.Games.Single(a => a.Name == "Pixel Knights");
+                ok &= Check(!knights.CoverImage.IsNullOrEmpty() && quest.CoverImage.IsNullOrEmpty(), "ES-DE's downloaded cover comes along");
+
+                var editor = new EditGameWindow { DataContext = library.CreateEditor(quest.Id), Width = 900, Height = 740 };
+                var tabs = editor.FindControl<TabControl>("Tabs");
+                tabs.SelectedItem = tabs.Items.OfType<TabItem>().First(a => (a.Header as string) == "Actions");
+                Snapshot(editor, Path.Combine(outDir, "edit-emulator-action.png"));
+                editor.Close();
+
+                var stopped = false;
+                void onStopped(Game g, ulong s) => stopped |= g.Id == quest.Id;
+                session.Launcher.GameStopped += onStopped;
+                session.Launcher.StartFailed += (g, m) => { Console.WriteLine($"Start failed: {m}"); stopped = true; };
+                session.Launcher.Play(quest);
+                var watch = Stopwatch.StartNew();
+                while (!stopped && watch.Elapsed.TotalSeconds < 15)
+                {
+                    Pump(100);
+                }
+
+                session.Launcher.GameStopped -= onStopped;
+                var args = System.IO.File.Exists(startedWith) ? System.IO.File.ReadAllLines(startedWith) : new string[0];
+                ok &= Check(args.SequenceEqual(new[] { Path.Combine(roms, "n3ds", "Lantern Quest (USA).cci") }),
+                    $"Play starts the emulator with the ROM ({string.Join(" | ", args)})");
+
+                File(Path.Combine(roms, "snes", "Pixel Knights III (USA).zip"));
+                var updated = Playnite.Linux.EmulatedImport.UpdateAll(session.Database, CancellationToken.None, home: home);
+                ok &= Check(updated.Select(a => a.Name).OrderBy(a => a).SequenceEqual(new[] { "Pixel Knights III", "Tiny Tower" }),
+                    $"Update Game Library adds the ROMs not imported yet ({string.Join(", ", updated.Select(a => a.Name))})");
+                return ok;
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(home, true);
+                }
+                catch (IOException)
+                {
+                }
+            }
+        }
+
         private static bool AddGamesTest(PlayniteSession session, LibraryViewModel library, string outDir)
         {
             var blank = library.AddBlankGame();

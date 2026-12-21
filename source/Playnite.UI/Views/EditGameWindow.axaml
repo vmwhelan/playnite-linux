@@ -14,26 +14,6 @@
       <Setter Property="MinHeight" Value="36" />
       <Setter Property="Padding" Value="10,0" />
     </Style>
-    <Style Selector="TextBlock.field">
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.small">
-      <Setter Property="Width" Value="28" />
-      <Setter Property="Height" Value="28" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
-    </Style>
-    <Style Selector="Button.small TextBlock.ico">
-      <Setter Property="FontFamily" Value="{StaticResource IcoFont}" />
-      <Setter Property="FontSize" Value="13" />
-    </Style>
-    <Style Selector="Border.box">
-      <Setter Property="BorderBrush" Value="#30FFFFFF" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Padding" Value="8" />
-    </Style>
     <Style Selector="TextBox.error">
       <Setter Property="BorderBrush" Value="OrangeRed" />
     </Style>
@@ -317,15 +297,29 @@
                                PlaceholderText="Program, script or Windows .exe; or a URL" />
                       <Button Grid.Row="2" Grid.Column="2" Classes="small" Click="OnBrowseActionPath" IsVisible="{Binding IsFile}" HorizontalAlignment="Left"
                               ToolTip.Tip="Browse"><TextBlock Classes="ico" Text="&#xec5b;" /></Button>
-                      <TextBlock Grid.Row="3" Classes="field" Text="Arguments" IsVisible="{Binding IsFile}" />
-                      <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Arguments}" IsVisible="{Binding IsFile}" />
+                      <TextBlock Grid.Row="3" Classes="field" Text="Arguments" IsVisible="{Binding HasArguments}" />
+                      <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Arguments}" IsVisible="{Binding HasArguments}" />
                       <TextBlock Grid.Row="4" Classes="field" Text="Working folder" IsVisible="{Binding IsFile}" />
                       <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding WorkingDir}" IsVisible="{Binding IsFile}" PlaceholderText="Program's folder" />
                       <TextBlock Grid.Row="2" Classes="field" Text="Script" IsVisible="{Binding IsScript}" VerticalAlignment="Top" />
                       <TextBox Grid.Row="2" Grid.RowSpan="3" Grid.Column="1" Text="{Binding Script}" IsVisible="{Binding IsScript}"
                                AcceptsReturn="True" MinHeight="90" FontFamily="monospace" PlaceholderText="bash" />
-                      <TextBlock Grid.Row="2" Grid.Column="1" Classes="dim" TextWrapping="Wrap" IsVisible="{Binding IsEmulator}"
-                                 Text="Starts the game's ROM with an emulator. Emulators are set up in a later version; this action is kept as it is." />
+                      <!-- Emulator action, as upstream: emulator, profile, and arguments added to or replacing the profile's -->
+                      <TextBlock Grid.Row="2" Classes="field" Text="Emulator" IsVisible="{Binding IsEmulator}" />
+                      <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsEmulator}">
+                        <ComboBox ItemsSource="{Binding Emulators}" SelectedItem="{Binding SelectedEmulator}" MinWidth="180"
+                                  PlaceholderText="Choose an emulator" />
+                        <TextBlock Text="Profile" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="200" />
+                      </StackPanel>
+                      <TextBlock Grid.Row="4" Classes="field" Text="Add arguments" IsVisible="{Binding IsEmulator}" />
+                      <StackPanel Grid.Row="4" Grid.Column="1" Spacing="6" IsVisible="{Binding IsEmulator}">
+                        <TextBox Text="{Binding AdditionalArguments}" PlaceholderText="Added after the profile's arguments"
+                                 IsEnabled="{Binding !OverrideDefaultArgs}" />
+                        <CheckBox Content="Override emulator arguments (use Arguments above instead of the profile's)" IsChecked="{Binding OverrideDefaultArgs}" />
+                        <TextBlock Classes="dim" TextWrapping="Wrap" IsVisible="{Binding HasNoEmulators}"
+                                   Text="No emulators are set up yet: add them in Library › Configure Emulators…" />
+                      </StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>

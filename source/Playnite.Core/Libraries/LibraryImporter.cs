@@ -92,8 +92,19 @@ namespace Playnite.Libraries
                 }
             }
 
+            if (IncludeEmulated && database.GameScanners.Any(a => a.InGlobalUpdate))
+            {
+                var errors = new List<string>();
+                result.AddedGames.AddRange(Playnite.Linux.EmulatedImport.UpdateAll(database, cancelToken, errors));
+                result.Errors.AddRange(errors.Select(a => $"Emulated folder {a}"));
+                result.Libraries.Add("Emulated folders");
+            }
+
             return result;
         }
+
+        /// <summary>Whether updates also scan the emulated folders included in bulk updates (upstream: Update Game Library › Update All).</summary>
+        public bool IncludeEmulated { get; set; } = true;
 
         private int MarkMissingUninstalled(LocalLibraryPlugin library)
         {

@@ -1,0 +1,208 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        xmlns:sdk="using:Playnite.SDK.Models"
+        xmlns:views="using:Playnite.UI.Views"
+        x:Class="Playnite.UI.Views.EmulatorsWindow"
+        x:DataType="vm:EmulatorsViewModel"
+        Title="Configure Emulators"
+        Width="1024" Height="720" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PnPanel}">
+  <Window.Styles>
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="10,0" />
+    </Style>
+    <Style Selector="ListBox.side">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource PnButtonBorder}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="StackPanel.buttons > Button">
+      <Setter Property="MinWidth" Value="56" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+  </Window.Styles>
+
+  <!-- Upstream's Configure Emulators: Emulators and Auto-scan configurations tabs, Save/Cancel below. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+          <Button Classes="accent" Content="Save" MinWidth="80" HorizontalContentAlignment="Center" Click="OnSave" IsDefault="True" />
+          <Button Content="Cancel" MinWidth="80" HorizontalContentAlignment="Center" Click="OnCancel" IsCancel="True" />
+        </StackPanel>
+        <TextBlock Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusText}" />
+      </DockPanel>
+    </Border>
+
+    <TabControl x:Name="Tabs" Padding="0">
+      <!-- Emulators -->
+      <TabItem Header="Emulators">
+        <Grid Margin="10" ColumnDefinitions="290,*" ColumnSpacing="12">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Classes="buttons" Orientation="Horizontal" Spacing="6" Margin="0,10,0,0">
+              <Button Content="Import" Click="OnImport" ToolTip.Tip="Find installed emulators (Emulation Import Wizard)" />
+              <Button Content="Add" Click="OnAddEmulator" />
+              <Button Content="Copy" Click="OnCopyEmulator" IsEnabled="{Binding HasEmulator}" />
+              <Button Content="Remove" Click="OnRemoveEmulator" IsEnabled="{Binding HasEmulator}" />
+            </StackPanel>
+            <ListBox Classes="side" x:Name="EmulatorList" ItemsSource="{Binding Emulators}" SelectedItem="{Binding SelectedEmulator}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:EmulatorItem">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+
+          <Grid Grid.Column="1">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" IsVisible="{Binding !HasEmulator}" MaxWidth="420">
+              <TextBlock Text="No emulators set up yet." HorizontalAlignment="Center" FontSize="15" />
+              <TextBlock Classes="dim" TextWrapping="Wrap" TextAlignment="Center"
+                         Text="Import finds emulators installed on this computer (packages, Flatpaks, AppImages) and sets them up with profiles for the systems they run. Add sets one up by hand." />
+              <Button Classes="accent" Content="Import Emulators…" HorizontalAlignment="Center" Click="OnImport" />
+            </StackPanel>
+
+            <Panel IsVisible="{Binding HasEmulator}">
+            <DockPanel DataContext="{Binding SelectedEmulator}" x:DataType="vm:EmulatorItem">
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="150,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                <TextBlock Classes="field" Text="Name" />
+                <TextBox Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" />
+                <TextBlock Grid.Row="1" Classes="field" Text="Installation Folder" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding InstallDir}" PlaceholderText="Optional: {EmulatorDir} in arguments points here" />
+                <Button Grid.Row="1" Grid.Column="2" Classes="small" Click="OnBrowseInstallDir" ToolTip.Tip="Browse"><TextBlock Classes="ico" Text="&#xef36;" /></Button>
+                <TextBlock Grid.Row="2" Classes="field" Text="Emulator specification" />
+                <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding $parent[Window].((vm:EmulatorsViewModel)DataContext).DefinitionChoices}"
+                          SelectedItem="{Binding Definition}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="sdk:EmulatorDefinition">
+                      <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+
+              <TextBlock DockPanel.Dock="Top" Classes="section" Text="Profiles" Margin="0,14,0,4" />
+              <Border DockPanel.Dock="Top" Classes="separator" Margin="0,0,0,8" />
+
+              <Grid ColumnDefinitions="200,*" ColumnSpacing="12">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Bottom" Classes="buttons" Orientation="Horizontal" Spacing="6" Margin="0,10,0,0">
+                    <Button Content="Add" Click="OnAddProfile" ToolTip.Tip="A new profile, or one from the emulator's specification" />
+                    <Button Content="Copy" Click="OnCopyProfile" IsEnabled="{Binding HasProfile}" />
+                    <Button Content="Remove" Click="OnRemoveProfile" IsEnabled="{Binding HasProfile}" />
+                  </StackPanel>
+                  <ListBox Classes="side" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ProfileItem">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </DockPanel>
+
+                <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasProfile}">
+                  <Grid DataContext="{Binding SelectedProfile}" x:DataType="vm:ProfileItem"
+                        ColumnDefinitions="150,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                    <TextBlock Classes="field" Text="Name" />
+                    <TextBox Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" />
+                    <TextBlock Grid.Row="1" Classes="field" Text="Executable" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Executable}" PlaceholderText="Program, AppImage or /usr/bin/flatpak" />
+                    <Button Grid.Row="1" Grid.Column="2" Classes="small" Click="OnBrowseExecutable" ToolTip.Tip="Browse"><TextBlock Classes="ico" Text="&#xec5b;" /></Button>
+                    <TextBlock Grid.Row="2" Classes="field" Text="Arguments" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Arguments}" FontFamily="monospace" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Classes="dim" FontSize="12" TextWrapping="Wrap"
+                               Text="{}{ImagePath} is the ROM file; also {ImageName}, {ImageNameNoExt}, {ImageDir}, {EmulatorDir}." />
+                    <TextBlock Grid.Row="4" Classes="field" Text="Working Folder" />
+                    <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding WorkingDirectory}" PlaceholderText="Optional" />
+                    <TextBlock Grid.Row="5" Classes="field" Text="Platforms" />
+                    <Button Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,4" MinHeight="30">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="▾" Margin="8,0,0,0" Foreground="{StaticResource PnGlyph}" />
+                        <TextBlock Text="{Binding PlatformsText}" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                      <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedLeft">
+                          <ScrollViewer MaxHeight="380" Width="300">
+                            <ItemsControl ItemsSource="{Binding PlatformChoices}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PlatformChoice">
+                                  <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </ScrollViewer>
+                        </Flyout>
+                      </Button.Flyout>
+                    </Button>
+                    <TextBlock Grid.Row="6" Classes="field" Text="Supported File Types" VerticalAlignment="Top" Margin="0,6,0,0" />
+                    <StackPanel Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Spacing="4">
+                      <TextBox Text="{Binding ExtensionsText}" PlaceholderText="iso, chd, cue" />
+                      <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Text="File types the folder scan picks up for this profile." />
+                    </StackPanel>
+                  </Grid>
+                </ScrollViewer>
+              </Grid>
+            </DockPanel>
+            </Panel>
+          </Grid>
+        </Grid>
+      </TabItem>
+
+      <!-- Auto-scan configurations -->
+      <TabItem Header="Auto-scan configurations">
+        <Grid Margin="10" ColumnDefinitions="300,*" ColumnSpacing="12">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="section" Text="Scan configurations" Margin="0,0,0,6" />
+            <StackPanel DockPanel.Dock="Bottom" Classes="buttons" Orientation="Horizontal" Spacing="6" Margin="0,10,0,0">
+              <Button Content="Add" Click="OnAddScanConfig" />
+              <Button Content="Copy" Click="OnCopyScanConfig" IsEnabled="{Binding HasScanConfig}" />
+              <Button Content="Remove" Click="OnRemoveScanConfig" IsEnabled="{Binding HasScanConfig}" />
+              <Button Content="ES-DE Systems" Click="OnAddEsDe" IsVisible="{Binding HasEsDe}"
+                      ToolTip.Tip="One configuration per ES-DE system folder with games, scanned with the emulator chosen in ES-DE where it's set up here" />
+            </StackPanel>
+            <ListBox Classes="side" ItemsSource="{Binding ScanConfigs}" SelectedItem="{Binding SelectedScanConfig}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ScanConfigItem">
+                  <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+
+          <TextBlock Grid.Column="1" Classes="dim" IsVisible="{Binding !HasScanConfig}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                     TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center"
+                     Text="Scan configurations are folders of ROMs and the emulator profile to play them with. Those included in bulk scan are checked for new games by Update Game Library." />
+
+          <TabControl Grid.Column="1" IsVisible="{Binding HasScanConfig}" Padding="0">
+            <TabItem Header="General">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <views:ScanConfigEditor DataContext="{Binding SelectedScanConfig}" Margin="4,10,8,8" />
+              </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Exclusions">
+              <DockPanel Margin="4,10,8,8" DataContext="{Binding SelectedScanConfig}" x:DataType="vm:ScanConfigItem">
+                <TextBlock DockPanel.Dock="Top" Classes="dim" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="Files and folders this configuration skips (added from the Emulated Game window's results)." />
+                <ListBox Classes="side" x:Name="ExclusionList" ItemsSource="{Binding Exclusions}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="small" Click="OnRemoveExclusion" ToolTip.Tip="Remove"><TextBlock Text="✕" FontSize="13" /></Button>
+                        <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </TabItem>
+          </TabControl>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

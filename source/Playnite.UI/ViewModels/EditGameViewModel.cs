@@ -161,9 +161,15 @@ namespace Playnite.UI.ViewModels
     {
         public static IReadOnlyList<GameActionType> Types { get; } = new[] { GameActionType.File, GameActionType.URL, GameActionType.Script, GameActionType.Emulator };
 
-        public ActionRow(GameAction action)
+        public ActionRow(GameAction action, IReadOnlyList<Emulator> emulators = null)
         {
             Action = action;
+            Emulators = emulators ?? Array.Empty<Emulator>();
+            selectedEmulator = Emulators.FirstOrDefault(a => a.Id == action.EmulatorId);
+            Profiles = ProfilesOf(selectedEmulator);
+            selectedProfile = Profiles.FirstOrDefault(a => a.Id == action.EmulatorProfileId) ?? Profiles.FirstOrDefault();
+            additionalArguments = action.AdditionalArguments;
+            overrideDefaultArgs = action.OverrideDefaultArgs;
             name = action.Name;
             type = action.Type;
             path = action.Path;
@@ -179,7 +185,7 @@ namespace Playnite.UI.ViewModels
         private string name;
 
         [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(IsFile), nameof(IsUrl), nameof(IsScript), nameof(IsEmulator), nameof(HasPath))]
+        [NotifyPropertyChangedFor(nameof(IsFile), nameof(IsUrl), nameof(IsScript), nameof(IsEmulator), nameof(HasPath), nameof(HasNoEmulators), nameof(HasArguments))]
         private GameActionType type;
 
         [ObservableProperty]
@@ -197,11 +203,57 @@ namespace Playnite.UI.ViewModels
         [ObservableProperty]
         private bool isPlayAction;
 
+        /// <summary>The emulators set up in Configure Emulators, for emulator actions.</summary>
+        public IReadOnlyList<Emulator> Emulators { get; }
+
+        [ObservableProperty]
+        private Emulator selectedEmulator;
+
+        [ObservableProperty]
+        private List<ProfileChoice> profiles;
+
+        [ObservableProperty]
+        private ProfileChoice selectedProfile;
+
+        [ObservableProperty]
+        private string additionalArguments;
+
+        [ObservableProperty]
+        private bool overrideDefaultArgs;
+
+        public bool HasNoEmulators => IsEmulator && Emulators.Count == 0;
+
+        partial void OnSelectedEmulatorChanged(Emulator value)
+        {
+            Profiles = ProfilesOf(value);
+            SelectedProfile = Profiles.FirstOrDefault();
+        }
+
+        /// <summary>A profile to start with; "Any compatible profile" (null id) lets the game's platform decide, as upstream's "choose on startup".</summary>
+        public sealed record ProfileChoice(string Id, string Name)
+        {
+            public override string ToString() => Name;
+        }
+
+        private static List<ProfileChoice> ProfilesOf(Emulator emulator)
+        {
+            var result = new List<ProfileChoice> { new ProfileChoice(null, "Any compatible profile") };
+            if (emulator?.CustomProfiles != null)
+            {
+                result.AddRange(emulator.CustomProfiles.Select(a => new ProfileChoice(a.Id, a.Name)));
+            }
+
+            return result;
+        }
+
         public bool IsFile => Type == GameActionType.File;
         public bool IsUrl => Type == GameActionType.URL;
         public bool IsScript => Type == GameActionType.Script;
         public bool IsEmulator => Type == GameActionType.Emulator;
         public bool HasPath => IsFile || IsUrl;
+        public bool HasArguments => IsFile || (IsEmulator && OverrideDefaultArgs);
+
+        partial void OnOverrideDefaultArgsChanged(bool value) => OnPropertyChanged(nameof(HasArguments));
 
         public GameAction ToAction()
         {
@@ -213,6 +265,14 @@ namespace Playnite.UI.ViewModels
             action.WorkingDir = WorkingDir.IsNullOrWhiteSpace() ? null : WorkingDir.Trim();
             action.Script = Script.IsNullOrWhiteSpace() ? null : Script;
             action.IsPlayAction = IsPlayAction;
+            if (Type == GameActionType.Emulator)
+            {
+                action.EmulatorId = SelectedEmulator?.Id ?? Guid.Empty;
+                action.EmulatorProfileId = SelectedProfile?.Id;
+                action.AdditionalArguments = AdditionalArguments.IsNullOrWhiteSpace() ? null : AdditionalArguments.Trim();
+                action.OverrideDefaultArgs = OverrideDefaultArgs;
+            }
+
             return action;
         }
     }
@@ -373,9 +433,10 @@ namespace Playnite.UI.ViewModels
             }
 
             includeLibraryPluginAction = game.IncludeLibraryPluginAction;
+            emulators = database.Emulators.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
             foreach (var action in game.GameActions ?? Enumerable.Empty<GameAction>())
             {
-                Actions.Add(new ActionRow(action.GetClone()));
+                Actions.Add(new ActionRow(action.GetClone(), emulators));
             }
 
             preScript = game.PreScript;
@@ -559,7 +620,9 @@ namespace Playnite.UI.ViewModels
             Name = Actions.Count == 0 ? "Play" : "Action",
             Type = GameActionType.File,
             IsPlayAction = Actions.Count == 0
-        }));
+        }, emulators));
+
+        private readonly List<Emulator> emulators;
 
         public static void Move<T>(ObservableCollection<T> list, T item, int offset)
         {
@@ -626,7 +689,23 @@ namespace Playnite.UI.ViewModels
 
             Text("Name", Name, data.Name, v => Name = v);
             Text("Description", Description, data.Description, v => Description = v);
-            Values(Platforms, data.Platforms?.Select(a => (Playnite.Metadata.MetadataIds.NameOf(a), a)));
+            // Sources list every platform a game was released on: offer only the one this copy runs on, and
+            // nothing when the current platforms are among the source's.
+            var foundPlatforms = data.Platforms ?? new List<MetadataProperty>();
+            var currentPlatforms = Platforms.CheckedNames.ToList();
+            if (currentPlatforms.Count == 0 || !currentPlatforms.All(name => foundPlatforms.Any(p =>
+                string.Equals(Playnite.Metadata.MetadataIds.NameOf(p), name, StringComparison.OrdinalIgnoreCase))))
+            {
+                var hintActions = Actions.Select(a => new GameAction
+                {
+                    Type = a.Type,
+                    Path = a.Path,
+                    EmulatorId = a.SelectedEmulator?.Id ?? Guid.Empty,
+                    EmulatorProfileId = a.SelectedProfile?.Id
+                });
+                var hint = Playnite.Metadata.MetadataIds.HintFor(database.Games[gameId]?.PluginId ?? Guid.Empty, hintActions, database);
+                Values(Platforms, Playnite.Metadata.MetadataIds.ChoosePlatforms(foundPlatforms, hint).Select(a => (Playnite.Metadata.MetadataIds.NameOf(a), a)));
+            }
             Names(Genres, data.Genres);
             Names(Developers, data.Developers);
             Names(Publishers, data.Publishers);
@@ -634,7 +713,11 @@ namespace Playnite.UI.ViewModels
             Names(Tags, data.Tags);
             Names(Series, data.Series);
             Names(AgeRatings, data.AgeRatings);
-            Values(Regions, data.Regions?.Select(a => (Playnite.Metadata.MetadataIds.NameOf(a, region: true), a)));
+            if (data.Regions?.Count == 1)
+            {
+                // Several regions are the game's release regions, not this copy's.
+                Values(Regions, data.Regions.Select(a => (Playnite.Metadata.MetadataIds.NameOf(a, region: true), a)));
+            }
             Text("Release Date", ReleaseDate, data.ReleaseDate?.Serialize(), v => ReleaseDate = v);
             Text("Critic Score", CriticScore, data.CriticScore?.ToString(), v => CriticScore = v);
             Text("Community Score", CommunityScore, data.CommunityScore?.ToString(), v => CommunityScore = v);

@@ -63,7 +63,7 @@ namespace Playnite.Tests.Linux
         }
 
         /// <summary>The Windows/.NET command line rules .NET applies to ProcessStartInfo.Arguments on Unix.</summary>
-        private static List<string> ParseLikeDotNet(string text)
+        internal static List<string> ParseLikeDotNet(string text)
         {
             var result = new List<string>();
             var i = 0;

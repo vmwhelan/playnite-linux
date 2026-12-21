@@ -57,6 +57,27 @@
   <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource PnSelection}" />
   </Style>
+  <!-- Form rows and small icon buttons, shared by the editor and Configure Emulators -->
+  <Style Selector="TextBlock.field">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.small">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+  </Style>
+  <Style Selector="Button.small TextBlock.ico">
+    <Setter Property="FontFamily" Value="{StaticResource IcoFont}" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <Style Selector="Border.box">
+    <Setter Property="BorderBrush" Value="#30FFFFFF" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="8" />
+  </Style>
   <Style Selector="Border.separator">
     <Setter Property="Background" Value="{StaticResource PnSeparator}" />
   </Style>

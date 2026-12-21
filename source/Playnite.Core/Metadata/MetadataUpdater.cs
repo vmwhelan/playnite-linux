@@ -101,6 +101,92 @@ namespace Playnite.Metadata
             return spec == null ? null : new MetadataSpecProperty(spec.Id);
         }
 
+        private static readonly HashSet<string> pcPlatforms = new(StringComparer.Ordinal) { "pc_windows", "pc_linux", "macintosh", "pc_dos" };
+
+        /// <summary>
+        /// What a game runs on, to pick its platform from a source's list (sources list every platform a
+        /// game was released on). Emulated: the platforms its emulator profiles run. Pc: a library or
+        /// program game. Neither: unknown (a blank game).
+        /// </summary>
+        public sealed class PlatformHint
+        {
+            public HashSet<string> Emulated { get; init; }
+            public string Pc { get; init; }
+        }
+
+        public static PlatformHint HintFor(Guid pluginId, IEnumerable<GameAction> actions, GameDatabase database)
+        {
+            var list = actions?.Where(a => a != null).ToList() ?? new List<GameAction>();
+            var emulated = list.Where(a => a.Type == GameActionType.Emulator).ToList();
+            if (emulated.Count > 0)
+            {
+                var platforms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var action in emulated)
+                {
+                    var emulator = database.Emulators[action.EmulatorId];
+                    var profiles = emulator?.CustomProfiles?.Where(p => action.EmulatorProfileId == null || p.Id == action.EmulatorProfileId)
+                        ?? Enumerable.Empty<CustomEmulatorProfile>();
+                    foreach (var platform in profiles.SelectMany(p => p.Platforms ?? new List<Guid>()).Select(id => database.Platforms[id]).Where(p => p != null))
+                    {
+                        platforms.Add(platform.Name);
+                        if (!platform.SpecificationId.IsNullOrEmpty())
+                        {
+                            platforms.Add(platform.SpecificationId);
+                        }
+                    }
+                }
+
+                return new PlatformHint { Emulated = platforms };
+            }
+
+            var program = list.FirstOrDefault(a => a.Type == GameActionType.File && !a.Path.IsNullOrWhiteSpace());
+            if (program != null)
+            {
+                return new PlatformHint { Pc = Playnite.Linux.WindowsCompat.IsWindowsProgram(program.Path) ? "pc_windows" : "pc_linux" };
+            }
+
+            // Library games (Steam, Heroic, Lutris, itch) are PC games; upstream's libraries mark them PC (Windows).
+            return new PlatformHint { Pc = pluginId != Guid.Empty ? "pc_windows" : null };
+        }
+
+        /// <summary>
+        /// The platforms to give a game from a source's list: the one it actually runs on, not every
+        /// release (a source lists Grand Theft Auto for PC, DOS, PlayStation and more). Empty when it can't tell.
+        /// </summary>
+        public static List<MetadataProperty> ChoosePlatforms(IReadOnlyCollection<MetadataProperty> found, PlatformHint hint)
+        {
+            var none = new List<MetadataProperty>();
+            if (found == null || found.Count == 0)
+            {
+                return none;
+            }
+
+            string Key(MetadataProperty p) => p is MetadataSpecProperty spec ? spec.Id : NameOf(p);
+            if (hint?.Emulated != null)
+            {
+                return found.Where(p => hint.Emulated.Contains(Key(p)) || hint.Emulated.Contains(NameOf(p))).ToList();
+            }
+
+            if (hint?.Pc == null)
+            {
+                return found.Count == 1 ? found.ToList() : none;
+            }
+
+            var pcs = found.Where(p => pcPlatforms.Contains(Key(p))).ToList();
+            if (pcs.Count == 0)
+            {
+                return none;
+            }
+
+            var matching = pcs.FirstOrDefault(p => Key(p) == hint.Pc);
+            if (matching != null)
+            {
+                return new List<MetadataProperty> { matching };
+            }
+
+            return pcs.Count == 1 ? pcs : new List<MetadataProperty> { new MetadataSpecProperty(hint.Pc) };
+        }
+
         /// <summary>A display name for a platform or region value.</summary>
         public static string NameOf(MetadataProperty property, bool region = false) => property switch
         {
@@ -283,11 +369,16 @@ namespace Playnite.Metadata
 
             if (IsFieldEnabled("Platform") && !game.PlatformIds.HasItems() && data.Platforms.Count > 0)
             {
-                game.PlatformIds = database.Platforms.Add(data.Platforms).Select(a => a.Id).Distinct().ToList();
-                changed = true;
+                var platforms = MetadataIds.ChoosePlatforms(data.Platforms, MetadataIds.HintFor(game.PluginId, game.GameActions, database));
+                if (platforms.Count > 0)
+                {
+                    game.PlatformIds = database.Platforms.Add(platforms).Select(a => a.Id).Distinct().ToList();
+                    changed = true;
+                }
             }
 
-            if (IsFieldEnabled("Region") && !game.RegionIds.HasItems() && data.Regions.Count > 0)
+            // A source's regions are every region the game was released in; only a single one says which copy this is.
+            if (IsFieldEnabled("Region") && !game.RegionIds.HasItems() && data.Regions.Count == 1)
             {
                 game.RegionIds = database.Regions.Add(data.Regions).Select(a => a.Id).Distinct().ToList();
                 changed = true;

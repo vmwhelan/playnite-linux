@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Playnite.UI.ViewModels"
+             xmlns:sdk="using:Playnite.SDK.Models"
+             x:Class="Playnite.UI.Views.ScanConfigEditor"
+             x:DataType="vm:ScanConfigItem">
+  <!-- Upstream's scan configuration form (Configure Emulators › Auto-scan configurations › General, and Emulated Game setup). -->
+  <StackPanel Spacing="10">
+    <Grid ColumnDefinitions="190,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+      <TextBlock Classes="field" Text="Name" />
+      <TextBox Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" PlaceholderText="Needed to save the configuration" />
+      <TextBlock Grid.Row="1" Classes="field" Text="Scan folder" />
+      <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Directory}" PlaceholderText="Folder with ROMs or disc images" />
+      <Button Grid.Row="1" Grid.Column="2" Classes="small" Click="OnBrowseFolder" ToolTip.Tip="Browse"><TextBlock Classes="ico" Text="&#xef36;" /></Button>
+      <TextBlock Grid.Row="2" Classes="field" Text="Scan with emulator" />
+      <Grid Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
+        <ComboBox ItemsSource="{Binding Emulators}" SelectedItem="{Binding SelectedEmulator}" HorizontalAlignment="Stretch" PlaceholderText="Emulator">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:EmulatorItem"><TextBlock Text="{Binding Name}" /></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Grid.Column="1" Text="Profile" VerticalAlignment="Center" />
+        <ComboBox Grid.Column="2" ItemsSource="{Binding SelectedEmulator.Profiles}" SelectedItem="{Binding SelectedProfile}" HorizontalAlignment="Stretch"
+                  PlaceholderText="Profile">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ProfileItem"><TextBlock Text="{Binding Name}" /></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </Grid>
+      <TextBlock Grid.Row="3" Classes="field" Text="Override platform" />
+      <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" ItemsSource="{Binding OverridePlatforms}" SelectedItem="{Binding OverridePlatform}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="sdk:Platform"><TextBlock Text="{Binding Name}" /></DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBlock Grid.Row="4" Classes="field" Text="Play action settings" />
+      <ComboBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch"
+                ItemsSource="{x:Static vm:ScanConfigItem.PlayActionChoices}" SelectedItem="{Binding PlayAction}" />
+    </Grid>
+    <CheckBox Content="Include in bulk scan (Update Game Library)" IsChecked="{Binding InGlobalUpdate}" IsVisible="{Binding !ShowSave}" />
+    <CheckBox Content="Import using relative paths" IsChecked="{Binding ImportWithRelativePaths}"
+              ToolTip.Tip="Store ROM paths relative to the emulator's installation folder when they're inside it" />
+    <CheckBox Content="Scan subfolders" IsChecked="{Binding ScanSubfolders}" />
+    <CheckBox Content="Scan inside archives" IsChecked="{Binding ScanInsideArchives}"
+              ToolTip.Tip="Look inside .zip and .7z files for supported file types (the archive itself is still what's started)" />
+    <CheckBox Content="Merge related files" IsChecked="{Binding MergeRelatedFiles}"
+              ToolTip.Tip="One game for multi-disc sets and .cue/.bin pairs" />
+    <CheckBox Content="Save as scan configuration (Configure Emulators › Auto-scan configurations)" IsChecked="{Binding Save}" IsVisible="{Binding ShowSave}" />
+  </StackPanel>
+</UserControl>

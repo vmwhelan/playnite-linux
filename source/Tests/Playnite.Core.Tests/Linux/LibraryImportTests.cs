@@ -251,6 +251,7 @@ namespace Playnite.Tests.Linux
                 Assert.IsFalse(owned.IsInstalled);
                 Assert.AreEqual("Owned Game", owned.Name);
                 Assert.AreEqual(120UL * 60, owned.Playtime);
+                Assert.AreEqual("pc_windows", ((MetadataSpecProperty)owned.Platforms.Single()).Id, "owned games are PC games, as upstream");
                 Assert.AreEqual(DateTimeOffset.FromUnixTimeSeconds(1700000000).LocalDateTime, owned.LastActivity);
                 Assert.IsNull(all.Single(a => a.GameId == "600").LastActivity);
                 CollectionAssert.IsEmpty(steam.ScanWarnings);
@@ -282,7 +283,7 @@ namespace Playnite.Tests.Linux
 
                 var owned = db.Games.Single(a => a.GameId == "500");
                 Assert.IsFalse(owned.IsInstalled);
-                CollectionAssert.IsEmpty(owned.PlatformIds ?? new System.Collections.Generic.List<Guid>());
+                Assert.AreEqual("PC (Windows)", db.Platforms[owned.PlatformIds.Single()].Name, "owned games are PC games, as upstream");
                 Assert.IsTrue(importer.CanInstall(owned));
                 Assert.IsFalse(importer.CanUninstall(owned));
                 Assert.IsNull(importer.GetPlayController(owned));
@@ -305,7 +306,7 @@ namespace Playnite.Tests.Linux
                 owned = db.Games[owned.Id];
                 Assert.IsTrue(owned.IsInstalled);
                 Assert.AreEqual(Path.Combine(main, "common", "OwnedGame"), owned.InstallDirectory);
-                Assert.AreEqual("PC (Windows)", db.Platforms[owned.PlatformIds.Single()].Name, "platform filled in once installed");
+                Assert.AreEqual("PC (Windows)", db.Platforms[owned.PlatformIds.Single()].Name, "still one platform once installed");
                 Assert.IsNotNull(importer.GetPlayController(owned));
 
                 // Uninstalled in Steam again: back to not installed, still in the library.
