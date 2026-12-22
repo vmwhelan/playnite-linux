@@ -144,6 +144,9 @@ namespace Playnite.Linux
             }
         }
 
+        /// <summary>The desktop window opens maximized (it remembers whether it was left maximized).</summary>
+        public bool DesktopWindowMaximized { get; set; } = true;
+
         private bool useSystemTitleBar;
         /// <summary>
         /// Use the desktop's own title bar instead of Playnite's (window buttons in the top panel,

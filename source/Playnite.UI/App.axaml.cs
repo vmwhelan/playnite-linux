@@ -439,7 +439,7 @@ namespace Playnite.UI
             {
                 if (currentWindow.WindowState == WindowState.Minimized)
                 {
-                    currentWindow.WindowState = WindowState.Normal;
+                    currentWindow.WindowState = RestoredState(currentWindow);
                 }
 
                 currentWindow.Show();
@@ -525,6 +525,11 @@ namespace Playnite.UI
         private readonly List<System.Runtime.InteropServices.PosixSignalRegistration> stopSignals = new();
 
         private Playnite.UI.Services.AddonHost addons;
+
+        /// <summary>The state a minimized window comes back to: fullscreen, or the desktop window as it was left.</summary>
+        private WindowState RestoredState(Window window) =>
+            window is FullscreenWindow ? WindowState.FullScreen
+            : session?.AppSettings.Linux.DesktopWindowMaximized == true ? WindowState.Maximized : WindowState.Normal;
 
         /// <summary>Loads the add-ons (before the first library update, so theirs are part of it) and passes them Playnite's events.</summary>
         private void StartAddons()
@@ -699,7 +704,22 @@ namespace Playnite.UI
         public void SwitchToDesktop()
         {
             session.SwitchMode(ApplicationMode.Desktop);
-            ReplaceWindow(new DesktopWindow { DataContext = new DesktopViewModel(library, this, session.AppSettings) { Addons = addons } });
+            var window = new DesktopWindow { DataContext = new DesktopViewModel(library, this, session.AppSettings) { Addons = addons } };
+            var linux = session.AppSettings.Linux;
+            if (linux.DesktopWindowMaximized)
+            {
+                window.WindowState = WindowState.Maximized;
+            }
+
+            // Remembered for the next start: maximized or not (minimizing doesn't count).
+            window.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == Window.WindowStateProperty && window.WindowState is WindowState.Maximized or WindowState.Normal)
+                {
+                    linux.DesktopWindowMaximized = window.WindowState == WindowState.Maximized;
+                }
+            };
+            ReplaceWindow(window);
         }
 
         public void SwitchToFullscreen()
@@ -772,7 +792,7 @@ namespace Playnite.UI
 
             if (currentWindow.WindowState == WindowState.Minimized)
             {
-                currentWindow.WindowState = currentWindow is FullscreenWindow ? WindowState.FullScreen : WindowState.Normal;
+                currentWindow.WindowState = RestoredState(currentWindow);
             }
 
             currentWindow.Show();
