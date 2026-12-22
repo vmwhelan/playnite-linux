@@ -282,6 +282,11 @@ dismiss it (×, or Dismiss all); a newer error from the same library replaces
 the older one, and a clean update clears it. Clicking a game's notification
 selects that game. Each notification is also written to the log.
 
+In fullscreen mode the bell and count sit next to the clock, and the main menu
+starts with *Notifications (N)* while there are any. In that panel A runs a
+notification (a game's selects the game), X dismisses it, Y dismisses all and
+B goes back.
+
 ## Tray icon
 
 Playnite puts an icon in the system tray (Settings › General › *Show the tray

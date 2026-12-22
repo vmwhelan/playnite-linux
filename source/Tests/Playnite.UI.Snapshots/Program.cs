@@ -2130,6 +2130,43 @@ namespace Playnite.UI.Snapshots
         Check(library.Games.Count == genreOption.Count && library.Games.All(g => g.Game.GenreIds.Contains(genreOption.Id)), "a details link filters by its value");
         library.Filters.Clear();
 
+        // Notifications: the bell shows how many, the main menu starts with them, A runs one, X / Y dismiss.
+        {
+            var notes = library.Notifications;
+            notes.RemoveAll();
+            Pump(50);
+            var bell = window.FindControl<Avalonia.Controls.StackPanel>("NotificationsBell");
+            Check(!bell.IsVisible, "no bell without notifications");
+            model.HandleInput(SDK.Events.ControllerInput.Back);
+            Check(model.IsMenuOpen && !model.ListMenuItems[0].Title.StartsWith("Notifications"), "no notifications entry when there are none");
+            model.HandleInput(SDK.Events.ControllerInput.B);
+
+            var revealed = false;
+            notes.Add("fs-a", "Lantern Quest failed to start: the program wasn't found.", SDK.NotificationType.Error, () => revealed = true);
+            notes.Add("fs-b", "Library update finished with 2 warnings.", SDK.NotificationType.Info);
+            notes.Add("fs-c", "Steam: the Web API key was refused.", SDK.NotificationType.Error);
+            Pump(100);
+            Check(bell.IsVisible, "the bell shows when there are notifications");
+            model.HandleInput(SDK.Events.ControllerInput.Back);
+            Check(model.ListMenuItems[0].Title == "Notifications (3)", $"the main menu starts with them ({model.ListMenuItems[0].Title})");
+            model.HandleInput(SDK.Events.ControllerInput.A);
+            Check(model.IsNotificationsOpen && model.SelectedNotification?.Id == "fs-c", "A opens the panel, newest first");
+            Pump(100);
+            Snapshot(window, Path.Combine(outDir, "fullscreen-notifications.png"));
+            model.HandleInput(SDK.Events.ControllerInput.X);
+            Check(notes.Count == 2 && model.SelectedNotification?.Id == "fs-b", "X dismisses one, the next is selected");
+            model.HandleInput(SDK.Events.ControllerInput.DPadDown);
+            model.HandleInput(SDK.Events.ControllerInput.A);
+            Check(revealed && model.IsGridActive && notes.Count == 1, "A runs its action, dismisses it and goes back to the games");
+            model.OpenNotifications();
+            model.HandleInput(SDK.Events.ControllerInput.Y);
+            Check(notes.Count == 0 && model.SelectedNotification == null, "Y dismisses all");
+            model.HandleInput(SDK.Events.ControllerInput.A);
+            Check(model.IsNotificationsOpen, "A with nothing left does nothing");
+            model.HandleInput(SDK.Events.ControllerInput.B);
+            Check(model.IsGridActive, "B closes the panel");
+        }
+
         if (ok)
         {
             Console.WriteLine("Fullscreen navigation: OK");

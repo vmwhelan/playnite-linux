@@ -42,7 +42,8 @@ namespace Playnite.UI.ViewModels
         MainMenu,
         Filters,
         Search,
-        Settings
+        Settings,
+        Notifications
     }
 
     /// <summary>
@@ -89,7 +90,8 @@ namespace Playnite.UI.ViewModels
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsDetailsOpen), nameof(IsGameMenuOpen), nameof(IsMenuOpen), nameof(IsFiltersOpen),
-            nameof(IsSearchOpen), nameof(IsSettingsOpen), nameof(IsListMenuOpen), nameof(ListMenuTitle), nameof(IsGridActive))]
+            nameof(IsSearchOpen), nameof(IsSettingsOpen), nameof(IsListMenuOpen), nameof(ListMenuTitle), nameof(IsGridActive),
+            nameof(IsNotificationsOpen))]
         private FullscreenOverlay overlay;
 
         [ObservableProperty]
@@ -152,6 +154,14 @@ namespace Playnite.UI.ViewModels
         public bool IsSettingsOpen => Overlay == FullscreenOverlay.Settings;
         public bool IsListMenuOpen => IsGameMenuOpen || IsMenuOpen;
         public bool IsChoiceListOpen => IsSettingsOpen;
+
+        /// <summary>Upstream's notifications panel: the problems listed under the bell, until dismissed.</summary>
+        public bool IsNotificationsOpen => Overlay == FullscreenOverlay.Notifications;
+        public Playnite.UI.Services.NotificationsService Notifications => Library.Notifications;
+        public string NotificationsHint => $"{ConfirmGlyph}  Open      X  Dismiss      Y  Dismiss all      {BackGlyph}  Back";
+
+        [ObservableProperty]
+        private Playnite.SDK.NotificationMessage selectedNotification;
         public bool IsGridActive => Overlay == FullscreenOverlay.None;
         public string ListMenuTitle => IsGameMenuOpen ? ListMenuHeader ?? Library.SelectedGame?.Name : "Menu";
         public string ChoiceListTitle => "Settings";
@@ -418,10 +428,68 @@ namespace Playnite.UI.ViewModels
 
         public void OpenMainMenu()
         {
-            ListMenuItems = MenuItems;
-            SelectedMenuItem = MenuItems[0];
+            // With notifications waiting, the menu starts with them (the bell in the header shows how many).
+            var count = Notifications.Count;
+            ListMenuItems = count == 0
+                ? MenuItems
+                : new[] { new FullscreenMenuItem($"Notifications ({count})", new RelayCommand(OpenNotifications)) }.Concat(MenuItems).ToList();
+            SelectedMenuItem = ListMenuItems[0];
             IsMenuPopup = false;
             Overlay = FullscreenOverlay.MainMenu;
+        }
+
+        public void OpenNotifications()
+        {
+            SelectedNotification = Notifications.Messages.FirstOrDefault();
+            Overlay = FullscreenOverlay.Notifications;
+        }
+
+        private bool HandleNotifications(ControllerInput input)
+        {
+            var messages = Notifications.Messages;
+            var index = SelectedNotification == null ? -1 : messages.IndexOf(SelectedNotification);
+            void SelectNear(int at)
+            {
+                SelectedNotification = messages.Count == 0 ? null : messages[Math.Clamp(at, 0, messages.Count - 1)];
+            }
+
+            switch (input)
+            {
+                case ControllerInput.DPadUp:
+                    SelectNear(index - 1);
+                    return true;
+                case ControllerInput.DPadDown:
+                    SelectNear(index < 0 ? 0 : index + 1);
+                    return true;
+                case ControllerInput.A:
+                    if (SelectedNotification is Playnite.SDK.NotificationMessage open)
+                    {
+                        // Its action (e.g. showing the game) happens on the grid; the message is dismissed, as upstream.
+                        CloseOverlay();
+                        open.ActivateCommand.Execute(null);
+                    }
+
+                    return true;
+                case ControllerInput.X:
+                    if (SelectedNotification is Playnite.SDK.NotificationMessage dismiss)
+                    {
+                        dismiss.CloseCommand.Execute(null);
+                        SelectNear(index);
+                    }
+
+                    return true;
+                case ControllerInput.Y:
+                    Notifications.RemoveAll();
+                    SelectedNotification = null;
+                    return true;
+                case ControllerInput.B:
+                case ControllerInput.Back:
+                case ControllerInput.Guide:
+                    CloseOverlay();
+                    return true;
+            }
+
+            return true;
         }
 
         /// <summary>Where B goes back to from the game menu (the grid or the details screen).</summary>
@@ -599,6 +667,8 @@ namespace Playnite.UI.ViewModels
                     return HandleSearch(input);
                 case FullscreenOverlay.Details:
                     return HandleDetails(input);
+                case FullscreenOverlay.Notifications:
+                    return HandleNotifications(input);
             }
 
             if (IsFilterPanelOpen)

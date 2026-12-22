@@ -94,6 +94,9 @@ namespace Playnite.UI.Views
                 case nameof(FullscreenViewModel.SelectedSetting) when model.SelectedSetting != null:
                     SettingsList.ScrollIntoView(model.SelectedSetting);
                     break;
+                case nameof(FullscreenViewModel.SelectedNotification) when model.SelectedNotification != null:
+                    NotificationsList.ScrollIntoView(model.SelectedNotification);
+                    break;
                 case nameof(FullscreenViewModel.SelectedFilterItem) when model.SelectedFilterItem != null:
                     FilterList.ScrollIntoView(model.SelectedFilterItem);
                     break;

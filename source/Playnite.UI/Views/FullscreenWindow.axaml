@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Playnite.UI.ViewModels"
         xmlns:views="using:Playnite.UI.Views"
+        xmlns:sdk="using:Playnite.SDK"
         x:Class="Playnite.UI.Views.FullscreenWindow"
         x:DataType="vm:FullscreenViewModel"
         Title="Playnite Fullscreen"
@@ -88,6 +89,12 @@
       <Border Grid.Row="0" Background="#B3142050">
         <DockPanel Margin="72,0,72,0">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="28" VerticalAlignment="Center">
+            <!-- Notifications waiting (upstream's bell); the main menu opens them -->
+            <StackPanel x:Name="NotificationsBell" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                        IsVisible="{Binding Notifications.HasMessages}">
+              <TextBlock Classes="icon" Text="&#xeea3;" FontSize="26" Foreground="#F7931E" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Notifications.Count}" FontSize="24" VerticalAlignment="Center" />
+            </StackPanel>
             <TextBlock Classes="dim" IsVisible="{Binding ShowBattery}" VerticalAlignment="Center">
               <Run Text="{Binding Power.PercentCharge}" /><Run Text="%" />
             </TextBlock>
@@ -437,6 +444,30 @@
           </StackPanel>
         </Border>
       </Panel>
+    </Border>
+
+    <!-- Notifications (upstream's notifications panel): A runs a message's action, X dismisses it -->
+    <Border Background="#AA000000" IsVisible="{Binding IsNotificationsOpen}">
+      <Border Classes="panel" Width="620" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,48,48,48">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="Notifications" FontSize="30" FontWeight="Bold" Margin="12,4,12,20" />
+          <TextBlock DockPanel.Dock="Bottom" FontSize="18" Classes="dim" Margin="12,12,12,0" Text="{Binding NotificationsHint}" TextWrapping="Wrap" />
+          <TextBlock DockPanel.Dock="Top" Text="Nothing to report." Classes="dim" Margin="12,0" IsVisible="{Binding !Notifications.HasMessages}" />
+          <ListBox x:Name="NotificationsList" Classes="menu" ItemsSource="{Binding Notifications.Messages}" SelectedItem="{Binding SelectedNotification}"
+                   Background="Transparent" Focusable="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="sdk:NotificationMessage">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Classes="icon" FontSize="24" Margin="0,3,16,0" VerticalAlignment="Top"
+                             Text="{Binding Type, Converter={x:Static views:NotificationIcon.Glyph}}"
+                             Foreground="{Binding Type, Converter={x:Static views:NotificationIcon.Brush}}" />
+                  <TextBlock Text="{Binding Text}" FontSize="21" TextWrapping="Wrap" />
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
     </Border>
 
     <!-- Settings: up/down picks a row, left/right changes it -->
