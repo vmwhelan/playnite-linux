@@ -85,7 +85,7 @@ namespace Playnite.UI.ViewModels
             var installed = linux.Where(a => a.IsInstalled).Select(a => a.Id).Distinct().Count();
             StatusText = installed == 0
                 ? "No emulators found on this computer yet."
-                : $"{installed} emulator{(installed == 1 ? " is" : "s are")} installed. Install more, then "Import installed emulators…" adds them.";
+                : $"{installed} emulator{(installed == 1 ? " is" : "s are")} installed. Install more, then Import installed emulators… adds them.";
             Refresh();
         }
 
