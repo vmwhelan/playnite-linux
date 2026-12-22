@@ -16,8 +16,7 @@ namespace Playnite.UI.Views
         public AboutWindow()
         {
             InitializeComponent();
-            var commit = AppInfo.Commit;
-            VersionText.Text = commit == null ? "Development build" : $"Development build {commit}";
+            VersionText.Text = AppInfo.Describe();
             Contributors.Text = string.Join(", ", ReadContributors());
         }
 

@@ -92,6 +92,25 @@ namespace Playnite.Linux
             }
         }
 
+        /// <summary>The release version (linux/package.sh sets it), or null for a development build.</summary>
+        public static string Version
+        {
+            get
+            {
+                var version = typeof(AppInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+                var plus = version?.IndexOf('+') ?? -1;
+                var number = plus < 0 ? version : version.Substring(0, plus);
+                return number.IsNullOrEmpty() || number == "1.0.0" ? null : number;
+            }
+        }
+
+        /// <summary>"Version 0.1.0 (commit)" or "Development build (commit)".</summary>
+        public static string Describe()
+        {
+            var name = Version == null ? "Development build" : $"Version {Version}";
+            return Commit == null ? name : $"{name} ({Commit})";
+        }
+
         public const string RepositoryUrl = "https://github.com/vmwhelan/playnite-linux";
         public const string GuideUrl = RepositoryUrl + "/blob/linux/linux/README.md";
         public const string UpstreamUrl = "https://github.com/JosefNemec/Playnite";

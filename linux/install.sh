@@ -4,6 +4,9 @@
 #   linux/install.sh              build and install (run it again to update)
 #   linux/install.sh --uninstall  remove the program (your library is kept)
 #
+# In a release download (linux/package.sh), the program is already built (app/) and this
+# script installs it as it is: no .NET SDK needed.
+#
 # What it puts where:
 #   ~/.local/opt/playnite/                       the program (self-contained: .NET comes with it)
 #   ~/.local/bin/playnite                        command-line launcher (link)
@@ -14,7 +17,17 @@
 # development build (start at login, game shortcuts on the desktop, the Sunshine app) are
 # pointed at the installed copy; the originals are kept in ~/.local/share/playnite-install-backup.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+HERE="$(cd "$(dirname "$0")" && pwd)"
+if [ -x "$HERE/app/Playnite.UI" ]; then
+    PREBUILT="$HERE/app"
+    LOGO="$HERE/playnite.png"
+    UPDATE_HINT="Download a newer release and run its install.sh to update; ./install.sh --uninstall to remove."
+else
+    PREBUILT=""
+    cd "$HERE/.."
+    LOGO="source/Playnite.UI/Assets/Images/applogo.png"
+    UPDATE_HINT="Run linux/install.sh again to update; linux/install.sh --uninstall to remove."
+fi
 
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -47,6 +60,13 @@ elif [ $# -gt 0 ]; then
     exit 2
 fi
 
+STAGE="$DEST.new"
+rm -rf "$STAGE"
+if [ -n "$PREBUILT" ]; then
+    echo "Installing Playnite..."
+    mkdir -p "$(dirname "$DEST")"
+    cp -a "$PREBUILT" "$STAGE"
+else
 # Prefer a system dotnet; fall back to a per-user install in ~/.dotnet (as dev.sh).
 if ! command -v dotnet >/dev/null && [ -x "$HOME/.dotnet/dotnet" ]; then
     export DOTNET_ROOT="$HOME/.dotnet"
@@ -65,11 +85,10 @@ case "$(uname -m)" in
 esac
 
 echo "Building Playnite (release, $RID)..."
-STAGE="$DEST.new"
-rm -rf "$STAGE"
 # Upstream's code has warnings that a release build would otherwise treat as errors.
 dotnet publish source/Playnite.UI -c Release -r "$RID" --self-contained \
     -p:TreatWarningsAsErrors=false -o "$STAGE" -v q -nologo | grep -v -e ': warning ' || true
+fi
 [ -x "$STAGE/Playnite.UI" ] || { echo "Build failed." >&2; exit 1; }
 
 # Swap in the new build. A Playnite that is running keeps working from the old files until it quits.
@@ -80,7 +99,7 @@ rm -rf "$DEST.old"
 
 mkdir -p "$(dirname "$LINK")" "$(dirname "$ENTRY")" "$(dirname "$ICON")"
 ln -sfn "$BIN" "$LINK"
-cp source/Playnite.UI/Assets/Images/applogo.png "$ICON"
+cp "$LOGO" "$ICON"
 
 cat > "$ENTRY" <<EOF
 [Desktop Entry]
@@ -140,4 +159,4 @@ fi
 echo
 echo "Installed. Find Playnite in the start menu (right-click it to pin it to the taskbar),"
 echo "or run 'playnite' (--fullscreen, --desktop)."
-echo "Run linux/install.sh again to update; linux/install.sh --uninstall to remove."
+echo "$UPDATE_HINT"

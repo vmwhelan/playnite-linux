@@ -445,6 +445,22 @@ what Playnite provides.
 
 ## Install
 
+**From a release** (x86-64, no .NET needed): download
+`playnite-linux-<version>-x64.tar.gz` from the
+[releases page](https://github.com/vmwhelan/playnite-linux/releases), then
+
+```sh
+tar xzf playnite-linux-*-x64.tar.gz
+cd playnite-linux-*/
+./install.sh                  # ./install.sh --uninstall removes it
+```
+
+Install SDL2 for controllers, umu-launcher or Wine for Windows games, and
+WebKitGTK 4.1 (`webkit2gtk-4.1`) for add-ons that use web views. To update,
+run a newer release's `install.sh`.
+
+**From source:**
+
 ```sh
 linux/install.sh              # build and install; run it again to update
 linux/install.sh --uninstall  # remove the program (the library is kept)
@@ -459,6 +475,11 @@ library in `~/.local/share/playnite` isn't touched. Start-at-login, game
 shortcuts on the desktop and a Sunshine app that started the development build
 are switched to the installed copy (restart Sunshine to pick that up); the
 originals are kept in `~/.local/share/playnite-install-backup`.
+
+`linux/package.sh 0.1.0` makes a release download
+(`artifacts/playnite-linux-0.1.0-x64.tar.gz`, with its `.sha256`): the
+self-contained app, `install.sh`, the icon, this README and the license. The
+version shows in Help › About.
 
 ## Build and run
 

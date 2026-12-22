@@ -75,7 +75,7 @@ namespace Playnite.UI.Services
             // A fresh install (settings brought over from Windows Playnite have this set): the first-time setup
             // runs before anything is imported.
             session.IsFirstRun = !settings.FirstTimeWizardComplete;
-            logger.Info($"Playnite {Updater.CurrentVersion} (Linux), data {PlaynitePaths.ConfigRootPath}, library {GameDatabase.GetFullDbPath(settings.DatabasePath)}");
+            logger.Info($"Playnite for Linux {Playnite.Linux.AppInfo.Describe()}, data {PlaynitePaths.ConfigRootPath}, library {GameDatabase.GetFullDbPath(settings.DatabasePath)}");
             session.Database = new GameDatabase(settings.DatabasePath);
             session.Database.OpenDatabase();
             // Game.Platforms, .Source, .Genres... resolve their ids through this.
