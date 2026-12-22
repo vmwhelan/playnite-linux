@@ -84,7 +84,19 @@ namespace Playnite.Linux
             }
         }
 
-        private List<string> metadataSourceOrder = new List<string> { "steam", "igdb", "launchbox" };
+        private string steamGridDbApiKey;
+        /// <summary>SteamGridDB API key, for artwork. Never logged.</summary>
+        public string SteamGridDbApiKey
+        {
+            get => steamGridDbApiKey;
+            set
+            {
+                steamGridDbApiKey = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private List<string> metadataSourceOrder = new List<string> { "steam", "igdb", "launchbox", "steamgriddb" };
         /// <summary>Metadata sources by id, highest priority first.</summary>
         public List<string> MetadataSourceOrder
         {

@@ -91,6 +91,14 @@ namespace Playnite.UI.Views
             }
         }
 
+        private async void OnTestSteamGridDb(object sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is SettingsViewModel model)
+            {
+                await model.TestSteamGridDb();
+            }
+        }
+
         private async void OnTestIgdb(object sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             if (DataContext is SettingsViewModel model)

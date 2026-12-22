@@ -103,6 +103,18 @@
             <TextBlock Classes="dim" VerticalAlignment="Center" Text="{Binding IgdbStatus}" TextWrapping="Wrap" />
           </StackPanel>
 
+          <TextBlock Classes="pageheader" Text="SteamGridDB" />
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Community-made covers, backgrounds and icons, the only source with icons. Needs a free API key: sign in at steamgriddb.com (with Steam), open Preferences › API and generate a key. Adult, humor and flashing-image artwork is left out." />
+          <Grid ColumnDefinitions="110,*">
+            <TextBlock Text="API key" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding SteamGridDbApiKey}" PasswordChar="•" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Content="Test" Click="OnTestSteamGridDb" />
+            <TextBlock Classes="dim" VerticalAlignment="Center" Text="{Binding SteamGridDbStatus}" TextWrapping="Wrap" />
+          </StackPanel>
+
           <TextBlock Classes="pageheader" Text="LaunchBox" />
           <TextBlock Classes="dim" TextWrapping="Wrap"
                      Text="The LaunchBox Games Database is downloaded once and searched on this computer, so lookups need no network; only artwork is downloaded per game. Good for emulated games." />

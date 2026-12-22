@@ -259,7 +259,7 @@ namespace Playnite.UI.ViewModels
 
         public string LastBackupText => settings.LastAutoBackup == default ? "No scheduled backup yet." : $"Last scheduled backup: {settings.LastAutoBackup:g}";
 
-        /// <summary>Metadata fields some source can fill (Steam Store, IGDB, LaunchBox); the rest have no source yet.</summary>
+        /// <summary>Metadata fields some source can fill (Steam Store, IGDB, LaunchBox, SteamGridDB); the rest have no source yet.</summary>
         public static readonly IReadOnlyDictionary<string, string> FieldSources = new Dictionary<string, string>
         {
             ["Description"] = "Steam Store, IGDB, LaunchBox",
@@ -269,8 +269,9 @@ namespace Playnite.UI.ViewModels
             ["Feature"] = "Steam Store, IGDB, LaunchBox",
             ["ReleaseDate"] = "Steam Store, IGDB, LaunchBox",
             ["Links"] = "Steam Store, IGDB, LaunchBox",
-            ["CoverImage"] = "Steam Store, IGDB, LaunchBox",
-            ["BackgroundImage"] = "Steam Store, IGDB, LaunchBox",
+            ["CoverImage"] = "Steam Store, IGDB, LaunchBox, SteamGridDB",
+            ["BackgroundImage"] = "Steam Store, IGDB, LaunchBox, SteamGridDB",
+            ["Icon"] = "SteamGridDB (Steam games also get theirs at import)",
             ["CriticScore"] = "Steam Store, IGDB",
             ["CommunityScore"] = "IGDB, LaunchBox",
             ["Tag"] = "IGDB (themes)",
@@ -285,7 +286,6 @@ namespace Playnite.UI.ViewModels
         /// <summary>Why a field has no source, where that's known.</summary>
         public static readonly IReadOnlyDictionary<string, string> FieldsWithoutSource = new Dictionary<string, string>
         {
-            ["Icon"] = "No metadata source has icons; Steam games get theirs at import",
         };
 
         /// <summary>Set by the app: the metadata sources the Metadata page orders and sets up.</summary>
@@ -339,6 +339,7 @@ namespace Playnite.UI.ViewModels
             SteamStoreMetadata => "No account needed. Best for games sold on Steam.",
             IgdbMetadata igdb => igdb.IsReady ? "Set up." : "Needs a Twitch developer client id and secret (below).",
             LaunchBoxMetadata box => box.IsReady ? $"Database downloaded {box.DatabaseDate:d}." : "Needs its database downloaded (below).",
+            SteamGridDbMetadata grid => grid.IsReady ? "Set up. Covers, backgrounds and icons only." : "Needs a free API key (below). Covers, backgrounds and icons only.",
             _ => null
         };
 
@@ -381,6 +382,33 @@ namespace Playnite.UI.ViewModels
 
         [ObservableProperty]
         private string igdbStatus;
+
+        public string SteamGridDbApiKey
+        {
+            get => settings.Linux.SteamGridDbApiKey;
+            set
+            {
+                settings.Linux.SteamGridDbApiKey = value.IsNullOrWhiteSpace() ? null : value.Trim();
+                OnPropertyChanged();
+                RefreshSourceRows();
+            }
+        }
+
+        [ObservableProperty]
+        private string steamGridDbStatus;
+
+        public async System.Threading.Tasks.Task TestSteamGridDb()
+        {
+            if (sources == null || !sources.SteamGridDb.IsReady)
+            {
+                SteamGridDbStatus = "Enter an API key first.";
+                return;
+            }
+
+            SteamGridDbStatus = "Checking…";
+            var error = await System.Threading.Tasks.Task.Run(sources.SteamGridDb.TestConnection);
+            SteamGridDbStatus = error == null ? "Works." : "Didn't work: " + error;
+        }
 
         public async System.Threading.Tasks.Task TestIgdb()
         {

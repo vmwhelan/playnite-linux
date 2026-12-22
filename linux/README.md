@@ -73,7 +73,9 @@ Early. What works today:
   features, tags, completion; Library is the library that imported a game,
   with games added in Playnite under *Emulated* or *Added manually*, and
   Source is its store; counts leave out hidden games unless *Hidden* is on),
-  search and sort, middle-button drag to scroll the lists, grouping (by library, source,
+  search and sort, middle-button autoscroll in the lists (hold the middle
+  button and move the pointer up or down: the list scrolls that way, faster
+  further out, until you let go), grouping (by library, source,
   platform, genre, year, last played, time played, score, install drive and
   more, with collapsible groups; right-click a group header to pin it to the
   top of that grouping, e.g. PC (Windows) and PC (Linux) first), an explorer panel to browse by one field, and
@@ -195,6 +197,10 @@ Early. What works today:
   - **IGDB** (upstream's default source): needs a free Twitch developer
     client id and secret. Steam games are matched through IGDB's Steam ids,
     others by exact or alternative name.
+  - **SteamGridDB** (free API key, Settings › Metadata): community-made
+    covers, backgrounds and icons, the only source with icons. Steam games are
+    matched by app id, others by exact name and year; adult, humor and
+    flashing-image artwork is left out.
   - **LaunchBox Games Database** (no account): the whole database is downloaded
     once (Settings › Metadata) and searched locally; only artwork is fetched per
     game. Matches by name and platform, so it suits emulated games.
@@ -230,7 +236,7 @@ Early. What works today:
 - **Tracking**: play time and last played, including games running under
   Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
 
-Not yet: more metadata sources (SteamGridDB, PCGamingWiki, HowLongToBeat), Bottles, themes,
+Not yet: more metadata sources (PCGamingWiki, HowLongToBeat), Bottles, themes,
 the addon browser.
 
 ## Search window

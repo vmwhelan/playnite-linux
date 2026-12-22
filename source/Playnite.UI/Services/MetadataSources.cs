@@ -16,6 +16,7 @@ namespace Playnite.UI.Services
         public SteamStoreMetadata Steam { get; }
         public IgdbMetadata Igdb { get; }
         public LaunchBoxMetadata LaunchBox { get; }
+        public SteamGridDbMetadata SteamGridDb { get; }
         public IReadOnlyList<IMetadataSource> All { get; }
 
         public MetadataSources(GameDatabase database, Func<PlayniteSettings> settings, string launchBoxDatabase = null)
@@ -24,7 +25,8 @@ namespace Playnite.UI.Services
             Steam = new SteamStoreMetadata(database);
             Igdb = new IgdbMetadata(() => settings().Linux.IgdbClientId, () => settings().Linux.IgdbClientSecret);
             LaunchBox = new LaunchBoxMetadata(launchBoxDatabase ?? DefaultLaunchBoxPath, database);
-            All = new IMetadataSource[] { Steam, Igdb, LaunchBox };
+            SteamGridDb = new SteamGridDbMetadata(() => settings().Linux.SteamGridDbApiKey);
+            All = new IMetadataSource[] { Steam, Igdb, LaunchBox, SteamGridDb };
         }
 
         public static string DefaultLaunchBoxPath => Path.Combine(PlaynitePaths.DataCachePath, "LaunchBox", "metadata.db");

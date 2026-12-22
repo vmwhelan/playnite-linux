@@ -896,19 +896,43 @@ namespace Playnite.UI.Snapshots
             scroller.Offset = default;
             Pump(50);
             var selected = model.Library.SelectedGame;
-            var origin = list.TranslatePoint(new Point(list.Bounds.Width / 2, list.Bounds.Height - 20), window) ?? default;
+            var maxOffset = scroller.Extent.Height - scroller.Viewport.Height;
+            scroller.Offset = new Vector(0, maxOffset / 2);
+            Pump(50);
+            var origin = list.TranslatePoint(new Point(list.Bounds.Width / 2, list.Bounds.Height / 2), window) ?? default;
             window.MouseDown(origin, MouseButton.Middle, RawInputModifiers.MiddleMouseButton);
-            window.MouseMove(origin - new Point(0, 120), RawInputModifiers.MiddleMouseButton);
+            window.MouseMove(origin - new Point(0, 40), RawInputModifiers.MiddleMouseButton);
+            // The headless pump doesn't run timers: step the autoscroll as its timer would.
+            var autoscroll = MiddleDragScroll.For(list);
+            void Hold(int ms)
+            {
+                for (var t = 0; t < ms; t += 15)
+                {
+                    autoscroll?.Advance(0.015);
+                }
+
+                Pump(20);
+            }
+
+            var before = scroller.Offset.Y;
+            Hold(150);
+            var during = scroller.Offset.Y;
+            Hold(150);
+            var later = scroller.Offset.Y;
+            var ok = Check(maxOffset > 0 && during < before && later < during,
+                $"holding the middle button with the pointer moved up keeps scrolling up ({before:0} → {during:0} → {later:0})");
+            window.MouseMove(origin + new Point(0, 40), RawInputModifiers.MiddleMouseButton);
+            var turn = scroller.Offset.Y;
+            Hold(150);
+            ok &= Check(scroller.Offset.Y > turn, $"moving the pointer below where it was pressed scrolls down ({turn:0} → {scroller.Offset.Y:0})");
+            window.MouseUp(origin + new Point(0, 40), MouseButton.Middle, RawInputModifiers.None);
             Pump(50);
-            var moved = scroller.Offset.Y;
-            window.MouseUp(origin - new Point(0, 120), MouseButton.Middle, RawInputModifiers.None);
-            Pump(50);
-            var ok = Check(scroller.Extent.Height > scroller.Viewport.Height && moved > 0,
-                $"a middle-button drag scrolls the list (offset {moved:0}, extent {scroller.Extent.Height:0}, viewport {scroller.Viewport.Height:0}, list {list.Bounds.Height:0}, window {window.Bounds.Height:0})");
+            var released = scroller.Offset.Y;
+            Hold(150);
+            ok &= Check(scroller.Offset.Y == released && autoscroll?.IsScrolling == false, "releasing the button stops it");
             ok &= Check(model.Library.SelectedGame == selected, "and doesn't change the selection");
-            window.MouseMove(origin, RawInputModifiers.None);
-            Pump(50);
-            ok &= Check(scroller.Offset.Y == moved, "releasing the button stops it");
+            ok &= Check(MiddleDragScroll.Speed(5) == 0 && MiddleDragScroll.Speed(-50) < 0 && MiddleDragScroll.Speed(150) > MiddleDragScroll.Speed(50),
+                "a small wobble doesn't scroll; further away is faster");
             model.ViewType = oldType;
             window.Width = oldWidth;
             window.Height = oldHeight;
@@ -1033,7 +1057,7 @@ namespace Playnite.UI.Snapshots
             var model = desktopModel.CreateMetadataDownload();
             var ok = Check(model.IsSelected && model.GameCount == 2, $"with games selected the window starts on them ({model.GamesChoice}, {model.GameCount})");
             ok &= Check(model.OnlyEmpty, "it only fills empty fields unless asked to replace");
-            ok &= Check(model.Fields.First(a => a.Field == "Icon").IsAvailable == false, "a field no source has is greyed out");
+            ok &= Check(model.Fields.First(a => a.Field == "Icon").IsAvailable, "icons have a source now (SteamGridDB)");
             var window = new DownloadMetadataWindow { DataContext = model, Width = 760, Height = 720 };
             Snapshot(window, Path.Combine(outDir, "download-metadata.png"));
 
