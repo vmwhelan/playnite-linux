@@ -3,6 +3,7 @@
         xmlns:vm="using:Playnite.UI.ViewModels"
         xmlns:views="using:Playnite.UI.Views"
         xmlns:sdkm="using:Playnite.SDK.Models"
+        xmlns:sdk="using:Playnite.SDK"
         x:Class="Playnite.UI.Views.DesktopWindow"
         x:DataType="vm:DesktopViewModel"
         Title="Playnite"
@@ -208,6 +209,54 @@
               </TextBox.InnerLeftContent>
             </TextBox>
             <Button Classes="tool" ToolTip.Tip="Search games and commands (Ctrl+F)" Click="OnFocusSearch"><TextBlock Classes="icon" Text="&#xed12;" /></Button>
+
+            <!-- Notifications, as upstream: the bell shows how many; the panel lists them until dismissed -->
+            <Button Classes="tool" x:Name="NotificationsButton" ToolTip.Tip="Notifications">
+              <Panel>
+                <TextBlock Classes="icon" Text="&#xeea3;" />
+                <Border IsVisible="{Binding Library.Notifications.HasMessages}" Background="{StaticResource PnAccent}" CornerRadius="7"
+                        MinWidth="14" Height="14" Padding="3,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-6,0">
+                  <TextBlock Text="{Binding Library.Notifications.Count}" FontSize="10" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+              </Panel>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                  <DockPanel Width="380" MaxHeight="520">
+                    <DockPanel DockPanel.Dock="Top" Margin="4,0,0,8">
+                      <Button DockPanel.Dock="Right" Content="Dismiss all" Command="{Binding Library.Notifications.DismissAllCommand}"
+                              IsVisible="{Binding Library.Notifications.HasMessages}" />
+                      <TextBlock Text="Notifications" FontSize="16" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Nothing to report." Classes="dim" Margin="4,8"
+                               IsVisible="{Binding !Library.Notifications.HasMessages}" />
+                    <ScrollViewer>
+                      <ItemsControl ItemsSource="{Binding Library.Notifications.Messages}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="sdk:NotificationMessage">
+                            <Border Background="{StaticResource PnPanelRaised}" CornerRadius="4" Margin="0,0,0,6">
+                              <DockPanel>
+                                <Button DockPanel.Dock="Right" Classes="tool" VerticalAlignment="Top" ToolTip.Tip="Dismiss" Command="{Binding CloseCommand}">
+                                  <TextBlock Classes="icon" Text="&#xeee4;" FontSize="11" />
+                                </Button>
+                                <Button Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        Command="{Binding ActivateCommand}" Padding="10,8">
+                                  <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Classes="icon" Margin="0,1,10,0" VerticalAlignment="Top"
+                                               Text="{Binding Type, Converter={x:Static views:NotificationIcon.Glyph}}"
+                                               Foreground="{Binding Type, Converter={x:Static views:NotificationIcon.Brush}}" />
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                  </DockPanel>
+                                </Button>
+                              </DockPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ScrollViewer>
+                  </DockPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
 
             <Button Classes="tool" ToolTip.Tip="Group by">
               <TextBlock Classes="icon" Text="&#xee03;" />

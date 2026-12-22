@@ -173,6 +173,7 @@ namespace Playnite.UI
                     _ = clientShutdown.GameStopped(game, seconds);
                 });
                 ConfigurePlatformHooks();
+                SetUpTray();
 
                 if (session.Mode == ApplicationMode.Fullscreen)
                 {
@@ -473,9 +474,10 @@ namespace Playnite.UI
         private void RestoreAfterGame()
         {
             minimizedForGame = false;
-            if (currentWindow != null && currentWindow.WindowState == WindowState.Minimized)
+            if (currentWindow != null && (currentWindow.WindowState == WindowState.Minimized || !currentWindow.IsVisible))
             {
                 currentWindow.WindowState = currentWindow is FullscreenWindow ? WindowState.FullScreen : stateBeforeGame;
+                currentWindow.Show();
                 currentWindow.Activate();
             }
         }
@@ -508,15 +510,103 @@ namespace Playnite.UI
                     Exit();
                 }
             };
+            window.Closing += (_, e) =>
+            {
+                // Upstream's "close to tray" (desktop mode only), when there's a tray icon to come back from.
+                if (!exiting && currentWindow == window && window is DesktopWindow && tray?.IsShown == true && session.AppSettings.CloseToTray)
+                {
+                    e.Cancel = true;
+                    window.Hide();
+                }
+            };
+            window.PropertyChanged += (_, e) =>
+            {
+                // Upstream's "minimize to tray".
+                if (e.Property == Window.WindowStateProperty && window.WindowState == WindowState.Minimized && currentWindow == window
+                    && window is DesktopWindow && tray?.IsShown == true && session.AppSettings.MinimizeToTray)
+                {
+                    Dispatcher.UIThread.Post(window.Hide);
+                }
+            };
             window.Show();
             // Close the old window first: closing it after activating can hand keyboard focus back to the desktop.
             old?.Close();
             window.Activate();
         }
 
+        private bool exiting;
+        private TrayService tray;
+
         public void Exit()
         {
-            Dispatcher.UIThread.Post(() => lifetime.Shutdown());
+            exiting = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                tray?.Dispose();
+                lifetime.Shutdown();
+            });
+        }
+
+        /// <summary>The tray icon's click and "Open Playnite": bring the window back from the tray or the taskbar.</summary>
+        public void ShowMainWindow()
+        {
+            if (currentWindow == null)
+            {
+                return;
+            }
+
+            if (currentWindow.WindowState == WindowState.Minimized)
+            {
+                currentWindow.WindowState = currentWindow is FullscreenWindow ? WindowState.FullScreen : WindowState.Normal;
+            }
+
+            currentWindow.Show();
+            currentWindow.Activate();
+        }
+
+        private void SetUpTray()
+        {
+            tray = new TrayService(() => session.AppSettings, () => session.Database.Games,
+                show: ShowMainWindow,
+                fullscreen: () =>
+                {
+                    if (session.Mode != ApplicationMode.Fullscreen)
+                    {
+                        SwitchToFullscreen();
+                    }
+
+                    ShowMainWindow();
+                },
+                play: StartGame,
+                exit: Exit);
+            tray.Update();
+
+            // The menu follows the library (recent games, favorites) and the settings.
+            var pending = false;
+            void Rebuild()
+            {
+                if (pending)
+                {
+                    return;
+                }
+
+                pending = true;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    pending = false;
+                    tray.Update();
+                }, DispatcherPriority.Background);
+            }
+
+            session.Database.Games.ItemUpdated += (_, _) => Rebuild();
+            session.Database.Games.ItemCollectionChanged += (_, _) => Rebuild();
+            session.AppSettings.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(PlayniteSettings.EnableTray) or nameof(PlayniteSettings.QuickLaunchItems) or nameof(PlayniteSettings.ShowHiddenInQuickLaunch))
+                {
+                    Rebuild();
+                }
+            };
         }
     }
 }

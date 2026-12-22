@@ -225,6 +225,28 @@ Enter goes to the game (clearing filters that hide it) or runs the command,
 Shift+Enter plays or installs, Ctrl+Enter edits, Esc closes. The box in the top
 bar still filters the library by name.
 
+## Notifications
+
+The bell in the top panel counts problems Playnite ran into, as upstream:
+a library or emulated-folder update that failed for some library, an ES-DE
+sync error, a game that wouldn't start or couldn't be handed to its
+launcher, and metadata downloads that failed. Each stays listed until you
+dismiss it (×, or Dismiss all); a newer error from the same library replaces
+the older one, and a clean update clears it. Clicking a game's notification
+selects that game. Each notification is also written to the log.
+
+## Tray icon
+
+Playnite puts an icon in the system tray (Settings › General › *Show the tray
+icon*). Click it to bring the window back. Its menu plays recently played and
+favorite installed games, and has Open Playnite, Open Fullscreen Mode and Exit.
+As upstream, closing the desktop window keeps Playnite running in the tray
+(turn that off to make closing exit), and *Minimize to the tray* hides a
+minimized window from the taskbar. Both apply only when the icon is showing.
+The icon is a StatusNotifierItem: KDE, Xfce, Cinnamon and most panels show
+it; GNOME needs the AppIndicator extension. Without a tray host Playnite
+behaves as if the icon were off.
+
 ## Backup and restore
 
 Upstream's backups, in the same zip layout (`config.json`, `library/`,

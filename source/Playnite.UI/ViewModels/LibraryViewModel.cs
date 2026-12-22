@@ -197,6 +197,29 @@ namespace Playnite.UI.ViewModels
 
         public bool HasNoVisibleGames => Games.Count == 0;
 
+        /// <summary>Problems listed under the bell in the top panel.</summary>
+        public Playnite.UI.Services.NotificationsService Notifications { get; } = new();
+
+        /// <summary>Lists a library update's errors, replacing the previous update's ("Steam: …" per library).</summary>
+        private void NotifyErrors(string prefix, IEnumerable<string> errors)
+        {
+            Notifications.RemoveWithPrefix(prefix);
+            foreach (var error in errors)
+            {
+                var name = error.Split(':')[0];
+                Notifications.Add(prefix + name, error, Playnite.SDK.NotificationType.Error);
+            }
+        }
+
+        private Action RevealAction(Game game) => () =>
+        {
+            var model = library.Games.FirstOrDefault(a => a.Id == game.Id);
+            if (model != null)
+            {
+                Reveal(model);
+            }
+        };
+
         public LibraryViewModel(LibraryService library, GameLauncher launcher, LibraryImporter importer, GameInstaller installer = null)
         {
             this.library = library;
@@ -212,11 +235,18 @@ namespace Playnite.UI.ViewModels
                 installer.Finished += (game, installed) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                     StatusMessage = installed ? $"{game.Name} is installed." : $"{game.Name} was uninstalled.");
                 installer.Failed += (game, message) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    StatusMessage = $"Couldn't hand {game.Name} to its launcher: {message}");
+                {
+                    StatusMessage = $"Couldn't hand {game.Name} to its launcher: {message}";
+                    Notifications.Add($"install:{game.Id}", StatusMessage, Playnite.SDK.NotificationType.Error, RevealAction(game));
+                });
             }
 
             library.LibraryChanged += (_, _) => Refresh();
-            launcher.StartFailed += (game, message) => StatusMessage = $"Couldn't start {game.Name}: {message}";
+            launcher.StartFailed += (game, message) =>
+            {
+                StatusMessage = $"Couldn't start {game.Name}: {message}";
+                Notifications.Add($"start:{game.Id}", StatusMessage, Playnite.SDK.NotificationType.Error, RevealAction(game));
+            };
             launcher.GameStopped += (game, seconds) => StatusMessage = $"{game.Name}: played {TimeSpan.FromSeconds(seconds):h\\:mm\\:ss}";
             Refresh();
         }
@@ -494,6 +524,8 @@ namespace Playnite.UI.ViewModels
                     return imported;
                 });
                 StatusMessage = FormatImportResult(result);
+                Notifications.Remove("library-update");
+                NotifyErrors("import:", result.Errors);
                 if (result.Added > 0 && DownloadMetadataAfterUpdate() && !IsDownloadingMetadata)
                 {
                     IsUpdating = false;
@@ -503,6 +535,7 @@ namespace Playnite.UI.ViewModels
             catch (Exception e)
             {
                 StatusMessage = $"Library update failed: {e.Message}";
+                Notifications.Add("library-update", StatusMessage, Playnite.SDK.NotificationType.Error);
             }
             finally
             {
@@ -531,6 +564,8 @@ namespace Playnite.UI.ViewModels
                 StatusMessage = library.Database.GameScanners.Any(a => a.InGlobalUpdate)
                     ? FormatImportResult(result)
                     : "No scan configurations are included in bulk scans (Library › Configure Emulators › Auto-scan configurations).";
+                Notifications.Remove("emulated-scan");
+                NotifyErrors("emulated:", errors);
                 if (result.Added > 0 && DownloadMetadataAfterUpdate() && !IsDownloadingMetadata)
                 {
                     IsUpdating = false;
@@ -540,6 +575,7 @@ namespace Playnite.UI.ViewModels
             catch (Exception e)
             {
                 StatusMessage = $"Emulated folder scan failed: {e.Message}";
+                Notifications.Add("emulated-scan", StatusMessage, Playnite.SDK.NotificationType.Error);
             }
             finally
             {
@@ -567,10 +603,12 @@ namespace Playnite.UI.ViewModels
                 StatusMessage = changed == 0
                     ? "Everything ES-DE knows is in Playnite already."
                     : $"Updated {changed} game{(changed == 1 ? "" : "s")} from ES-DE.";
+                Notifications.Remove("esde-sync");
             }
             catch (Exception e)
             {
                 StatusMessage = $"ES-DE sync failed: {e.Message}";
+                Notifications.Add("esde-sync", StatusMessage, Playnite.SDK.NotificationType.Error);
             }
             finally
             {
@@ -683,6 +721,10 @@ namespace Playnite.UI.ViewModels
             }
 
             StatusMessage = $"Metadata{(token.IsCancellationRequested ? " (stopped)" : string.Empty)}: {string.Join(", ", parts)}.";
+            if (failed > 0)
+            {
+                Notifications.Add("metadata", $"Metadata download failed for {(failed == 1 ? "1 game" : $"{failed} games")}; the log says why ({Playnite.PlaynitePaths.LogPath}).", Playnite.SDK.NotificationType.Error);
+            }
             if (games.Count == 1 && lastReport != null && !token.IsCancellationRequested)
             {
                 // One game (the game menu): say which sources had it.

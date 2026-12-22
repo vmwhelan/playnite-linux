@@ -140,6 +140,8 @@ namespace Playnite.UI.Snapshots
                 .SetupWithoutStarting();
 
             var session = PlayniteSession.Start(new StartupOptions { UserDataDir = dataDir }, SynchronizationContext.Current ?? new AvaloniaSynchronizationContext());
+            // Never ask the real desktop about its tray.
+            Playnite.UI.Services.TrayService.OverrideHostAvailable(false);
             // Never touch the real ~/.config/autostart.
             SettingsViewModel.AutostartPath = Path.Combine(dataDir, "autostart", "playnite.desktop");
             NullShell.Session = session;
@@ -220,6 +222,8 @@ namespace Playnite.UI.Snapshots
             ok &= DownloadMetadataWindowTest(session, library, outDir);
             ok &= BackupTest(session, outDir);
             ok &= SearchWindowTest(library, desktop, outDir);
+            ok &= TrayTest(session);
+            ok &= NotificationsTest(library, desktop, outDir);
             ok &= MiddleDragTest(desktopModel, desktop);
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
@@ -647,6 +651,83 @@ namespace Playnite.UI.Snapshots
         }
 
         /// <summary>Fullscreen backgrounds wait until the selection rests, then fade, as upstream.</summary>
+        /// <summary>The bell in the top panel: a count, a panel listing problems, dismissing and clicking them.</summary>
+        private static bool NotificationsTest(LibraryViewModel library, DesktopWindow window, string outDir)
+        {
+            var notifications = library.Notifications;
+            notifications.RemoveAll();
+            var revealed = 0;
+            notifications.Add("import:Steam", "Steam: couldn't read libraryfolders.vdf", SDK.NotificationType.Error);
+            notifications.Add("import:Steam", "Steam: the library folder is missing", SDK.NotificationType.Error);
+            notifications.Add("import:Lutris", "Lutris: pga.db is locked", SDK.NotificationType.Error);
+            notifications.Add("start:1", "Couldn't start Nebula Drift: the program is missing", SDK.NotificationType.Error, () => revealed++);
+            notifications.Add("info", "Playnite updated 3 games from ES-DE.", SDK.NotificationType.Info);
+            Pump(100);
+            var ok = Check(notifications.Count == 4 && notifications.Messages.Count(a => a.Id == "import:Steam") == 1
+                && notifications.Messages.First(a => a.Id == "import:Steam").Text.Contains("missing"), "a notification with the same id replaces the old one");
+            notifications.RemoveWithPrefix("import:");
+            Pump(50);
+            ok &= Check(notifications.Count == 2, "a new library update clears the last one's errors");
+            notifications.Add("import:Steam", "Steam: the library folder is missing", SDK.NotificationType.Error);
+
+            window.Show();
+            Pump(200);
+            var bell = window.FindControl<Button>("NotificationsButton");
+            var badge = bell.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(a => a.Text == "3");
+            ok &= Check(badge != null && badge.IsEffectivelyVisible, "the bell shows the count");
+            bell.Flyout.ShowAt(bell);
+            Pump(300);
+            Snapshot(window, Path.Combine(outDir, "notifications.png"));
+            var root = (bell.Flyout as Flyout)?.Content as Control;
+            var buttons = root?.GetVisualDescendants().OfType<Button>().ToList() ?? new List<Button>();
+            var start = notifications.Messages.First(a => a.Id == "start:1");
+            buttons.First(b => b.Command == start.ActivateCommand).Command.Execute(null);
+            Pump(50);
+            ok &= Check(revealed == 1 && !notifications.Messages.Contains(start), "clicking a notification runs its action and dismisses it");
+            var info = notifications.Messages.First(a => a.Id == "info");
+            buttons.First(b => b.Command == info.CloseCommand).Command.Execute(null);
+            Pump(50);
+            ok &= Check(notifications.Count == 1, "its × dismisses it");
+            buttons.First(b => b.Content as string == "Dismiss all").Command.Execute(null);
+            Pump(50);
+            ok &= Check(notifications.Count == 0 && !badge.IsEffectivelyVisible, "Dismiss all empties the list and hides the count");
+            bell.Flyout.Hide();
+            Pump(100);
+            return ok;
+        }
+
+        /// <summary>The tray menu: recent and favorite installed games, Open Playnite, Open Fullscreen Mode, Exit.</summary>
+        private static bool TrayTest(PlayniteSession session)
+        {
+            Playnite.UI.Services.TrayService.OverrideHostAvailable(true);
+            var played = new List<Guid>();
+            var shown = 0;
+            var exited = 0;
+            var settings = session.AppSettings;
+            var game = session.Database.Games.First(a => a.IsInstalled);
+            game.LastActivity = DateTime.Now;
+            game.Favorite = true;
+            session.Database.Games.Update(game);
+            settings.EnableTray = true;
+            using var tray = new Playnite.UI.Services.TrayService(() => settings, () => session.Database.Games,
+                () => shown++, () => { }, played.Add, () => exited++);
+            tray.Update();
+            var items = tray.Menu?.Items.OfType<NativeMenuItem>().Where(a => a is not NativeMenuItemSeparator).ToList() ?? new List<NativeMenuItem>();
+            var headers = items.Select(a => a.Header).ToList();
+            var ok = Check(headers.Contains(game.Name.Replace("_", "__")) && headers.Contains("Favorites")
+                && headers.TakeLast(3).SequenceEqual(new[] { "Open Playnite", "Open Fullscreen Mode", "Exit" }),
+                $"the tray menu lists recent games, favorites and the app commands ({string.Join(" | ", headers)})");
+            ((INativeMenuItemExporterEventsImplBridge)items.First(a => a.Header == game.Name.Replace("_", "__"))).RaiseClicked();
+            ((INativeMenuItemExporterEventsImplBridge)items.First(a => a.Header == "Open Playnite")).RaiseClicked();
+            ((INativeMenuItemExporterEventsImplBridge)items.First(a => a.Header == "Exit")).RaiseClicked();
+            ok &= Check(played.SequenceEqual(new[] { game.Id }) && shown == 1 && exited == 1, "its items play the game, show the window and exit");
+            settings.EnableTray = false;
+            tray.Update();
+            ok &= Check(!tray.IsShown && tray.Menu == null, "turning the tray icon off removes it");
+            Playnite.UI.Services.TrayService.OverrideHostAvailable(false);
+            return ok;
+        }
+
         /// <summary>Holding the middle button and dragging scrolls the library list without selecting anything.</summary>
         private static bool MiddleDragTest(DesktopViewModel model, DesktopWindow window)
         {

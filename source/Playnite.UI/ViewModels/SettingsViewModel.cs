@@ -489,6 +489,16 @@ namespace Playnite.UI.ViewModels
                 settings.StartOnBoot, v => settings.StartOnBoot = v, inFullscreen: false);
             var startMinimized = Toggle(SectionGeneral, "Start minimized", null,
                 settings.StartMinimized, v => settings.StartMinimized = v, inFullscreen: false);
+            var trayHint = Playnite.UI.Services.TrayService.IsHostAvailable ? null : " Your desktop doesn't seem to show tray icons (on GNOME, install the AppIndicator extension).";
+            var enableTray = Toggle(SectionGeneral, "Show the tray icon", "Click it to show Playnite; its menu plays recent and favorite games." + trayHint,
+                settings.EnableTray, v => settings.EnableTray = v, inFullscreen: false);
+            var closeToTray = Toggle(SectionGeneral, "Closing the window keeps Playnite in the tray", "Off: closing the window exits Playnite. Needs the tray icon.",
+                settings.CloseToTray, v => settings.CloseToTray = v, inFullscreen: false);
+            var minimizeToTray = Toggle(SectionGeneral, "Minimize to the tray", "Minimizing hides the window from the taskbar. Needs the tray icon.",
+                settings.MinimizeToTray, v => settings.MinimizeToTray = v, inFullscreen: false);
+            var quickLaunch = new ChoiceSetting(SectionGeneral, "Recent games in the tray menu", null,
+                new[] { 0, 5, 10, 15, 20 }.Select(n => new SettingOption(n == 0 ? "None" : n.ToString(), n)).ToList(),
+                new[] { 0, 5, 10, 15, 20 }.OrderBy(n => Math.Abs(n - settings.QuickLaunchItems)).First(), v => settings.QuickLaunchItems = (int)v);
             var systemTitleBar = Toggle(SectionGeneral, "Use the system title bar",
                 "Off: the window buttons sit in Playnite's top panel, as on Windows. Turn on if moving or resizing the window misbehaves on your desktop. Applies after a restart.",
                 settings.Linux.UseSystemTitleBar, v => settings.Linux.UseSystemTitleBar = v, inFullscreen: false);
@@ -752,7 +762,7 @@ namespace Playnite.UI.ViewModels
 
             Pages = new List<SettingsPage>
             {
-                new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, systemTitleBar, afterLaunch, afterClose, playtime, downloadMetadata }),
+                new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, enableTray, closeToTray, minimizeToTray, quickLaunch, systemTitleBar, afterLaunch, afterClose, playtime, downloadMetadata }),
                 new SettingsPage("Appearance", Array.Empty<SettingItem>(), null,
                     new SettingsPage("General", new SettingItem[] { font }),
                     new SettingsPage("Background", new SettingItem[] { showBackground, blur, blurAmount, darken, darkAmount, onGrid }),
