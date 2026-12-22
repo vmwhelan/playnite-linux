@@ -14,48 +14,97 @@
     <SolidColorBrush x:Key="PnButtonBorder" Color="#3355CDFF" />
     <SolidColorBrush x:Key="PnSeparator" Color="#662C3A67" />
     <SolidColorBrush x:Key="PnPopup" Color="#1F2847" />
+    <SolidColorBrush x:Key="PnAccentHover" Color="#2E95C2" />
+    <SolidColorBrush x:Key="PnGlyphHover" Color="#9ADFFF" />
+    <SolidColorBrush x:Key="PnBar" Color="#990A0E1E" />
+    <SolidColorBrush x:Key="PnBarLight" Color="#660A0E1E" />
+    <SolidColorBrush x:Key="PnListBackground" Color="#550A0E1E" />
+    <SolidColorBrush x:Key="PnTile" Color="#1B2A63" />
+    <SolidColorBrush x:Key="PnBadge" Color="#CC247BA0" />
+    <SolidColorBrush x:Key="PnToolChecked" Color="#1855CDFF" />
+    <!-- Fades from a game's background image into the window. -->
+    <LinearGradientBrush x:Key="PnBackdropShade" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#400D1225" Offset="0" />
+      <GradientStop Color="#990D1225" Offset="0.55" />
+      <GradientStop Color="#FF0D1225" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PnBannerShade" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#300D1225" Offset="0" />
+      <GradientStop Color="#900D1225" Offset="0.55" />
+      <GradientStop Color="#FF0D1225" Offset="1" />
+    </LinearGradientBrush>
     <LinearGradientBrush x:Key="PnWindowBackground" StartPoint="50%,-20%" EndPoint="40%,100%">
       <GradientStop Color="#202B4D" Offset="0" />
       <GradientStop Color="#0D1225" Offset="0.4" />
     </LinearGradientBrush>
+    <!-- Fullscreen mode (upstream's default fullscreen theme). Themes override these by key. -->
+    <SolidColorBrush x:Key="FsBackground" Color="#0D1225" />
+    <SolidColorBrush x:Key="FsHeader" Color="#B3142050" />
+    <SolidColorBrush x:Key="FsPanel" Color="#141B33" />
+    <SolidColorBrush x:Key="FsPanelBorder" Color="#3355CDFF" />
+    <SolidColorBrush x:Key="FsSidebar" Color="#F0142050" />
+    <SolidColorBrush x:Key="FsRow" Color="#401B2A63" />
+    <SolidColorBrush x:Key="FsTile" Color="#1B2A63" />
+    <SolidColorBrush x:Key="FsButton" Color="#C0101A40" />
+    <SolidColorBrush x:Key="FsSelection" Color="#247BA0" />
+    <SolidColorBrush x:Key="FsBadge" Color="#E0247BA0" />
+    <SolidColorBrush x:Key="FsChip" Color="#33247BA0" />
+    <SolidColorBrush x:Key="FsFocus" Color="#F7931E" />
+    <SolidColorBrush x:Key="FsGlyph" Color="#55CDFF" />
+    <SolidColorBrush x:Key="FsTextDim" Color="#A3A3A3" />
+    <SolidColorBrush x:Key="FsPopup" Color="#F0102060" />
+    <SolidColorBrush x:Key="FsPopupHeader" Color="#0C1A4A" />
+    <SolidColorBrush x:Key="FsInput" Color="#0A0E1E" />
+    <LinearGradientBrush x:Key="FsBackdropShade" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#990D1225" Offset="0" />
+      <GradientStop Color="#660D1225" Offset="0.4" />
+      <GradientStop Color="#AA0D1225" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="FsDetailsShade" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#100D1225" Offset="0" />
+      <GradientStop Color="#300D1225" Offset="0.3" />
+      <GradientStop Color="#C0101A40" Offset="0.55" />
+      <GradientStop Color="#F00D1530" Offset="0.85" />
+    </LinearGradientBrush>
     <FontFamily x:Key="IcoFont">avares://Playnite.UI/Assets/Fonts#icofont</FontFamily>
     <FontFamily x:Key="TitilliumFont">avares://Playnite.UI/Assets/Fonts#Titillium Web</FontFamily>
+    <FontFamily x:Key="FsFont">avares://Playnite.UI/Assets/Fonts#Titillium Web</FontFamily>
   </Styles.Resources>
 
   <Style Selector="Button">
-    <Setter Property="Background" Value="{StaticResource PnButton}" />
-    <Setter Property="BorderBrush" Value="{StaticResource PnButtonBorder}" />
+    <Setter Property="Background" Value="{DynamicResource PnButton}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PnButtonBorder}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="4" />
   </Style>
   <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource PnSelection}" />
-    <Setter Property="BorderBrush" Value="{StaticResource PnGlyph}" />
+    <Setter Property="Background" Value="{DynamicResource PnSelection}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PnGlyph}" />
   </Style>
   <Style Selector="ToggleButton">
-    <Setter Property="Background" Value="{StaticResource PnButton}" />
-    <Setter Property="BorderBrush" Value="{StaticResource PnButtonBorder}" />
+    <Setter Property="Background" Value="{DynamicResource PnButton}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PnButtonBorder}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="4" />
   </Style>
   <Style Selector="ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource PnSelection}" />
-    <Setter Property="BorderBrush" Value="{StaticResource PnGlyph}" />
+    <Setter Property="Background" Value="{DynamicResource PnSelection}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PnGlyph}" />
     <Setter Property="Foreground" Value="White" />
   </Style>
   <Style Selector="TextBox">
-    <Setter Property="Background" Value="{StaticResource PnButton}" />
-    <Setter Property="BorderBrush" Value="{StaticResource PnButtonBorder}" />
+    <Setter Property="Background" Value="{DynamicResource PnButton}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PnButtonBorder}" />
   </Style>
   <Style Selector="ComboBox">
-    <Setter Property="Background" Value="{StaticResource PnButton}" />
-    <Setter Property="BorderBrush" Value="{StaticResource PnButtonBorder}" />
+    <Setter Property="Background" Value="{DynamicResource PnButton}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PnButtonBorder}" />
   </Style>
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource PnSelection}" />
+    <Setter Property="Background" Value="{DynamicResource PnSelection}" />
   </Style>
   <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource PnSelection}" />
+    <Setter Property="Background" Value="{DynamicResource PnSelection}" />
   </Style>
   <!-- Form rows and small icon buttons, shared by the editor and Configure Emulators -->
   <Style Selector="TextBlock.field">
@@ -67,7 +116,7 @@
     <Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+    <Setter Property="Foreground" Value="{DynamicResource PnGlyph}" />
   </Style>
   <Style Selector="Button.small TextBlock.ico">
     <Setter Property="FontFamily" Value="{StaticResource IcoFont}" />
@@ -79,15 +128,15 @@
     <Setter Property="Padding" Value="8" />
   </Style>
   <Style Selector="Border.separator">
-    <Setter Property="Background" Value="{StaticResource PnSeparator}" />
+    <Setter Property="Background" Value="{DynamicResource PnSeparator}" />
   </Style>
   <Style Selector="TextBlock.section">
     <Setter Property="FontSize" Value="16" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+    <Setter Property="Foreground" Value="{DynamicResource PnGlyph}" />
   </Style>
   <Style Selector="TextBlock.link">
-    <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+    <Setter Property="Foreground" Value="{DynamicResource PnGlyph}" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
 
@@ -95,7 +144,7 @@
   <Style Selector="Border.cover">
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="ClipToBounds" Value="True" />
-    <Setter Property="Background" Value="{StaticResource PnPanelRaised}" />
+    <Setter Property="Background" Value="{DynamicResource PnPanelRaised}" />
   </Style>
 
   <!-- Games that aren't installed (owned, or uninstalled) -->
@@ -104,16 +153,16 @@
   </Style>
 
   <Style Selector="TextBlock.dim">
-    <Setter Property="Foreground" Value="{StaticResource PnTextDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource PnTextDim}" />
   </Style>
 
   <Style Selector="TextBlock.label">
-    <Setter Property="Foreground" Value="{StaticResource PnTextDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource PnTextDim}" />
     <Setter Property="FontSize" Value="12" />
   </Style>
 
   <Style Selector="Button.play">
-    <Setter Property="Background" Value="{StaticResource PnAccent}" />
+    <Setter Property="Background" Value="{DynamicResource PnAccent}" />
     <Setter Property="Foreground" Value="White" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Padding" Value="28,10" />
@@ -121,7 +170,7 @@
     <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="Button.play:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#2E95C2" />
+    <Setter Property="Background" Value="{DynamicResource PnAccentHover}" />
   </Style>
 
   <!-- Icons (upstream's IcoFont glyphs) -->
@@ -147,13 +196,13 @@
     <Setter Property="Background" Value="#20FFFFFF" />
   </Style>
   <Style Selector="ToggleButton.tool:checked /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#1855CDFF" />
+    <Setter Property="Background" Value="{DynamicResource PnToolChecked}" />
   </Style>
   <Style Selector="ToggleButton.tool:checked TextBlock.icon">
-    <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+    <Setter Property="Foreground" Value="{DynamicResource PnGlyph}" />
   </Style>
   <Style Selector="ToggleButton.tool:checked Path">
-    <Setter Property="Fill" Value="{StaticResource PnGlyph}" />
+    <Setter Property="Fill" Value="{DynamicResource PnGlyph}" />
   </Style>
 
   <!-- Upstream's left sidebar -->
@@ -169,7 +218,7 @@
   </Style>
   <Style Selector="ToggleButton.side:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{StaticResource PnGlyph}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PnGlyph}" />
     <Setter Property="BorderThickness" Value="3,0,0,0" />
   </Style>
   <Style Selector="ToggleButton.side:disabled /template/ ContentPresenter#PART_ContentPresenter">
@@ -179,7 +228,7 @@
     <Setter Property="Opacity" Value="0.35" />
   </Style>
   <Style Selector="ToggleButton.side:checked TextBlock.icon">
-    <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+    <Setter Property="Foreground" Value="{DynamicResource PnGlyph}" />
   </Style>
 
   <!-- List view headers -->

@@ -8,7 +8,7 @@
         x:DataType="vm:DesktopViewModel"
         Title="Playnite"
         Width="1400" Height="860" MinWidth="900" MinHeight="560"
-        Background="{StaticResource PnWindowBackground}">
+        Background="{DynamicResource PnWindowBackground}">
   <Window.Styles>
     <Style Selector="ListBox.games">
       <Setter Property="Background" Value="Transparent" />
@@ -24,26 +24,26 @@
     <Style Selector="ToggleButton.group">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
-      <Setter Property="BorderBrush" Value="{StaticResource PnSeparator}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PnSeparator}" />
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Padding" Value="2,6" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="ToggleButton.group:checked /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="{StaticResource PnSeparator}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PnSeparator}" />
     </Style>
     <Style Selector="Button.header">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="Foreground" Value="{StaticResource PnTextDim}" />
+      <Setter Property="Foreground" Value="{DynamicResource PnTextDim}" />
       <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="Button.groupheader">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
-      <Setter Property="BorderBrush" Value="{StaticResource PnSeparator}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PnSeparator}" />
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Padding" Value="6,8,6,6" />
     </Style>
@@ -61,7 +61,7 @@
       <Setter Property="Margin" Value="0,1" />
     </Style>
     <Style Selector="Button.explorer.selected">
-      <Setter Property="Background" Value="{StaticResource PnSelection}" />
+      <Setter Property="Background" Value="{DynamicResource PnSelection}" />
     </Style>
     <!-- Window buttons drawn like upstream's: bare glyphs that light up on hover, close turns red -->
     <Style Selector="Button.caption">
@@ -80,7 +80,7 @@
       <Setter Property="Background" Value="#22FFFFFF" />
     </Style>
     <Style Selector="Button.caption:pointerover">
-      <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+      <Setter Property="Foreground" Value="{DynamicResource PnGlyph}" />
     </Style>
     <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#C42B1C" />
@@ -106,20 +106,13 @@
           <BlurEffect Radius="{Binding BackdropBlur}" />
         </views:FadeImage.Effect>
       </views:FadeImage>
-      <Border>
-        <Border.Background>
-          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Color="#400D1225" Offset="0" />
-            <GradientStop Color="#990D1225" Offset="0.55" />
-            <GradientStop Color="#FF0D1225" Offset="1" />
-          </LinearGradientBrush>
-        </Border.Background>
+      <Border Background="{DynamicResource PnBackdropShade}">
       </Border>
     </Panel>
 
     <DockPanel>
       <!-- Top panel, as upstream: logo (main menu), search, then icon buttons -->
-      <Border DockPanel.Dock="Top" Padding="6,5,12,5" Background="#660A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1"
+      <Border DockPanel.Dock="Top" Padding="6,5,12,5" Background="{DynamicResource PnBarLight}" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,0,0,1"
               x:Name="TopBar" PointerPressed="OnTopBarPressed" DoubleTapped="OnTopBarDoubleTapped">
         <DockPanel>
           <Button DockPanel.Dock="Left" x:Name="MainMenuButton" Classes="tool" Width="40" Margin="0,0,6,0" ToolTip.Tip="Main menu">
@@ -224,7 +217,7 @@
             <TextBox Width="300" Height="30" PlaceholderText="Filter by name" Text="{Binding Library.SearchText}" x:Name="SearchBox"
                      VerticalContentAlignment="Center" Margin="0,0,6,0">
               <TextBox.InnerLeftContent>
-                <TextBlock Classes="icon" Text="&#xed11;" FontSize="13" Margin="8,0,2,0" Foreground="{StaticResource PnTextDim}" />
+                <TextBlock Classes="icon" Text="&#xed11;" FontSize="13" Margin="8,0,2,0" Foreground="{DynamicResource PnTextDim}" />
               </TextBox.InnerLeftContent>
             </TextBox>
             <Button Classes="tool" ToolTip.Tip="Search games and commands (Ctrl+F)" Click="OnFocusSearch"><TextBlock Classes="icon" Text="&#xed12;" /></Button>
@@ -233,7 +226,7 @@
             <Button Classes="tool" x:Name="NotificationsButton" ToolTip.Tip="Notifications">
               <Panel>
                 <TextBlock Classes="icon" Text="&#xeea3;" />
-                <Border IsVisible="{Binding Library.Notifications.HasMessages}" Background="{StaticResource PnAccent}" CornerRadius="7"
+                <Border IsVisible="{Binding Library.Notifications.HasMessages}" Background="{DynamicResource PnAccent}" CornerRadius="7"
                         MinWidth="14" Height="14" Padding="3,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-6,0">
                   <TextBlock Text="{Binding Library.Notifications.Count}" FontSize="10" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
@@ -252,7 +245,7 @@
                       <ItemsControl ItemsSource="{Binding Library.Notifications.Messages}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="sdk:NotificationMessage">
-                            <Border Background="{StaticResource PnPanelRaised}" CornerRadius="4" Margin="0,0,0,6">
+                            <Border Background="{DynamicResource PnPanelRaised}" CornerRadius="4" Margin="0,0,0,6">
                               <DockPanel>
                                 <Button DockPanel.Dock="Right" Classes="tool" VerticalAlignment="Top" ToolTip.Tip="Dismiss" Command="{Binding CloseCommand}">
                                   <TextBlock Classes="icon" Text="&#xeee4;" FontSize="11" />
@@ -333,7 +326,7 @@
             <ToggleButton Classes="tool" IsChecked="{Binding IsFilterPanelVisible}" ToolTip.Tip="Filters">
               <Panel>
                 <TextBlock Classes="icon" Text="&#xef29;" />
-                <Ellipse Width="7" Height="7" Fill="{StaticResource PnGlyph}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-6,0"
+                <Ellipse Width="7" Height="7" Fill="{DynamicResource PnGlyph}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-6,0"
                          IsVisible="{Binding Library.Filters.IsActive}" />
               </Panel>
             </ToggleButton>
@@ -342,7 +335,7 @@
       </Border>
 
       <!-- Left sidebar, as upstream: library and statistics -->
-      <Border DockPanel.Dock="Left" Width="46" Background="#40000000" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0">
+      <Border DockPanel.Dock="Left" Width="46" Background="#40000000" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,0,1,0">
         <StackPanel>
           <ToggleButton Classes="side" IsChecked="{Binding IsLibraryVisible, Mode=OneWay}" Command="{Binding ShowLibraryViewCommand}" ToolTip.Tip="Library">
             <TextBlock Classes="icon" Text="&#xef65;" FontSize="22" />
@@ -354,7 +347,7 @@
       </Border>
 
       <!-- Status bar -->
-      <Border DockPanel.Dock="Bottom" Background="#990A0E1E" Padding="14,5" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0">
+      <Border DockPanel.Dock="Bottom" Background="{DynamicResource PnBar}" Padding="14,5" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,1,0,0">
         <DockPanel>
           <TextBlock DockPanel.Dock="Right" Classes="dim" FontSize="12">
             <Run Text="{Binding Library.Games.Count}" /><Run Text=" of " /><Run Text="{Binding Library.TotalCount}" /><Run Text=" games" />
@@ -364,7 +357,7 @@
       </Border>
 
       <!-- Explorer panel: pick a field, click a value to show only those games -->
-      <Border DockPanel.Dock="Left" Width="240" Background="#990A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0">
+      <Border DockPanel.Dock="Left" Width="240" Background="{DynamicResource PnBar}" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,0,1,0">
         <Border.IsVisible>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="IsExplorerVisible" />
@@ -405,7 +398,7 @@
       </Border>
 
       <!-- Filter panel -->
-      <Border DockPanel.Dock="Right" Width="270" Background="#990A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="1,0,0,0">
+      <Border DockPanel.Dock="Right" Width="270" Background="{DynamicResource PnBar}" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="1,0,0,0">
         <Border.IsVisible>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="IsFilterPanelVisible" />
@@ -449,7 +442,7 @@
                       <ToggleButton IsChecked="{Binding IsExpanded}" Classes="group" HorizontalAlignment="Stretch">
                         <DockPanel>
                           <TextBlock DockPanel.Dock="Right" Text="{Binding IsExpanded, Converter={x:Static vm:FilterGroup.ChevronConverter}}"
-                                     Foreground="{StaticResource PnTextDim}" />
+                                     Foreground="{DynamicResource PnTextDim}" />
                           <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                         </DockPanel>
                       </ToggleButton>
@@ -458,7 +451,7 @@
                           <DataTemplate x:DataType="vm:FilterOption">
                             <CheckBox IsChecked="{Binding IsChecked}">
                               <TextBlock TextTrimming="CharacterEllipsis">
-                                <Run Text="{Binding Name}" /><Run Text="  " /><Run Text="{Binding Count}" Foreground="{StaticResource PnTextDim}" FontSize="12" />
+                                <Run Text="{Binding Name}" /><Run Text="  " /><Run Text="{Binding Count}" Foreground="{DynamicResource PnTextDim}" FontSize="12" />
                               </TextBlock>
                             </CheckBox>
                           </DataTemplate>
@@ -501,8 +494,8 @@
 
         <!-- Details view: name list and the game overview -->
         <Grid IsVisible="{Binding IsDetailsView}" x:Name="DetailsGrid" ColumnDefinitions="300,Auto,*">
-          <Border BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0"
-                  Background="#550A0E1E" IsVisible="{Binding !Library.IsEmpty}">
+          <Border BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,0,1,0"
+                  Background="{DynamicResource PnListBackground}" IsVisible="{Binding !Library.IsEmpty}">
             <ListBox x:Name="DetailsList" Classes="games" SelectionMode="Multiple" ItemsSource="{Binding Library.DisplayItems}" SelectedItem="{Binding Library.SelectedGame}">
               <ListBox.Styles>
                 <Style Selector="ListBoxItem">
@@ -513,10 +506,10 @@
                 <DataTemplate x:DataType="vm:GameGroupHeader">
                   <Button Classes="groupheader" Click="OnGroupHeader" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="{Binding Chevron}" Foreground="{StaticResource PnGlyph}" Width="12" />
+                      <TextBlock Text="{Binding Chevron}" Foreground="{DynamicResource PnGlyph}" Width="12" />
                       <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                       <TextBlock Text="{Binding Count}" Classes="dim" />
-                      <TextBlock Classes="icon" Text="&#xedfc;" FontSize="12" Foreground="{StaticResource PnGlyph}" IsVisible="{Binding IsPinned}"
+                      <TextBlock Classes="icon" Text="&#xedfc;" FontSize="12" Foreground="{DynamicResource PnGlyph}" IsVisible="{Binding IsPinned}"
                                  VerticalAlignment="Center" ToolTip.Tip="Pinned to the top (right-click to change)" />
                     </StackPanel>
                   </Button>
@@ -525,7 +518,7 @@
                 <DataTemplate x:DataType="vm:GameViewModel">
                   <StackPanel Orientation="Horizontal" Spacing="8" Classes.notinstalled="{Binding !IsInstalled}" Background="Transparent">
                     <Image Source="{Binding Icon}" Width="22" Height="22" RenderOptions.BitmapInterpolationMode="HighQuality" VerticalAlignment="Center" />
-                    <TextBlock Text="▶" FontSize="10" Foreground="{StaticResource PnGlyph}" VerticalAlignment="Center" IsVisible="{Binding IsRunning}" />
+                    <TextBlock Text="▶" FontSize="10" Foreground="{DynamicResource PnGlyph}" VerticalAlignment="Center" IsVisible="{Binding IsRunning}" />
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Name}" />
                   </StackPanel>
                 </DataTemplate>
@@ -541,7 +534,7 @@
 
         <!-- Grid view: covers and the overview in a side panel -->
         <DockPanel IsVisible="{Binding IsGridView}">
-          <Border DockPanel.Dock="Right" Width="440" Background="#990A0E1E" BorderBrush="{StaticResource PnSeparator}" BorderThickness="1,0,0,0"
+          <Border DockPanel.Dock="Right" Width="440" Background="{DynamicResource PnBar}" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="1,0,0,0"
                   IsVisible="{Binding Library.SelectedGame, Converter={x:Static ObjectConverters.IsNotNull}}">
             <views:GameOverview DataContext="{Binding Library.SelectedGame}" Compact="True" />
           </Border>
@@ -563,10 +556,10 @@
                 <DataTemplate x:DataType="vm:GameGroupHeader">
                   <Button Classes="groupheader" Click="OnGroupHeader" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Width="{Binding $parent[ListBox].Bounds.Width, Converter={x:Static vm:GameGroupHeader.RowWidth}}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="{Binding Chevron}" Foreground="{StaticResource PnGlyph}" Width="12" />
+                      <TextBlock Text="{Binding Chevron}" Foreground="{DynamicResource PnGlyph}" Width="12" />
                       <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                       <TextBlock Text="{Binding Count}" Classes="dim" />
-                      <TextBlock Classes="icon" Text="&#xedfc;" FontSize="12" Foreground="{StaticResource PnGlyph}" IsVisible="{Binding IsPinned}"
+                      <TextBlock Classes="icon" Text="&#xedfc;" FontSize="12" Foreground="{DynamicResource PnGlyph}" IsVisible="{Binding IsPinned}"
                                  VerticalAlignment="Center" ToolTip.Tip="Pinned to the top (right-click to change)" />
                     </StackPanel>
                   </Button>
@@ -594,7 +587,7 @@
                           </MultiBinding>
                         </Border.IsVisible>
                       </Border>
-                      <Border Background="#CC247BA0" CornerRadius="4" Padding="6,2" Margin="6"
+                      <Border Background="{DynamicResource PnBadge}" CornerRadius="4" Padding="6,2" Margin="6"
                               HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding IsRunning}">
                         <TextBlock Text="Running" FontSize="11" Foreground="White" />
                       </Border>
@@ -613,7 +606,7 @@
         <!-- List view: a table with upstream's columns (right-click a header to choose them) -->
         <ScrollViewer IsVisible="{Binding IsListView}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" x:Name="TableScroller" SizeChanged="OnTableScrollerSize">
           <DockPanel x:Name="TablePanel" Margin="12,0,0,0">
-            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1" Margin="0,6,0,0"
+            <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,0,0,1" Margin="0,6,0,0"
                     Background="Transparent" ContextRequested="OnTableHeaderContext">
               <views:GameTableHeader x:Name="TableHeader" HorizontalAlignment="Left" Margin="14,0,0,0"
                                      Columns="{Binding ListColumns}" Library="{Binding Library}" />
@@ -629,10 +622,10 @@
                 <DataTemplate x:DataType="vm:GameGroupHeader">
                   <Button Classes="groupheader" Click="OnGroupHeader" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="{Binding Chevron}" Foreground="{StaticResource PnGlyph}" Width="12" />
+                      <TextBlock Text="{Binding Chevron}" Foreground="{DynamicResource PnGlyph}" Width="12" />
                       <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                       <TextBlock Text="{Binding Count}" Classes="dim" />
-                      <TextBlock Classes="icon" Text="&#xedfc;" FontSize="12" Foreground="{StaticResource PnGlyph}" IsVisible="{Binding IsPinned}"
+                      <TextBlock Classes="icon" Text="&#xedfc;" FontSize="12" Foreground="{DynamicResource PnGlyph}" IsVisible="{Binding IsPinned}"
                                  VerticalAlignment="Center" ToolTip.Tip="Pinned to the top (right-click to change)" />
                     </StackPanel>
                   </Button>
@@ -650,7 +643,7 @@
     </DockPanel>
 
     <!-- Playnite's own frame (no system title bar): a thin border like upstream's, and invisible resize edges -->
-    <Border x:Name="FrameBorder" BorderBrush="{StaticResource PnButtonBorder}" BorderThickness="1" IsHitTestVisible="False" IsVisible="False" />
+    <Border x:Name="FrameBorder" BorderBrush="{DynamicResource PnButtonBorder}" BorderThickness="1" IsHitTestVisible="False" IsVisible="False" />
     <Panel x:Name="ResizeEdges" IsVisible="False">
       <Border Tag="North" Height="5" VerticalAlignment="Top" Margin="8,0" Background="Transparent" Cursor="TopSide" PointerPressed="OnResizeEdgePressed" />
       <Border Tag="South" Height="5" VerticalAlignment="Bottom" Margin="8,0" Background="Transparent" Cursor="BottomSide" PointerPressed="OnResizeEdgePressed" />

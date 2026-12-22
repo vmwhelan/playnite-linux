@@ -6,7 +6,7 @@
         Title="Welcome to Playnite"
         Width="760" Height="680" MinWidth="620" MinHeight="520"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnPanel}">
+        Background="{DynamicResource PnPanel}">
   <Window.Styles>
     <Style Selector="TextBlock.title">
       <Setter Property="FontSize" Value="24" />
@@ -24,7 +24,7 @@
   </Window.Styles>
 
   <DockPanel>
-    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="14,10">
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,1,0,0" Padding="14,10">
       <DockPanel>
         <TextBlock DockPanel.Dock="Left" Classes="dim" Text="{Binding StepText}" VerticalAlignment="Center" />
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">

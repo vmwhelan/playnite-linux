@@ -6,7 +6,7 @@
         Title="{Binding Title}"
         Width="520" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource PnPanel}">
+        Background="{DynamicResource PnPanel}">
   <StackPanel Margin="20" Spacing="14">
     <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" />
     <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />

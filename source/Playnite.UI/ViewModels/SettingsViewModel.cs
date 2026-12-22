@@ -558,6 +558,7 @@ namespace Playnite.UI.ViewModels
             // Fullscreen
             var fullscreenItems = new List<ChoiceSetting>
             {
+                ThemeSetting(SectionFullscreen, ApplicationMode.Fullscreen, settings.Fullscreen.Theme, v => settings.Fullscreen.Theme = v),
                 Toggle(SectionFullscreen, "Minimize after a game starts", "Hide fullscreen mode while you play; it comes back when the game exits.",
                     settings.Fullscreen.MinimizeAfterGameStartup, v => settings.Fullscreen.MinimizeAfterGameStartup = v),
                 new ChoiceSetting(SectionFullscreen, "Columns", "Game tiles per row.",
@@ -647,6 +648,7 @@ namespace Playnite.UI.ViewModels
             var font = new ChoiceSetting("Font", "Font",
                 "The desktop window's font (fullscreen mode keeps its own). Windows Playnite uses Trebuchet MS, one of Microsoft's free core fonts: on Arch or CachyOS install ttf-ms-fonts (AUR), on Debian or Ubuntu ttf-mscorefonts-installer, then pick it here.",
                 FontOptions(SystemFontNames?.Invoke() ?? Array.Empty<string>()), linux.FontFamily ?? string.Empty, v => settings.Linux.FontFamily = (string)v);
+            var theme = ThemeSetting("Theme", ApplicationMode.Desktop, settings.Theme, v => settings.Theme = v);
             const string Background = "Background image";
             var showBackground = Toggle(Background, "Show the selected game's background in the window", null,
                 settings.ShowBackgroundImageOnWindow, v => settings.ShowBackgroundImageOnWindow = v);
@@ -833,7 +835,7 @@ namespace Playnite.UI.ViewModels
             {
                 new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, enableTray, closeToTray, minimizeToTray, quickLaunch, systemTitleBar, afterLaunch, afterClose, playtime, downloadMetadata }),
                 new SettingsPage("Appearance", Array.Empty<SettingItem>(), null,
-                    new SettingsPage("General", new SettingItem[] { font }),
+                    new SettingsPage("General", new SettingItem[] { theme, font }),
                     new SettingsPage("Background", new SettingItem[] { showBackground, blur, blurAmount, darken, darkAmount, onGrid }),
                     new SettingsPage("Details View", detailsItems),
                     new SettingsPage("Grid View", gridItems)),
@@ -966,6 +968,23 @@ namespace Playnite.UI.ViewModels
                 .OrderBy(a => a, StringComparer.CurrentCultureIgnoreCase)
                 .Select(a => new SettingOption(a, a)));
             return options;
+        }
+
+        /// <summary>Picks a theme for a mode; it applies right away, like the font.</summary>
+        private static ChoiceSetting ThemeSetting(string section, ApplicationMode mode, string current, Action<string> apply)
+        {
+            var choices = Playnite.UI.Services.Themes.Available(mode);
+            var folder = System.IO.Path.Combine(PlaynitePaths.ThemesUserDataPath, ThemeManager.GetThemeRootDir(mode));
+            var description = $"Themes go in {folder}, one folder each with theme.yaml and Theme.axaml (the README explains the format).";
+            var incompatible = Playnite.UI.Services.Themes.Incompatible(mode);
+            if (incompatible.Count > 0)
+            {
+                description += $" Themes made for Windows Playnite can't be used here: {string.Join(", ", incompatible)}.";
+            }
+
+            var selected = choices.FirstOrDefault(a => a.Id == current) ?? choices[0];
+            return new ChoiceSetting(section, mode == ApplicationMode.Desktop ? "Theme" : "Fullscreen theme", description,
+                choices.Select(a => new SettingOption(a.Name, a.Id)).ToList(), selected.Id, v => apply((string)v));
         }
 
         public void Cancel()

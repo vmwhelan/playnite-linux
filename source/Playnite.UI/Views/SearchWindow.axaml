@@ -6,7 +6,7 @@
         Title="Search"
         Width="680" Height="520" MinWidth="480" MinHeight="300"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnPanel}">
+        Background="{DynamicResource PnPanel}">
   <DockPanel>
     <Border DockPanel.Dock="Top" Padding="12,12,12,6">
       <StackPanel Spacing="8">
@@ -18,7 +18,7 @@
         </StackPanel>
       </StackPanel>
     </Border>
-    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="12,8">
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,1,0,0" Padding="12,8">
       <TextBlock Classes="dim" TextWrapping="Wrap"
                  Text="Enter: go to game (or run the command) · Shift+Enter: play · Ctrl+Enter: edit · Esc: close" />
     </Border>

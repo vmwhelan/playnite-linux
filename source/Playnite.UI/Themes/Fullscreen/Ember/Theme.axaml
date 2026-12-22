@@ -1,0 +1,46 @@
+<!--
+  Ember (fullscreen): Warm charcoal with an orange accent.
+  A theme overrides Playnite's colours by key; leave a key out to keep the default. It can also hold
+  styles (<Style Selector="...">) to change more of fullscreen mode.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <SolidColorBrush x:Key="FsBackground" Color="#17120F" />
+    <SolidColorBrush x:Key="FsHeader" Color="#B32A1D14" />
+    <SolidColorBrush x:Key="FsPanel" Color="#221A15" />
+    <SolidColorBrush x:Key="FsPanelBorder" Color="#33FFB36B" />
+    <SolidColorBrush x:Key="FsSidebar" Color="#F02A1D14" />
+    <SolidColorBrush x:Key="FsRow" Color="#40553A28" />
+    <SolidColorBrush x:Key="FsTile" Color="#3A2A20" />
+    <SolidColorBrush x:Key="FsButton" Color="#C02A1D14" />
+    <SolidColorBrush x:Key="FsSelection" Color="#B5651D" />
+    <SolidColorBrush x:Key="FsBadge" Color="#E0B5651D" />
+    <SolidColorBrush x:Key="FsChip" Color="#33D9822B" />
+    <SolidColorBrush x:Key="FsFocus" Color="#FFD27F" />
+    <SolidColorBrush x:Key="FsGlyph" Color="#FFB36B" />
+    <SolidColorBrush x:Key="FsTextDim" Color="#A89C92" />
+    <SolidColorBrush x:Key="FsPopup" Color="#F0302219" />
+    <SolidColorBrush x:Key="FsPopupHeader" Color="#24180F" />
+    <SolidColorBrush x:Key="FsInput" Color="#120E0C" />
+    <LinearGradientBrush x:Key="FsBackdropShade" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#9917120F" Offset="0" />
+      <GradientStop Color="#6617120F" Offset="0.4" />
+      <GradientStop Color="#AA17120F" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="FsDetailsShade" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#1017120F" Offset="0" />
+      <GradientStop Color="#3017120F" Offset="0.3" />
+      <GradientStop Color="#C01E1510" Offset="0.55" />
+      <GradientStop Color="#F017120F" Offset="0.85" />
+    </LinearGradientBrush>
+    <!-- Accent of the standard controls (check boxes, sliders, focus). -->
+    <Color x:Key="SystemAccentColor">#D9822B</Color>
+    <Color x:Key="SystemAccentColorDark1">#B56A1F</Color>
+    <Color x:Key="SystemAccentColorDark2">#8F5216</Color>
+    <Color x:Key="SystemAccentColorDark3">#6A3C0F</Color>
+    <Color x:Key="SystemAccentColorLight1">#E89A4D</Color>
+    <Color x:Key="SystemAccentColorLight2">#F2B370</Color>
+    <Color x:Key="SystemAccentColorLight3">#F8CC96</Color>
+  </Styles.Resources>
+</Styles>

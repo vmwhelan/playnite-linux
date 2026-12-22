@@ -8,7 +8,7 @@
         Title="Import Emulated Games"
         Width="1000" Height="720" MinWidth="720" MinHeight="420"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnPanel}">
+        Background="{DynamicResource PnPanel}">
   <Window.Styles>
     <Style Selector="ListBox#GameList ListBoxItem">
       <Setter Property="Padding" Value="6,2" />
@@ -24,7 +24,7 @@
 
   <!-- Upstream's emulated game import: set up folder scans, Start Scan, then pick the games to import. -->
   <DockPanel>
-    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
           <Button Classes="accent" Content="Start Scan" MinWidth="90" HorizontalContentAlignment="Center" Click="OnStartScan"
@@ -89,9 +89,9 @@
       </ScrollViewer>
 
       <!-- Results -->
-      <Border IsVisible="{Binding IsResults}" Margin="10,10,10,6" BorderBrush="{StaticResource PnButtonBorder}" BorderThickness="1">
+      <Border IsVisible="{Binding IsResults}" Margin="10,10,10,6" BorderBrush="{DynamicResource PnButtonBorder}" BorderThickness="1">
         <DockPanel>
-          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1" Padding="6,4">
+          <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,0,0,1" Padding="6,4">
             <Grid ColumnDefinitions="56,3*,2*,1*,3*">
               <TextBlock Text="Import" Classes="dim" />
               <TextBlock Grid.Column="1" Text="Name" Classes="dim" />

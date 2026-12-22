@@ -7,7 +7,7 @@
         Title="Settings"
         Width="1000" Height="760" MinWidth="760" MinHeight="460"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnWindowBackground}">
+        Background="{DynamicResource PnWindowBackground}">
   <Window.Styles>
     <Style Selector="TreeViewItem">
       <Setter Property="MinHeight" Value="28" />
@@ -15,14 +15,14 @@
     </Style>
     <Style Selector="TextBlock.pageheader">
       <Setter Property="FontSize" Value="13" />
-      <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+      <Setter Property="Foreground" Value="{DynamicResource PnGlyph}" />
       <Setter Property="Margin" Value="0,14,0,2" />
     </Style>
   </Window.Styles>
 
   <!-- Upstream's settings window: a page tree on the left, the page on the right, Save/Cancel below. -->
   <DockPanel>
-    <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0">
+    <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,1,0,0">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
           <Button Content="Save" MinWidth="80" HorizontalContentAlignment="Center" Click="OnSave" IsDefault="True" />
@@ -33,7 +33,7 @@
       </DockPanel>
     </Border>
 
-    <Border DockPanel.Dock="Left" Width="210" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,1,0">
+    <Border DockPanel.Dock="Left" Width="210" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,0,1,0">
       <TreeView x:Name="PageTree" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" Margin="4,8">
         <TreeView.ItemContainerTheme>
           <ControlTheme TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}" x:DataType="vm:SettingsPage">
@@ -213,7 +213,7 @@
                 <DockPanel Margin="0,0,0,8">
                   <Button DockPanel.Dock="Right" Content="Allow again" Click="OnAllowAgain" />
                   <TextBlock VerticalAlignment="Center">
-                    <Run Text="{Binding Name}" /><Run Text="  ·  " Foreground="#a3a3a3" /><Run Text="{Binding LibraryName}" Foreground="#a3a3a3" />
+                    <Run Text="{Binding Name}" /><Run Text="  ·  " Foreground="{DynamicResource PnTextDim}" /><Run Text="{Binding LibraryName}" Foreground="{DynamicResource PnTextDim}" />
                   </TextBlock>
                 </DockPanel>
               </DataTemplate>

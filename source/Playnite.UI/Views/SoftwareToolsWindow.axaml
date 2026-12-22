@@ -6,10 +6,10 @@
         Title="Software Tools"
         Width="820" Height="460" MinWidth="560" MinHeight="320"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnPanel}">
+        Background="{DynamicResource PnPanel}">
   <!-- Upstream's Software Tools: the list, the selected tool, Save/Cancel. -->
   <DockPanel>
-    <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0">
+    <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,1,0,0">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
           <Button Classes="accent" Content="Save" MinWidth="80" HorizontalContentAlignment="Center" Click="OnSave" IsDefault="True" />

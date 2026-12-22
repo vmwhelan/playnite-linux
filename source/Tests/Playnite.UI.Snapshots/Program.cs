@@ -237,6 +237,7 @@ namespace Playnite.UI.Snapshots
             ok &= FullscreenTest(fullscreenModel, library, fullscreen, outDir);
             ok &= BackgroundFadeTest(library, fullscreen);
             ok &= FullscreenKeyboardTest(library, fullscreen);
+            ok &= ThemesTest(desktop, fullscreen, outDir);
             fullscreen.Close();
             fullscreenModel.Dispose();
 
@@ -1219,6 +1220,74 @@ namespace Playnite.UI.Snapshots
         }
 
         /// <summary>Settings › Appearance › Font: the options, and applying one to open windows.</summary>
+        private static bool ThemesTest(DesktopWindow desktop, FullscreenWindow fullscreen, string outDir)
+        {
+            static string ColorOf(Control control, string key) =>
+                control.TryFindResource(key, control.ActualThemeVariant, out var value) && value is Avalonia.Media.ISolidColorBrush brush ? brush.Color.ToString() : null;
+
+            var desktopThemes = Playnite.UI.Services.Themes.Available(SDK.ApplicationMode.Desktop);
+            var fullscreenThemes = Playnite.UI.Services.Themes.Available(SDK.ApplicationMode.Fullscreen);
+            var ok = Check(desktopThemes.Select(a => a.Name).SequenceEqual(new[] { "Default", "Ember", "Slate" }),
+                $"built-in desktop themes listed, default first ({string.Join(", ", desktopThemes.Select(a => a.Name))})");
+            ok &= Check(fullscreenThemes.Select(a => a.Name).SequenceEqual(new[] { "Default", "Ember", "Slate" }),
+                $"built-in fullscreen themes listed ({string.Join(", ", fullscreenThemes.Select(a => a.Name))})");
+            foreach (var theme in desktopThemes.Concat(fullscreenThemes).Where(a => !a.IsDefault))
+            {
+                string error = null;
+                try
+                {
+                    Playnite.UI.Services.Themes.Load(theme.Manifest);
+                }
+                catch (Exception e)
+                {
+                    error = e.Message;
+                }
+
+                ok &= Check(error == null, $"theme {theme.Manifest.Mode} {theme.Name} loads ({error})");
+            }
+
+            // Desktop: on the application, so every desktop window and dialog follows.
+            var app = Application.Current;
+            var before = ColorOf(desktop, "PnAccent");
+            var ember = Playnite.UI.Services.Themes.Resolve(SDK.ApplicationMode.Desktop, desktopThemes.First(a => a.Name == "Ember").Id, out var desktopError);
+            app.Styles.Add(ember);
+            Pump(200);
+            ok &= Check(desktopError == null && ColorOf(desktop, "PnAccent") == "#ffd9822b", $"a desktop theme changes the open window's colours right away ({before} -> {ColorOf(desktop, "PnAccent")})");
+            Snapshot(desktop, Path.Combine(outDir, "theme-desktop-ember.png"));
+            app.Styles.Remove(ember);
+            Pump(100);
+            ok &= Check(ColorOf(desktop, "PnAccent") == before, "removing it brings the default back");
+
+            // Fullscreen: on the fullscreen window only.
+            var slate = Playnite.UI.Services.Themes.Resolve(SDK.ApplicationMode.Fullscreen, fullscreenThemes.First(a => a.Name == "Slate").Id, out var fullscreenError);
+            fullscreen.Styles.Add(slate);
+            Pump(200);
+            ok &= Check(fullscreenError == null && (fullscreen.Background as Avalonia.Media.ISolidColorBrush)?.Color.ToString() == "#ff15171a",
+                $"a fullscreen theme recolours fullscreen mode ({fullscreen.Background})");
+            ok &= Check(ColorOf(desktop, "FsBackground") == "#ff0d1225", "and leaves the desktop window alone");
+            Snapshot(fullscreen, Path.Combine(outDir, "theme-fullscreen-slate.png"));
+            fullscreen.Styles.Remove(slate);
+            Pump(100);
+
+            // A user's theme with a mistake: the default look stays and the reason is given. Upstream (WPF) themes are left out.
+            var userDir = Path.Combine(PlaynitePaths.ThemesUserDataPath, "Desktop");
+            var broken = Path.Combine(userDir, "Broken");
+            var wpf = Path.Combine(userDir, "WindowsTheme");
+            Directory.CreateDirectory(broken);
+            Directory.CreateDirectory(wpf);
+            File.WriteAllText(Path.Combine(broken, "theme.yaml"), "Id: test_broken\nName: Broken\nAuthor: me\nVersion: 1.0\nMode: Desktop\nThemeApiVersion: 3.0.0\n");
+            File.WriteAllText(Path.Combine(broken, "Theme.axaml"), "<Styles xmlns=\"https://github.com/avaloniaui\"><Style Selector=\"Button\"><Setter Property=\"NoSuchProperty\" Value=\"1\" /></Style></Styles>");
+            File.WriteAllText(Path.Combine(wpf, "theme.yaml"), "Id: test_wpf\nName: Old WPF Theme\nAuthor: me\nVersion: 1.0\nMode: Desktop\nThemeApiVersion: 2.9.0\n");
+            var withUser = Playnite.UI.Services.Themes.Available(SDK.ApplicationMode.Desktop);
+            ok &= Check(withUser.Any(a => a.Name == "Broken") && withUser.All(a => a.Name != "Old WPF Theme"), "user themes listed, WPF themes left out");
+            ok &= Check(Playnite.UI.Services.Themes.Incompatible(SDK.ApplicationMode.Desktop).Contains("Old WPF Theme"), "and named as incompatible");
+            var failed = Playnite.UI.Services.Themes.Resolve(SDK.ApplicationMode.Desktop, "test_broken", out var brokenError);
+            ok &= Check(failed == null && brokenError?.Contains("Broken") == true, $"a broken theme falls back with the reason ({brokenError})");
+            Directory.Delete(broken, true);
+            Directory.Delete(wpf, true);
+            return ok;
+        }
+
         private static bool FontTest(DesktopWindow window, string outDir)
         {
             var options = SettingsViewModel.FontOptions(new[] { "Noto Sans", "Inter", "Fira Sans" });

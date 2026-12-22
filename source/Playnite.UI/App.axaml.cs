@@ -159,6 +159,7 @@ namespace Playnite.UI
                         }
                     }
                 };
+                WatchThemes(session.AppSettings);
                 clientShutdown = new ClientShutdown(() => session.AppSettings.ClientAutoShutdown, session.Importer.GetLibrary, () => session.Launcher.ActiveCount);
                 controllers = new ControllerService();
                 controllers.ButtonPressed += OnControllerButton;
@@ -226,6 +227,103 @@ namespace Playnite.UI
                         Exit();
                     }));
                 }
+            }
+        }
+
+        private Avalonia.Styling.IStyle desktopTheme;
+        private string desktopThemeId;
+        private Avalonia.Styling.IStyle fullscreenTheme;
+        private (Window window, string id) fullscreenThemed;
+
+        /// <summary>Settings › Appearance › Theme and the fullscreen theme, applied right away (Cancel puts the old ones back).</summary>
+        private void WatchThemes(PlayniteSettings settings)
+        {
+            var watched = settings.Fullscreen;
+            System.ComponentModel.PropertyChangedEventHandler onFullscreen = (_, e) =>
+            {
+                if (e.PropertyName == nameof(FullscreenSettings.Theme))
+                {
+                    ApplyThemes();
+                }
+            };
+            watched.PropertyChanged += onFullscreen;
+            settings.PropertyChanged += (_, e) =>
+            {
+                // Cancel replaces the fullscreen settings object.
+                if (!ReferenceEquals(watched, settings.Fullscreen))
+                {
+                    watched.PropertyChanged -= onFullscreen;
+                    watched = settings.Fullscreen;
+                    watched.PropertyChanged += onFullscreen;
+                }
+
+                if (e.PropertyName is null or "" or nameof(PlayniteSettings.Theme) or nameof(PlayniteSettings.Fullscreen))
+                {
+                    ApplyThemes();
+                }
+            };
+            ApplyThemes();
+        }
+
+        /// <summary>
+        /// The desktop theme goes on the application (every desktop window and dialog), the fullscreen theme on the
+        /// fullscreen window only. A theme that fails to load leaves the default look and a notification saying why.
+        /// </summary>
+        public void ApplyThemes()
+        {
+            var settings = session?.AppSettings;
+            if (settings == null)
+            {
+                return;
+            }
+
+            if (settings.Theme != desktopThemeId)
+            {
+                desktopThemeId = settings.Theme;
+                if (desktopTheme != null)
+                {
+                    Styles.Remove(desktopTheme);
+                }
+
+                desktopTheme = Services.Themes.Resolve(ApplicationMode.Desktop, settings.Theme, out var error);
+                if (desktopTheme != null)
+                {
+                    Styles.Add(desktopTheme);
+                }
+
+                ReportTheme("theme-desktop", error);
+            }
+
+            var window = currentWindow as FullscreenWindow;
+            var id = settings.Fullscreen?.Theme;
+            if (window != null && (fullscreenThemed.window != window || fullscreenThemed.id != id))
+            {
+                if (fullscreenTheme != null && fullscreenThemed.window == window)
+                {
+                    window.Styles.Remove(fullscreenTheme);
+                }
+
+                // Loaded again for each window: a style belongs to one window.
+                fullscreenTheme = Services.Themes.Resolve(ApplicationMode.Fullscreen, id, out var error);
+                if (fullscreenTheme != null)
+                {
+                    window.Styles.Add(fullscreenTheme);
+                }
+
+                fullscreenThemed = (window, id);
+                ReportTheme("theme-fullscreen", error);
+            }
+        }
+
+        private void ReportTheme(string id, string error)
+        {
+            if (error == null)
+            {
+                library?.Notifications.Remove(id);
+            }
+            else
+            {
+                library?.Notifications.Add(id, error, NotificationType.Error);
             }
         }
 
@@ -494,6 +592,7 @@ namespace Playnite.UI
             fullscreenModel?.Dispose();
             fullscreenModel = new FullscreenViewModel(library, this, session.AppSettings);
             ReplaceWindow(new FullscreenWindow { DataContext = fullscreenModel });
+            ApplyThemes();
         }
 
         private void ReplaceWindow(Window window)

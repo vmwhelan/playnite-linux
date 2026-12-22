@@ -7,7 +7,7 @@
         Title="Edit Game Details"
         Width="900" Height="740" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnPanel}">
+        Background="{DynamicResource PnPanel}">
   <Window.Styles>
     <Style Selector="TabItem">
       <Setter Property="FontSize" Value="14" />
@@ -25,7 +25,7 @@
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,4" MinHeight="30">
           <DockPanel>
-            <TextBlock DockPanel.Dock="Right" Text="▾" Margin="8,0,0,0" Foreground="{StaticResource PnGlyph}" />
+            <TextBlock DockPanel.Dock="Right" Text="▾" Margin="8,0,0,0" Foreground="{DynamicResource PnGlyph}" />
             <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
           </DockPanel>
           <Button.Flyout>
@@ -79,10 +79,10 @@
 
   <DockPanel>
     <!-- Bottom bar, as upstream -->
-    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
       <DockPanel>
         <Button DockPanel.Dock="Left" Content="Download Metadata…" Click="OnDownloadMetadata" x:Name="MetadataButton"
-                IsEnabled="{Binding !IsDownloading}" Foreground="{StaticResource PnGlyph}" />
+                IsEnabled="{Binding !IsDownloading}" Foreground="{DynamicResource PnGlyph}" />
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
           <Button Classes="accent" Content="Save" MinWidth="70" HorizontalContentAlignment="Center"
                   IsEnabled="{Binding CanSave}" Click="OnSave" />
@@ -238,7 +238,7 @@
                       ToolTip.Tip="Library updates won't change whether this game counts as installed." />
             <TextBlock Grid.Row="3" Classes="field" Text="Install Size" />
             <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-              <Button Content="Calculate" Click="OnCalculateSize" Foreground="{StaticResource PnGlyph}" />
+              <Button Content="Calculate" Click="OnCalculateSize" Foreground="{DynamicResource PnGlyph}" />
               <TextBox Text="{Binding InstallSize}" Width="140" ToolTip.Tip="Bytes" />
               <TextBlock Classes="field" Text="{Binding InstallSizeText}" />
             </StackPanel>

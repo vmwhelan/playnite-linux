@@ -8,7 +8,7 @@
         Title="Configure Emulators"
         Width="1024" Height="720" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnPanel}">
+        Background="{DynamicResource PnPanel}">
   <Window.Styles>
     <Style Selector="TabItem">
       <Setter Property="FontSize" Value="14" />
@@ -17,7 +17,7 @@
     </Style>
     <Style Selector="ListBox.side">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="{StaticResource PnButtonBorder}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PnButtonBorder}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="StackPanel.buttons > Button">
@@ -28,7 +28,7 @@
 
   <!-- Upstream's Configure Emulators: Emulators and Auto-scan configurations tabs, Save/Cancel below. -->
   <DockPanel>
-    <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0">
+    <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,1,0,0">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
           <Button Classes="accent" Content="Save" MinWidth="80" HorizontalContentAlignment="Center" Click="OnSave" IsDefault="True" />
@@ -123,7 +123,7 @@
                     <TextBlock Grid.Row="5" Classes="field" Text="Platforms" />
                     <Button Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,4" MinHeight="30">
                       <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="▾" Margin="8,0,0,0" Foreground="{StaticResource PnGlyph}" />
+                        <TextBlock DockPanel.Dock="Right" Text="▾" Margin="8,0,0,0" Foreground="{DynamicResource PnGlyph}" />
                         <TextBlock Text="{Binding PlatformsText}" TextTrimming="CharacterEllipsis" />
                       </DockPanel>
                       <Button.Flyout>

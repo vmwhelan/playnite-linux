@@ -5,7 +5,7 @@
              x:DataType="vm:StatisticsViewModel">
   <UserControl.Styles>
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="#660A0E1E" />
+      <Setter Property="Background" Value="{DynamicResource PnBarLight}" />
       <Setter Property="BorderBrush" Value="#30FFFFFF" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="3" />
@@ -40,7 +40,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="Button.gamelink:pointerover TextBlock.gamename">
-      <Setter Property="Foreground" Value="{StaticResource PnGlyph}" />
+      <Setter Property="Foreground" Value="{DynamicResource PnGlyph}" />
     </Style>
   </UserControl.Styles>
 

@@ -6,7 +6,7 @@
         Title="Select Games to Import"
         Width="900" Height="700" MinWidth="600" MinHeight="380"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnPanel}">
+        Background="{DynamicResource PnPanel}">
   <Window.Styles>
     <Style Selector="ListBox#ProgramList ListBoxItem">
       <Setter Property="Padding" Value="6,3" />
@@ -14,7 +14,7 @@
   </Window.Styles>
   <DockPanel>
     <!-- Bottom bar, as upstream: Browse, Scan Folder, Detect Installed, Hide imported | Add Games, Cancel -->
-    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
           <Button Classes="accent" Content="Add Games" MinWidth="90" HorizontalContentAlignment="Center" Click="OnAddGames"
@@ -39,9 +39,9 @@
       <TextBlock Text="{Binding StatusText}" Classes="dim" VerticalAlignment="Center" />
     </DockPanel>
 
-    <Border Margin="10,10,10,6" BorderBrush="{StaticResource PnButtonBorder}" BorderThickness="1">
+    <Border Margin="10,10,10,6" BorderBrush="{DynamicResource PnButtonBorder}" BorderThickness="1">
       <DockPanel>
-        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,0,0,1" Padding="6,4">
+        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,0,0,1" Padding="6,4">
           <Grid ColumnDefinitions="32,2*,3*">
             <CheckBox IsChecked="{Binding MarkAll}" IsThreeState="False" MinWidth="0" ToolTip.Tip="Check or clear all" />
             <TextBlock Grid.Column="1" Text="Name" Classes="dim" VerticalAlignment="Center" />

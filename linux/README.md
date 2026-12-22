@@ -241,7 +241,7 @@ Early. What works today:
 - **Tracking**: play time and last played, including games running under
   Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
 
-Not yet: more metadata sources (PCGamingWiki, HowLongToBeat), themes,
+Not yet: more metadata sources (PCGamingWiki, HowLongToBeat),
 the addon browser.
 
 ## Search window
@@ -327,6 +327,48 @@ application in Sunshine whose command is Playnite with `--fullscreen`
 Playnite is already running, that start switches the running copy to
 fullscreen instead of opening a second one; `--desktop` switches back, for
 example as the "undo" of a Sunshine command preparation step.
+
+## Themes
+
+*Settings › Appearance › General › Theme* picks the desktop theme, *Settings ›
+Fullscreen › Fullscreen theme* (also in fullscreen mode's own settings) the
+fullscreen one. A theme applies as soon as it's picked; Cancel puts the old one
+back. Two come with Playnite, **Ember** (warm charcoal, orange) and **Slate**
+(graphite, teal), for both modes.
+
+Windows Playnite's themes are WPF and can't run here (Settings names any it
+finds). A theme for this port is a folder in
+`~/.local/share/playnite/Themes/Desktop/` or `.../Themes/Fullscreen/`:
+
+- `theme.yaml`, upstream's manifest, with `ThemeApiVersion: 3.0.0`:
+  ```yaml
+  Id: MyName_MyTheme
+  Name: My Theme
+  Author: Me
+  Version: 1.0
+  Mode: Desktop        # or Fullscreen
+  ThemeApiVersion: 3.0.0
+  ```
+- `Theme.axaml`: Avalonia `<Styles>` (or a `<ResourceDictionary>`) that
+  overrides colours by key. Leave a key out to keep the default; add
+  `<Style Selector="…">` rules to restyle anything else. The built-in themes
+  (`Themes/` next to the program) are complete examples.
+
+Desktop keys (brushes): `PnBackground`, `PnWindowBackground`, `PnPanel`,
+`PnPanelRaised`, `PnPopup`, `PnBar`, `PnBarLight`, `PnListBackground`,
+`PnAccent`, `PnAccentHover`, `PnSelection`, `PnGlyph`, `PnGlyphHover`,
+`PnTextDim`, `PnButton`, `PnButtonBorder`, `PnSeparator`, `PnTile`, `PnBadge`,
+`PnToolChecked`, `PnBackdropShade` and `PnBannerShade` (gradients that fade a
+game's background into the window).
+
+Fullscreen keys (brushes): `FsBackground`, `FsHeader`, `FsPanel`,
+`FsPanelBorder`, `FsSidebar`, `FsRow`, `FsTile`, `FsButton`, `FsSelection`,
+`FsBadge`, `FsChip`, `FsFocus`, `FsGlyph`, `FsTextDim`, `FsPopup`,
+`FsPopupHeader`, `FsInput`, `FsBackdropShade`, `FsDetailsShade`; font: `FsFont`.
+
+Both: `SystemAccentColor` (and `SystemAccentColorDark1`–`3`, `Light1`–`3`)
+colour the standard controls (check boxes, sliders). A theme that fails to load
+leaves the default look and a notification with the reason.
 
 ## Install
 

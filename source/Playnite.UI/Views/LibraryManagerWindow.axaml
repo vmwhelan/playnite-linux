@@ -6,7 +6,7 @@
         Title="Library Manager"
         Width="820" Height="600" MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnPanel}">
+        Background="{DynamicResource PnPanel}">
   <Window.Styles>
     <Style Selector="TabControl > TabItem">
       <Setter Property="FontSize" Value="14" />
@@ -14,14 +14,14 @@
       <Setter Property="Padding" Value="14,0" />
     </Style>
     <Style Selector="ListBox.manager">
-      <Setter Property="Background" Value="#66060A16" />
-      <Setter Property="BorderBrush" Value="{StaticResource PnSeparator}" />
+      <Setter Property="Background" Value="{DynamicResource PnListBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PnSeparator}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
   </Window.Styles>
 
   <DockPanel>
-    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="Close" MinWidth="70" HorizontalContentAlignment="Center" Click="OnClose" IsCancel="True" />
         <TextBlock Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="4,0,12,0"

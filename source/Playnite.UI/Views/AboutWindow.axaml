@@ -4,7 +4,7 @@
         Title="About Playnite for Linux"
         Width="560" Height="560" CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PnPanel}">
+        Background="{DynamicResource PnPanel}">
   <!-- Upstream's About: logo, version, credits, contributors, links. -->
   <DockPanel Margin="20">
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,14,0,0">
@@ -21,7 +21,7 @@
     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,16,0,0"
                Text="A port of Playnite 10, the open source video game library manager, to Linux with Avalonia. Playnite is created by Josef Nemec; this port is an independent fork. Both are released under the MIT license." />
     <TextBlock DockPanel.Dock="Top" Text="Playnite's contributors" FontWeight="SemiBold" Margin="0,16,0,6" />
-    <Border Background="{StaticResource PnPanelRaised}" CornerRadius="4" Padding="10,8">
+    <Border Background="{DynamicResource PnPanelRaised}" CornerRadius="4" Padding="10,8">
       <ScrollViewer>
         <TextBlock x:Name="Contributors" TextWrapping="Wrap" Classes="dim" />
       </ScrollViewer>

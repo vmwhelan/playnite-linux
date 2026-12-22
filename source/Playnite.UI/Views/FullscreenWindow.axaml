@@ -8,8 +8,8 @@
         Title="Playnite Fullscreen"
         Focusable="True"
         WindowState="FullScreen"
-        Background="#0D1225"
-        FontFamily="{StaticResource TitilliumFont}"
+        Background="{DynamicResource FsBackground}"
+        FontFamily="{DynamicResource FsFont}"
         FontSize="22">
   <Window.Styles>
     <Style Selector="TextBlock.prompt">
@@ -34,10 +34,10 @@
       <Setter Property="Height" Value="62" />
       <Setter Property="BorderThickness" Value="3" />
       <Setter Property="BorderBrush" Value="#80FFFFFF" />
-      <Setter Property="Background" Value="#C0101A40" />
+      <Setter Property="Background" Value="{DynamicResource FsButton}" />
     </Style>
     <Style Selector="Border.dbutton.focus">
-      <Setter Property="BorderBrush" Value="#F7931E" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FsFocus}" />
     </Style>
     <Style Selector="Border.dbutton > TextBlock">
       <Setter Property="FontSize" Value="24" />
@@ -45,8 +45,8 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.panel">
-      <Setter Property="Background" Value="#141B33" />
-      <Setter Property="BorderBrush" Value="#3355CDFF" />
+      <Setter Property="Background" Value="{DynamicResource FsPanel}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FsPanelBorder}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="20" />
@@ -57,7 +57,7 @@
       <Setter Property="Focusable" Value="False" />
     </Style>
     <Style Selector="ListBox.menu ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#247BA0" />
+      <Setter Property="Background" Value="{DynamicResource FsSelection}" />
     </Style>
     <Style Selector="Border.key">
       <Setter Property="Height" Value="56" />
@@ -66,7 +66,7 @@
       <Setter Property="Background" Value="#22FFFFFF" />
     </Style>
     <Style Selector="Border.key.selected">
-      <Setter Property="Background" Value="#247BA0" />
+      <Setter Property="Background" Value="{DynamicResource FsSelection}" />
     </Style>
   </Window.Styles>
 
@@ -74,25 +74,18 @@
     <!-- Backdrop: selected game's background, darkened -->
     <!-- Fades between games after the selection rests 300 ms, as upstream's fullscreen FadeImage -->
     <views:FadeImage x:Name="Backdrop" Source="{Binding Library.SelectedGame.Background}" SourceUpdateDelay="300" IsVisible="{Binding ShowBackground}" />
-    <Border>
-      <Border.Background>
-        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-          <GradientStop Color="#990D1225" Offset="0" />
-          <GradientStop Color="#660D1225" Offset="0.4" />
-          <GradientStop Color="#AA0D1225" Offset="1" />
-        </LinearGradientBrush>
-      </Border.Background>
+    <Border Background="{DynamicResource FsBackdropShade}">
     </Border>
 
     <Grid RowDefinitions="110,*,100">
       <!-- Header (upstream): preset tabs with a dot under the current one, clock -->
-      <Border Grid.Row="0" Background="#B3142050">
+      <Border Grid.Row="0" Background="{DynamicResource FsHeader}">
         <DockPanel Margin="72,0,72,0">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="28" VerticalAlignment="Center">
             <!-- Notifications waiting (upstream's bell); the main menu opens them -->
             <StackPanel x:Name="NotificationsBell" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                         IsVisible="{Binding Notifications.HasMessages}">
-              <TextBlock Classes="icon" Text="&#xeea3;" FontSize="26" Foreground="#F7931E" VerticalAlignment="Center" />
+              <TextBlock Classes="icon" Text="&#xeea3;" FontSize="26" Foreground="{DynamicResource FsFocus}" VerticalAlignment="Center" />
               <TextBlock Text="{Binding Notifications.Count}" FontSize="24" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Classes="dim" IsVisible="{Binding ShowBattery}" VerticalAlignment="Center">
@@ -130,11 +123,11 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Border Background="#33247BA0" CornerRadius="16" Padding="14,4" Margin="30,0,0,10" VerticalAlignment="Center"
+            <Border Background="{DynamicResource FsChip}" CornerRadius="16" Padding="14,4" Margin="30,0,0,10" VerticalAlignment="Center"
                     IsVisible="{Binding Library.SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-              <TextBlock FontSize="18"><Run Text="Search: " Foreground="#A3A3A3" /><Run Text="{Binding Library.SearchText}" /></TextBlock>
+              <TextBlock FontSize="18"><Run Text="Search: " Foreground="{DynamicResource FsTextDim}" /><Run Text="{Binding Library.SearchText}" /></TextBlock>
             </Border>
-            <Border Background="#33247BA0" CornerRadius="16" Padding="14,4" Margin="0,0,0,10" VerticalAlignment="Center"
+            <Border Background="{DynamicResource FsChip}" CornerRadius="16" Padding="14,4" Margin="0,0,0,10" VerticalAlignment="Center"
                     IsVisible="{Binding Library.Filters.IsActive}">
               <TextBlock FontSize="18" Text="Filtered" />
             </Border>
@@ -144,7 +137,7 @@
 
       <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
         <!-- Filter sidebar (upstream's FiltersView), opened with the right stick click -->
-        <Border Width="400" Background="#F0142050" IsVisible="{Binding IsFilterPanelOpen}" Classes.unfocused="{Binding !IsFiltersOpen}">
+        <Border Width="400" Background="{DynamicResource FsSidebar}" IsVisible="{Binding IsFilterPanelOpen}" Classes.unfocused="{Binding !IsFiltersOpen}">
           <DockPanel Margin="16,0,16,12">
             <TextBlock DockPanel.Dock="Top" Text="{Binding FilterTitle}" FontSize="22" FontWeight="SemiBold" Margin="6,12,6,6"
                        IsVisible="{Binding HasFilterTitle}" />
@@ -168,7 +161,7 @@
                   <Setter Property="MinHeight" Value="48" />
                 </Style>
                 <Style Selector="Border.row.focus">
-                  <Setter Property="BorderBrush" Value="#F7931E" />
+                  <Setter Property="BorderBrush" Value="{DynamicResource FsFocus}" />
                   <Setter Property="Background" Value="#22000000" />
                 </Style>
                 <!-- The grid has focus: keep the place, without the focus color -->
@@ -184,7 +177,7 @@
               </ListBox.Styles>
               <ListBox.DataTemplates>
                 <DataTemplate x:DataType="vm:ActionMenuItem">
-                  <Border Classes="row" Classes.focus="{Binding IsSelected}" Background="#401B2A63">
+                  <Border Classes="row" Classes.focus="{Binding IsSelected}" Background="{DynamicResource FsRow}">
                     <TextBlock Text="{Binding Label}" FontSize="22" VerticalAlignment="Center" />
                   </Border>
                 </DataTemplate>
@@ -202,7 +195,7 @@
                   <Border Classes="row" Classes.focus="{Binding IsSelected}">
                     <DockPanel>
                       <TextBlock DockPanel.Dock="Right" Text="›" FontSize="30" VerticalAlignment="Center" />
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Hint}" FontSize="16" Foreground="#55CDFF" VerticalAlignment="Center" Margin="0,0,12,0" />
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Hint}" FontSize="16" Foreground="{DynamicResource FsGlyph}" VerticalAlignment="Center" Margin="0,0,12,0" />
                       <TextBlock Text="{Binding Label}" FontSize="22" VerticalAlignment="Center" />
                     </DockPanel>
                   </Border>
@@ -258,7 +251,7 @@
               <DataTemplate x:DataType="vm:GameViewModel">
                 <StackPanel Width="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).TileWidth}"
                             Height="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).TileHeight}" Loaded="OnTileLoaded">
-                  <Border Classes="tile" BorderThickness="4" Margin="10,10,10,4" Background="#1B2A63"
+                  <Border Classes="tile" BorderThickness="4" Margin="10,10,10,4" Background="{DynamicResource FsTile}"
                           Height="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).CoverHeight}">
                     <Panel>
                       <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center" Margin="16"
@@ -266,7 +259,7 @@
                       <Image Source="{Binding Cover}" Stretch="UniformToFill" />
                       <Border Background="#99000000" IsVisible="{Binding !IsInstalled}"
                               Opacity="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).DarkenUninstalled, Converter={x:Static vm:FullscreenConverters.DarkenOpacity}}" />
-                      <Border Background="#E0247BA0" CornerRadius="6" Padding="8,3" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Top"
+                      <Border Background="{DynamicResource FsBadge}" CornerRadius="6" Padding="8,3" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Top"
                               IsVisible="{Binding IsBusy}">
                         <TextBlock Text="{Binding PrimaryActionText}" FontSize="15" />
                       </Border>
@@ -282,7 +275,7 @@
       </Grid>
 
       <!-- Footer: button prompts, as upstream -->
-      <Border Grid.Row="2" Background="#B3142050">
+      <Border Grid.Row="2" Background="{DynamicResource FsHeader}">
         <DockPanel Margin="72,0">
           <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Spacing="2" MaxWidth="600">
             <TextBlock Text="{Binding Library.StatusMessage}" Classes="dim" FontSize="16" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" />
@@ -322,21 +315,13 @@
     </Grid>
 
     <!-- Game details (upstream): the background shows; cover, title, stats, buttons and description in the lower half -->
-    <Panel IsVisible="{Binding IsDetailsOpen}" Background="#0D1225">
+    <Panel IsVisible="{Binding IsDetailsOpen}" Background="{DynamicResource FsBackground}">
       <Image Source="{Binding Library.SelectedGame.Background}" Stretch="UniformToFill" VerticalAlignment="Top" />
-      <Border>
-        <Border.Background>
-          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Color="#100D1225" Offset="0" />
-            <GradientStop Color="#300D1225" Offset="0.3" />
-            <GradientStop Color="#C0101A40" Offset="0.55" />
-            <GradientStop Color="#F00D1530" Offset="0.85" />
-          </LinearGradientBrush>
-        </Border.Background>
+      <Border Background="{DynamicResource FsDetailsShade}">
       </Border>
       <Grid RowDefinitions="4*,6*" Margin="150,0,120,0" DataContext="{Binding Library.SelectedGame}" x:DataType="vm:GameViewModel">
         <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="0,0,0,40">
-          <Border VerticalAlignment="Top" BorderBrush="#202020" BorderThickness="0" Background="#1B2A63" BoxShadow="0 8 30 0 #A0000000"
+          <Border VerticalAlignment="Top" BorderBrush="#202020" BorderThickness="0" Background="{DynamicResource FsTile}" BoxShadow="0 8 30 0 #A0000000"
                   Width="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).DetailsCoverWidth}"
                   Height="{Binding $parent[Window].((vm:FullscreenViewModel)DataContext).DetailsCoverHeight}">
             <Panel>
@@ -409,10 +394,10 @@
         </Border>
 
         <!-- Game menu (upstream): a popup with the game's name and icon rows -->
-        <Border Width="560" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#F0102060" BoxShadow="0 10 40 0 #C0000000"
+        <Border Width="560" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource FsPopup}" BoxShadow="0 10 40 0 #C0000000"
                 IsVisible="{Binding IsMenuPopup}">
           <StackPanel>
-            <Border Background="#0C1A4A" Padding="20,16">
+            <Border Background="{DynamicResource FsPopupHeader}" Padding="20,16">
               <TextBlock Text="{Binding ListMenuTitle}" FontSize="24" TextWrapping="Wrap" />
             </Border>
             <ListBox ItemsSource="{Binding ListMenuItems}" SelectedItem="{Binding SelectedMenuItem}" Background="Transparent" Focusable="False" Margin="6">
@@ -424,7 +409,7 @@
                   <Setter Property="Focusable" Value="False" />
                 </Style>
                 <Style Selector="ListBoxItem:selected">
-                  <Setter Property="BorderBrush" Value="#F7931E" />
+                  <Setter Property="BorderBrush" Value="{DynamicResource FsFocus}" />
                 </Style>
                 <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
                   <Setter Property="Background" Value="#22000000" />
@@ -483,7 +468,7 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:ChoiceSetting">
                 <StackPanel Spacing="4">
-                  <TextBlock Text="{Binding Section}" FontSize="16" Foreground="#55CDFF" Margin="0,6,0,4" IsVisible="{Binding StartsFullscreenSection}" />
+                  <TextBlock Text="{Binding Section}" FontSize="16" Foreground="{DynamicResource FsGlyph}" Margin="0,6,0,4" IsVisible="{Binding StartsFullscreenSection}" />
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" FontSize="21" VerticalAlignment="Center" MaxWidth="480" TextTrimming="CharacterEllipsis">
                       <Run Text="‹ " Foreground="Gray" /><Run Text="{Binding Selected.Label}" /><Run Text=" ›" Foreground="Gray" />
@@ -506,9 +491,9 @@
             <TextBlock DockPanel.Dock="Right" Classes="dim" FontSize="18" VerticalAlignment="Center">
               <Run Text="{Binding Library.Games.Count}" /><Run Text=" games" />
             </TextBlock>
-            <Border Background="#0A0E1E" CornerRadius="8" Padding="16,10" BorderBrush="#55CDFF" BorderThickness="1" Margin="0,0,20,0">
+            <Border Background="{DynamicResource FsInput}" CornerRadius="8" Padding="16,10" BorderBrush="{DynamicResource FsGlyph}" BorderThickness="1" Margin="0,0,20,0">
               <TextBlock FontSize="28" MinWidth="500">
-                <Run Text="{Binding Keyboard.Text}" /><Run Text="▏" Foreground="#55CDFF" />
+                <Run Text="{Binding Keyboard.Text}" /><Run Text="▏" Foreground="{DynamicResource FsGlyph}" />
               </TextBlock>
             </Border>
           </DockPanel>

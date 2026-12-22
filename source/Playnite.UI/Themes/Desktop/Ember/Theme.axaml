@@ -1,0 +1,51 @@
+<!--
+  Ember (desktop): Warm charcoal with an orange accent.
+  A theme overrides Playnite's colours by key; leave a key out to keep the default. It can also hold
+  styles (<Style Selector="...">) to change more of the desktop window and its dialogs.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <SolidColorBrush x:Key="PnBackground" Color="#17120F" />
+    <SolidColorBrush x:Key="PnPanel" Color="#211A16" />
+    <SolidColorBrush x:Key="PnPanelRaised" Color="#2A211C" />
+    <SolidColorBrush x:Key="PnAccent" Color="#D9822B" />
+    <SolidColorBrush x:Key="PnTextDim" Color="#A89C92" />
+    <SolidColorBrush x:Key="PnGlyph" Color="#FFB36B" />
+    <SolidColorBrush x:Key="PnSelection" Color="#4A3426" />
+    <SolidColorBrush x:Key="PnButton" Color="#120E0C" />
+    <SolidColorBrush x:Key="PnButtonBorder" Color="#33FFB36B" />
+    <SolidColorBrush x:Key="PnSeparator" Color="#664A3426" />
+    <SolidColorBrush x:Key="PnPopup" Color="#2C231E" />
+    <SolidColorBrush x:Key="PnAccentHover" Color="#E8994A" />
+    <SolidColorBrush x:Key="PnGlyphHover" Color="#FFD0A0" />
+    <SolidColorBrush x:Key="PnTile" Color="#3A2A20" />
+    <SolidColorBrush x:Key="PnBadge" Color="#CCB5651D" />
+    <SolidColorBrush x:Key="PnToolChecked" Color="#18FFB36B" />
+    <SolidColorBrush x:Key="PnBar" Color="#99120E0C" />
+    <SolidColorBrush x:Key="PnBarLight" Color="#66120E0C" />
+    <SolidColorBrush x:Key="PnListBackground" Color="#55120E0C" />
+    <LinearGradientBrush x:Key="PnBackdropShade" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#4017120F" Offset="0" />
+      <GradientStop Color="#9917120F" Offset="0.55" />
+      <GradientStop Color="#FF17120F" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PnBannerShade" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#3017120F" Offset="0" />
+      <GradientStop Color="#9017120F" Offset="0.55" />
+      <GradientStop Color="#FF17120F" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PnWindowBackground" StartPoint="50%,-20%" EndPoint="40%,100%">
+      <GradientStop Color="#3A2618" Offset="0" />
+      <GradientStop Color="#17120F" Offset="0.4" />
+    </LinearGradientBrush>
+    <!-- Accent of the standard controls (check boxes, sliders, focus). -->
+    <Color x:Key="SystemAccentColor">#D9822B</Color>
+    <Color x:Key="SystemAccentColorDark1">#B56A1F</Color>
+    <Color x:Key="SystemAccentColorDark2">#8F5216</Color>
+    <Color x:Key="SystemAccentColorDark3">#6A3C0F</Color>
+    <Color x:Key="SystemAccentColorLight1">#E89A4D</Color>
+    <Color x:Key="SystemAccentColorLight2">#F2B370</Color>
+    <Color x:Key="SystemAccentColorLight3">#F8CC96</Color>
+  </Styles.Resources>
+</Styles>

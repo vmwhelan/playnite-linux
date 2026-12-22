@@ -8,13 +8,13 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0,1" />
-      <Setter Property="Foreground" Value="#55CDFF" />
+      <Setter Property="Foreground" Value="{DynamicResource PnGlyph}" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
     <Style Selector="Button.valuelink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#9ADFFF" />
+      <Setter Property="Foreground" Value="{DynamicResource PnGlyphHover}" />
     </Style>
     <Style Selector="Button.valuelink TextBlock">
       <Setter Property="TextWrapping" Value="Wrap" />
@@ -44,14 +44,7 @@
       <!-- Banner: the background scales with the width; title, buttons and cover sit on its lower edge -->
       <Panel x:Name="Banner" ClipToBounds="True">
         <Image x:Name="BannerImage" Source="{Binding Background}" Stretch="UniformToFill" VerticalAlignment="Top" IsVisible="{Binding ShowBackground}" />
-        <Border x:Name="BannerShade" VerticalAlignment="Top">
-          <Border.Background>
-            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-              <GradientStop Color="#300D1225" Offset="0" />
-              <GradientStop Color="#900D1225" Offset="0.55" />
-              <GradientStop Color="#FF0D1225" Offset="1" />
-            </LinearGradientBrush>
-          </Border.Background>
+        <Border x:Name="BannerShade" VerticalAlignment="Top" Background="{DynamicResource PnBannerShade}">
         </Border>
         <Grid x:Name="Header" ColumnDefinitions="*,Auto" ColumnSpacing="24" VerticalAlignment="Bottom" Margin="40,90,40,0">
           <StackPanel Spacing="14" VerticalAlignment="Bottom">
@@ -70,7 +63,7 @@
             <TextBlock Text="{Binding StateText}" Classes="dim" TextWrapping="Wrap" IsVisible="{Binding IsBusy}" />
           </StackPanel>
           <Border Grid.Column="1" x:Name="CoverBox" IsVisible="{Binding ShowCover}" Width="124" Height="166" Margin="0,0,0,6"
-                  VerticalAlignment="Bottom" BorderBrush="Black" BorderThickness="3" Background="#1B2A63" BoxShadow="0 4 16 0 #80000000">
+                  VerticalAlignment="Bottom" BorderBrush="Black" BorderThickness="3" Background="{DynamicResource PnTile}" BoxShadow="0 4 16 0 #80000000">
             <Panel>
               <TextBlock Text="{Binding Initials}" FontSize="32" FontWeight="Bold" Classes="dim"
                          HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />

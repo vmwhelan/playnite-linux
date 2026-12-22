@@ -23,6 +23,8 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <!-- Loads themes' Theme.axaml at runtime. -->
+    <PackageReference Include="Avalonia.Markup.Xaml.Loader" Version="12.2.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
@@ -35,5 +37,10 @@
   <ItemGroup>
     <!-- Upstream's theme assets: IcoFont (icons), Titillium Web (fullscreen font) and the app logo. -->
     <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Built-in themes: loaded at runtime from Themes/ next to the program, like the user's own (not compiled in). -->
+    <AvaloniaXaml Remove="Themes\**" />
+    <Content Include="Themes\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

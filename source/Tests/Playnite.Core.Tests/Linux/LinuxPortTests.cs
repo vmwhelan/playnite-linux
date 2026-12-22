@@ -148,7 +148,15 @@ namespace Playnite.Tests.Linux
                 Assert.AreEqual(Environment.ProcessId, parent);
                 Assert.IsTrue(proc.TryGetMainModuleFileName(out var exe));
                 StringAssert.EndsWith("/sleep", exe);
-                StringAssert.Contains("sleep 30", proc.GetCommandLine());
+                // Just after it starts, /proc can still show an empty command line: give it a moment.
+                var commandLine = proc.GetCommandLine();
+                for (var i = 0; i < 50 && string.IsNullOrEmpty(commandLine); i++)
+                {
+                    System.Threading.Thread.Sleep(20);
+                    commandLine = proc.GetCommandLine();
+                }
+
+                StringAssert.Contains("sleep 30", commandLine);
                 Assert.IsTrue(LinuxProc.IsOwnedByCurrentUser(proc.Id));
             }
             finally
@@ -164,6 +172,14 @@ namespace Playnite.Tests.Linux
             // tracking must follow the child, like a launcher starting a game.
             using var shell = Process.Start(new ProcessStartInfo("sh", "-c \"sleep 2 & sleep 0.5\"") { UseShellExecute = false });
             var monitor = new MonitorProcessTree(shell.Id);
+            // The monitor learns children while their parent runs (Playnite checks every second); on a busy
+            // machine the shell may not have started sleep yet, so check until it has.
+            var children = $"/proc/{shell.Id}/task/{shell.Id}/children";
+            for (var i = 0; i < 100 && (!File.Exists(children) || File.ReadAllText(children).Trim().Length == 0); i++)
+            {
+                Thread.Sleep(10);
+            }
+
             Assert.IsTrue(monitor.IsProcessTreeRunning());
             shell.WaitForExit();
             Assert.IsTrue(monitor.IsProcessTreeRunning(), "child sleep should still be tracked");
