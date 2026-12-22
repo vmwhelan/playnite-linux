@@ -33,7 +33,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\Playnite.DesktopApp\Themes\Desktop\Default\Images\applogo.png" Pack="true" PackagePath="images\" />
+    <None Include="..\Playnite.UI\Assets\Images\applogo.png" Pack="true" PackagePath="images\" />
     <None Include="readme.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
