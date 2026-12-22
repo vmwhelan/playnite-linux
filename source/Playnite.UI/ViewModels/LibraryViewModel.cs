@@ -456,8 +456,20 @@ namespace Playnite.UI.ViewModels
                 DisplayItemsUpdating?.Invoke(false, keepScroll);
             }
         }
+        /// <summary>
+        /// The selection is the one Refresh made (the top game), not one the user or code chose: it follows the
+        /// top of the list while grouping, pins and filters settle (the grouping is restored after the first refresh).
+        /// </summary>
+        private bool autoSelected;
+        private bool selectingTop;
+
         partial void OnSelectedGameChanged(GameViewModel value)
         {
+            if (!selectingTop)
+            {
+                autoSelected = false;
+            }
+
             value?.EnsureBackground();
             if (value != null && !SelectedGames.Contains(value))
             {
@@ -517,10 +529,19 @@ namespace Playnite.UI.ViewModels
                 selectOnRefresh = Guid.Empty;
             }
 
+            var followTop = autoSelected && selected == SelectedGame;
             if (result.SequenceEqual(Games))
             {
                 UpdateDisplayItems(result);
-                SelectedGame = selected;
+                if (followTop || selected == null)
+                {
+                    SelectTop(result);
+                }
+                else
+                {
+                    SelectedGame = selected;
+                }
+
                 return;
             }
 
@@ -533,8 +554,58 @@ namespace Playnite.UI.ViewModels
             OnPropertyChanged(nameof(IsFilteredEmpty));
             OnPropertyChanged(nameof(HasNoVisibleGames));
 
-            SelectedGame = selected != null && result.Contains(selected) ? selected : result.FirstOrDefault();
+            var keep = selected != null && result.Contains(selected) && !followTop;
+            SelectedGame = keep ? selected : null;
             UpdateDisplayItems(result);
+            if (!keep)
+            {
+                // The first game as the list shows it: grouped, pinned groups first. Not the first by sort order,
+                // which can be anywhere once games are grouped.
+                SelectTop(result);
+            }
+        }
+
+        private void SelectTop(IReadOnlyList<GameViewModel> sorted)
+        {
+            selectingTop = true;
+            try
+            {
+                SelectedGame = FirstListedGame(sorted);
+                autoSelected = SelectedGame != null;
+            }
+            finally
+            {
+                selectingTop = false;
+            }
+        }
+
+        /// <summary>The game at the top of the desktop list (in a collapsed group too); the first sorted game when not grouped.</summary>
+        private GameViewModel FirstListedGame(IReadOnlyList<GameViewModel> sorted)
+        {
+            if (GroupBy == GroupableField.None)
+            {
+                return sorted.FirstOrDefault();
+            }
+
+            foreach (var item in DisplayItems)
+            {
+                if (item is GameViewModel game)
+                {
+                    return game;
+                }
+
+                // A collapsed group's first game, in sort order.
+                if (item is GameGroupHeader header && header.IsCollapsed)
+                {
+                    var first = sorted.FirstOrDefault(g => Grouping.GroupsOf(g.Game, GroupBy).Any(a => a.Key == header.Key));
+                    if (first != null)
+                    {
+                        return first;
+                    }
+                }
+            }
+
+            return sorted.FirstOrDefault();
         }
 
         /// <summary>The main action: play an installed game, or install one its launcher can install.</summary>

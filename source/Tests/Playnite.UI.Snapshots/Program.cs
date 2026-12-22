@@ -215,7 +215,7 @@ namespace Playnite.UI.Snapshots
             ok &= Check(desktop.Icon != null && dialog.Icon != null, $"windows (dialogs too) carry Playnite's icon for the taskbar ({desktop.Icon != null}, {dialog.Icon != null})");
             dialog.Close();
             ok &= FontTest(desktop, outDir);
-            ok &= GroupingTest(desktopModel, desktop, outDir);
+            ok &= GroupingTest(session, desktopModel, desktop, outDir);
             ok &= PinnedGroupsTest(desktopModel, desktop, outDir);
             ok &= MultiSelectTest(session, desktopModel, desktop, outDir);
             ok &= FilterPresetsTest(session, desktopModel, desktop, outDir);
@@ -1316,12 +1316,39 @@ namespace Playnite.UI.Snapshots
             return ok;
         }
 
-        private static bool GroupingTest(DesktopViewModel model, DesktopWindow window, string outDir)
+        private static bool GroupingTest(PlayniteSession session, DesktopViewModel model, DesktopWindow window, string outDir)
         {
             var library = model.Library;
+            bool ok0;
+            // At startup (grouping restored from the settings after the library's first refresh), the selected game
+            // is the one at the top of the list: the first of the first pinned group, not the first by name.
+            {
+                var settings = new PlayniteSettings();
+                settings.ViewSettings.GroupingOrder = SDK.Models.GroupableField.Genre;
+                var pins = new Dictionary<string, List<string>>();
+                var fresh = new LibraryViewModel(session.Library, session.Launcher, session.Importer) { PinnedGroupsStore = () => pins };
+                var firstByName = fresh.SelectedGame;
+                _ = new DesktopViewModel(fresh, new NullShell(), settings);
+                var top = fresh.DisplayItems.OfType<GameViewModel>().FirstOrDefault();
+                ok0 = Check(top != null && fresh.SelectedGame == top,
+                    $"at startup, grouped, the top game is selected ({fresh.SelectedGame?.Name}, top {top?.Name}, first by name {firstByName?.Name})");
+                var lastGroup = fresh.DisplayItems.OfType<GameGroupHeader>().Last();
+                fresh.SetPinned(lastGroup, true);
+                fresh.Refresh();
+                top = fresh.DisplayItems.OfType<GameViewModel>().FirstOrDefault();
+                ok0 &= Check(fresh.DisplayItems.First() == lastGroup && fresh.SelectedGame == top,
+                    $"with a group pinned, the selection is the pinned group's first game ({fresh.SelectedGame?.Name}, top {top?.Name})");
+                fresh.SelectedGame = fresh.DisplayItems.OfType<GameViewModel>().Last();
+                var chosen = fresh.SelectedGame;
+                fresh.SetPinned(lastGroup, false);
+                fresh.Refresh();
+                ok0 &= Check(fresh.SelectedGame == chosen, "a game the user picked stays selected when the grouping changes");
+            }
+
             library.GroupBy = SDK.Models.GroupableField.Genre;
             var headers = library.DisplayItems.OfType<GameGroupHeader>().ToList();
-            var ok = Check(headers.Count > 1 && headers.Last().Title == "No genre" || headers.All(a => a.Title != "No genre"),
+            var ok = ok0;
+            ok &= Check(headers.Count > 1 && headers.Last().Title == "No genre" || headers.All(a => a.Title != "No genre"),
                 $"games grouped by genre, no-genre group last ({string.Join(", ", headers.Select(a => a.Title))})");
             ok &= Check(library.DisplayItems.First() is GameGroupHeader, "list starts with a group header");
             var action = headers.FirstOrDefault(a => a.Title == "Action");
