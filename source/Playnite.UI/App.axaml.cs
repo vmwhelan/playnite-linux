@@ -46,6 +46,7 @@ namespace Playnite.UI
                     Metadata = MetadataSourcesFor(session).CreateUpdater(session.Database),
                     DownloadMetadataAfterUpdate = () => session.AppSettings.Linux.DownloadMetadataForNewGames,
                     PinnedGroupsStore = () => session.AppSettings.Linux.PinnedGroups,
+                    PinsChanged = () => session.AppSettings.SaveSettings(),
                     AfterImport = result =>
                     {
                         if (session.AppSettings.GameSortingNameAutofill)
@@ -109,6 +110,17 @@ namespace Playnite.UI
                     fullscreenModel?.Dispose();
                     session?.Dispose();
                 };
+
+                // Quit Session in Moonlight, logging out or a closed terminal stop Playnite with a signal:
+                // shut down normally so settings and the library are saved.
+                foreach (var signal in new[] { System.Runtime.InteropServices.PosixSignal.SIGTERM, System.Runtime.InteropServices.PosixSignal.SIGHUP, System.Runtime.InteropServices.PosixSignal.SIGINT })
+                {
+                    stopSignals.Add(System.Runtime.InteropServices.PosixSignalRegistration.Create(signal, context =>
+                    {
+                        context.Cancel = true;
+                        Exit();
+                    }));
+                }
             }
 
             base.OnFrameworkInitializationCompleted();
@@ -302,6 +314,7 @@ namespace Playnite.UI
             metadataSources ??= new Playnite.UI.Services.MetadataSources(s.Database, () => s.AppSettings);
 
         private WindowState stateBeforeGame = WindowState.Normal;
+        private readonly List<System.Runtime.InteropServices.PosixSignalRegistration> stopSignals = new();
         private bool minimizedForGame;
 
         /// <summary>Upstream's "after launch" options: minimize or close Playnite once a game runs.</summary>
@@ -394,8 +407,9 @@ namespace Playnite.UI
                 }
             };
             window.Show();
-            window.Activate();
+            // Close the old window first: closing it after activating can hand keyboard focus back to the desktop.
             old?.Close();
+            window.Activate();
         }
 
         public void Exit()

@@ -5,6 +5,7 @@
         x:Class="Playnite.UI.Views.FullscreenWindow"
         x:DataType="vm:FullscreenViewModel"
         Title="Playnite Fullscreen"
+        Focusable="True"
         WindowState="FullScreen"
         Background="#0D1225"
         FontFamily="{StaticResource TitilliumFont}"

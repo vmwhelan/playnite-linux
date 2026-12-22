@@ -571,6 +571,9 @@ namespace Playnite.UI.ViewModels
         }
 
         /// <summary>Handles a navigation input from controller or keyboard. Returns true if used.</summary>
+        /// <summary>F11: back to desktop mode, as the desktop's F11 opens this one.</summary>
+        public void BackToDesktop() => shell.SwitchToDesktop();
+
         public bool HandleInput(ControllerInput input)
         {
             if (SwapConfirmCancel)

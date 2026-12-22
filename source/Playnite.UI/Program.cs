@@ -20,7 +20,9 @@ namespace Playnite.UI
         {
             StartupOptions.Current = StartupOptions.Parse(args);
             var options = StartupOptions.Current;
-            Instance = new Services.SingleInstance(options.UserDataDir);
+            // Keyed on the data folder actually used, not the folder Playnite was started from: Sunshine,
+            // autostart and a terminal start from different ones and must still find the running copy.
+            Instance = new Services.SingleInstance(string.IsNullOrEmpty(options.UserDataDir) ? Playnite.PlaynitePaths.ConfigRootPath : options.UserDataDir);
             // A second start hands its request to the running Playnite: play a game, switch mode
             // (--fullscreen from Moonlight/Sunshine, --desktop when the stream ends), or just come to the front.
             if (Instance.TrySend(RequestFor(options)))

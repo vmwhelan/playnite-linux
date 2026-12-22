@@ -189,7 +189,7 @@ Early. What works today:
   Also **Guide** opens the main menu and **LT/RT** page through the grid. With
   *Swap A and B* (Settings › Input) A and B trade places. Keyboard: Enter, Esc,
   arrows, X, Y, F (filters), R (presets), F1 (menu), F2/F3 or Q/E (presets),
-  Tab or M (game options), Page Up/Down.
+  Tab or M (game options), Page Up/Down, F11 (back to desktop mode).
 - **Launching**: native programs, URLs and URIs (`xdg-open`), shell scripts,
   emulators, and Windows `.exe`/`.bat`/`.msi` through
   [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (Proton) or

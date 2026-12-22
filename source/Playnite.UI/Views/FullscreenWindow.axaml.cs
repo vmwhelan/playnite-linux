@@ -25,6 +25,13 @@ namespace Playnite.UI.Views
             {
                 UpdateTileSize();
                 ScrollToSelection();
+                // Arrows, Enter and F11 need keyboard focus: ask again once the window is mapped (a request made
+                // while it was still being shown can be ignored), and focus the window itself so keys have a target.
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    Activate();
+                    Focus();
+                }, Avalonia.Threading.DispatcherPriority.Background);
             };
         }
 
@@ -136,6 +143,14 @@ namespace Playnite.UI.Views
         {
             if (model == null)
             {
+                return;
+            }
+
+            if (e.Key == Key.F11)
+            {
+                // After this key event: the switch closes this window.
+                e.Handled = true;
+                Avalonia.Threading.Dispatcher.UIThread.Post(model.BackToDesktop);
                 return;
             }
 

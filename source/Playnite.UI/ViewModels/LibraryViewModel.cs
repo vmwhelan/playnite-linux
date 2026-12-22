@@ -971,6 +971,9 @@ namespace Playnite.UI.ViewModels
         /// <summary>Pinned groups by grouping field (Settings keeps them; tests use their own).</summary>
         public Func<Dictionary<string, List<string>>> PinnedGroupsStore { get; set; }
 
+        /// <summary>Called after pins change, to save them right away (not only when Playnite exits).</summary>
+        public Action PinsChanged { get; set; }
+
         private readonly Dictionary<string, List<string>> localPins = new();
 
         private List<string> Pins(bool create = false)
@@ -997,6 +1000,7 @@ namespace Playnite.UI.ViewModels
                 pins.Add(header.Key);
             }
 
+            PinsChanged?.Invoke();
             Refresh();
         }
 
@@ -1012,6 +1016,7 @@ namespace Playnite.UI.ViewModels
             }
 
             (pins[index], pins[target]) = (pins[target], pins[index]);
+            PinsChanged?.Invoke();
             Refresh();
         }
 

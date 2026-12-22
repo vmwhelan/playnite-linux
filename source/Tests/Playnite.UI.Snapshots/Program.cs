@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -27,7 +28,8 @@ namespace Playnite.UI.Snapshots
     internal class NullShell : IAppShell
     {
         public static PlayniteSession Session;
-        public void SwitchToDesktop() { }
+        public static int DesktopSwitches;
+        public void SwitchToDesktop() => DesktopSwitches++;
         public void SwitchToFullscreen() { }
         public void Exit() { }
         public SettingsViewModel CreateSettings() => new SettingsViewModel(Session.AppSettings, Session.Importer, Session.Database,
@@ -202,6 +204,7 @@ namespace Playnite.UI.Snapshots
             Snapshot(fullscreen, Path.Combine(outDir, "fullscreen.png"));
             ok &= FullscreenTest(fullscreenModel, library, fullscreen, outDir);
             ok &= BackgroundFadeTest(library, fullscreen);
+            ok &= FullscreenKeyboardTest(library, fullscreen);
             fullscreen.Close();
             fullscreenModel.Dispose();
 
@@ -620,6 +623,29 @@ namespace Playnite.UI.Snapshots
         }
 
         /// <summary>Fullscreen backgrounds wait until the selection rests, then fade, as upstream.</summary>
+        /// <summary>Real key presses reach the fullscreen view (arrows move the selection) even with nothing focused.</summary>
+        private static bool FullscreenKeyboardTest(LibraryViewModel library, FullscreenWindow window)
+        {
+            window.Show();
+            Pump(50);
+            var start = library.SelectedGame;
+            window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+            window.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+            Pump(50);
+            var ok = Check(library.SelectedGame != null && library.SelectedGame != start,
+                $"the right arrow moves the fullscreen selection (focused: {window.FocusManager?.GetFocusedElement()?.GetType().Name ?? "nothing"})");
+            window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+            window.KeyRelease(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+            Pump(50);
+            ok &= Check(library.SelectedGame == start, "the left arrow moves it back");
+            var switches = NullShell.DesktopSwitches;
+            window.KeyPress(Key.F11, RawInputModifiers.None, PhysicalKey.F11, null);
+            window.KeyRelease(Key.F11, RawInputModifiers.None, PhysicalKey.F11, null);
+            Pump(50);
+            ok &= Check(NullShell.DesktopSwitches == switches + 1, "F11 goes back to desktop mode");
+            return ok;
+        }
+
         private static bool BackgroundFadeTest(LibraryViewModel library, FullscreenWindow window)
         {
             var backdrop = window.FindControl<FadeImage>("Backdrop");
@@ -693,10 +719,13 @@ namespace Playnite.UI.Snapshots
             var natural = Headers().Select(a => a.Title).ToList();
             var linux = Headers().First(a => a.Title == "PC (Linux)");
             var windows = Headers().First(a => a.Title == "PC (Windows)");
+            var saves = 0;
+            library.PinsChanged = () => saves++;
             library.SetPinned(windows, true);
             library.SetPinned(Headers().First(a => a.Title == "PC (Linux)"), true);
+            var pinSaved = Check(saves == 2, "each pin is saved right away, not only when Playnite exits");
             var titles = Headers().Select(a => a.Title).ToList();
-            var ok = Check(titles.Take(2).SequenceEqual(new[] { "PC (Windows)", "PC (Linux)" }) && Headers().Take(2).All(a => a.IsPinned) && !Headers()[2].IsPinned,
+            var ok = pinSaved & Check(titles.Take(2).SequenceEqual(new[] { "PC (Windows)", "PC (Linux)" }) && Headers().Take(2).All(a => a.IsPinned) && !Headers()[2].IsPinned,
                 $"pinned groups come first, in pin order ({string.Join(", ", titles.Take(3))})");
             Snapshot(window, Path.Combine(outDir, "desktop-pinned-groups.png"));
             library.MovePinned(Headers().First(a => a.Title == "PC (Linux)"), -1);
