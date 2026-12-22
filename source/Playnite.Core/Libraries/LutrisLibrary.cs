@@ -277,6 +277,10 @@ namespace Playnite.Libraries
             }
         }
 
+        public override bool CanOpenClient => IsAvailable;
+
+        public override void OpenClient() => StartLutris(string.Empty);
+
         /// <summary>Owned store games install through Lutris's install page for the game.</summary>
         public override bool CanInstall(Game game) => !game.IsInstalled && TryParseServiceGameId(game.GameId, out _, out _) && IsAvailable;
 

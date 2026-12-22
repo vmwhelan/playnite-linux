@@ -227,6 +227,10 @@ namespace Playnite.Libraries
 
         public override void Install(Game game) => Playnite.Common.ProcessStarter.StartUrl($"itch://games/{game.GameId}");
 
+        public override bool CanOpenClient => IsAvailable;
+
+        public override void OpenClient() => Playnite.Common.ProcessStarter.StartUrl("itch://library");
+
         public override AutomaticPlayController GetPlayController(Game game)
         {
             var caveId = FindCaveId(game);

@@ -164,6 +164,18 @@
                 </CheckBox>
               </StackPanel>
             </DataTemplate>
+            <DataTemplate x:DataType="vm:TextSetting">
+              <StackPanel IsEnabled="{Binding IsEnabled}">
+                <TextBlock Classes="pageheader" Text="{Binding Section}" IsVisible="{Binding IsFirstInSection}" />
+                <Grid ColumnDefinitions="*,340" ColumnSpacing="16" Margin="0,4">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Description}" Classes="dim" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" />
+                  </StackPanel>
+                  <TextBox Grid.Column="1" Text="{Binding Value}" PlaceholderText="{Binding Placeholder}" VerticalAlignment="Center" />
+                </Grid>
+              </StackPanel>
+            </DataTemplate>
             <DataTemplate x:DataType="vm:NumberSetting">
               <StackPanel IsEnabled="{Binding IsEnabled}">
                 <TextBlock Classes="pageheader" Text="{Binding Section}" IsVisible="{Binding IsFirstInSection}" />

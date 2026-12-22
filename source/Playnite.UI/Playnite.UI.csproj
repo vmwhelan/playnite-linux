@@ -30,6 +30,7 @@
     <InternalsVisibleTo Include="Playnite.UI.Snapshots" />
     <!-- SDL controller mappings shipped with upstream. -->
     <None Include="..\Playnite\gamecontrollerdb.txt" Link="gamecontrollerdb.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Playnite\contributors.txt" Link="contributors.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <!-- Upstream's theme assets: IcoFont (icons), Titillium Web (fullscreen font) and the app logo. -->

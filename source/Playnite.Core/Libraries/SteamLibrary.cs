@@ -254,6 +254,10 @@ namespace Playnite.Libraries
 
         public override bool CanShutdownClient => IsAvailable;
 
+        public override bool CanOpenClient => IsAvailable;
+
+        public override void OpenClient() => Playnite.Common.ProcessStarter.StartUrl("steam://open/main");
+
         // steam://exit works for native and Flatpak Steam alike.
         public override void ShutdownClient() => ProcessStarter.StartUrl("steam://exit");
 

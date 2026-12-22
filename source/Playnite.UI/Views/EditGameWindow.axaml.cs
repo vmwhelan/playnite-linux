@@ -28,6 +28,71 @@ namespace Playnite.UI.Views
         /// <summary>The metadata sources for "Download Metadata…"; null hides it.</summary>
         public Playnite.Metadata.MetadataUpdater Metadata { get; set; }
 
+        /// <summary>For the web image search terms and safe search; null uses upstream's defaults.</summary>
+        public PlayniteSettings AppSettings { get; set; }
+
+        /// <summary>Shows the web image search; tests replace it.</summary>
+        public System.Func<ImageSearchViewModel, Task<Playnite.Linux.WebImage>> ShowImageSearch { get; set; }
+
+        /// <summary>The search term for an image slot: Settings › Metadata's term (or upstream's default) with the game's values.</summary>
+        public string ImageSearchTerm(ImageSlot slot)
+        {
+            var kind = slot == Model.Icon ? "icon" : slot == Model.Background ? "background" : "cover";
+            var custom = kind switch
+            {
+                "icon" => AppSettings?.WebImageSarchIconTerm,
+                "background" => AppSettings?.WebImageSarchBackgroundTerm,
+                _ => AppSettings?.WebImageSarchCoverTerm
+            };
+            int? year = Playnite.SDK.Models.ReleaseDate.TryDeserialize(Model.ReleaseDate?.Trim() ?? string.Empty, out var date) ? date.Year : null;
+            return Playnite.Linux.WebImageSearch.ExpandTerm(string.IsNullOrWhiteSpace(custom) ? Playnite.Linux.WebImageSearch.DefaultTerm(kind) : custom,
+                Model.Name, year, Model.Platforms.CheckedNames.FirstOrDefault(), Model.Developers.CheckedNames, Model.Publishers.CheckedNames);
+        }
+
+        private async void OnImageSearch(object sender, RoutedEventArgs e)
+        {
+            var slot = Item<ImageSlot>(sender);
+            if (slot == null)
+            {
+                return;
+            }
+
+            bool? safe = AppSettings?.WebImageSafeSearch switch
+            {
+                SafeSearchSettings.On => true,
+                SafeSearchSettings.Off => false,
+                _ => null
+            };
+            var search = new ImageSearchViewModel($"{slot.Title}: search the web", ImageSearchTerm(slot), safe, transparent: slot == Model.Icon);
+            var chosen = ShowImageSearch != null
+                ? await ShowImageSearch(search)
+                : await new ImageSearchWindow { DataContext = search }.ShowDialog<Playnite.Linux.WebImage>(this);
+            if (chosen == null)
+            {
+                return;
+            }
+
+            Model.StatusText = "Downloading the image…";
+            try
+            {
+                // The full image; if its site refuses, the search's thumbnail is better than nothing.
+                var file = await Task.Run(() => EditGameViewModel.DownloadToTemp(Metadata, chosen.ImageUrl)
+                    ?? EditGameViewModel.DownloadToTemp(Metadata, chosen.ThumbnailUrl));
+                if (file == null)
+                {
+                    Model.StatusText = "The image couldn't be downloaded.";
+                    return;
+                }
+
+                slot.SetFile(file);
+                Model.StatusText = null;
+            }
+            catch (Exception ex)
+            {
+                Model.StatusText = $"The image couldn't be downloaded: {ex.Message}";
+            }
+        }
+
         private EditGameViewModel Model => (EditGameViewModel)DataContext;
 
         public static readonly FilePickerFileType ImageFiles = new("Images") { Patterns = new[] { "*.jpg", "*.jpeg", "*.png", "*.webp", "*.bmp", "*.ico" } };

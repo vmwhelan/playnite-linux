@@ -178,6 +178,15 @@ Early. What works today:
     and which source to ask first (the rest follow in the usual order).
   The choices are remembered. The game menu's *Download Metadata* and the
   download after library updates still only fill empty fields.
+  In the game editor's Media tab, the search button on the icon, cover and
+  background searches the web for images, as upstream: the search term
+  (Settings › Metadata › Web image search; upstream's `"{Name}" cover` by
+  default, with {Name}, {ReleaseYear}, {Platform}, {Developers} and
+  {Publishers}) goes to Bing Images, the results show as thumbnails with
+  their sizes, and the one you pick is downloaded. Icon searches ask for
+  transparent images. Upstream reads Google or DuckDuckGo in a hidden
+  browser; DuckDuckGo blocks direct requests, so this uses Bing's results
+  page. Only the search words are sent, when you search.
   In the game editor, *Download Metadata…* works like upstream's: pick a
   source, search it in *Select Item* (the current match is listed first), and
   for fields that already hold something different choose the current or the
@@ -237,6 +246,20 @@ Ctrl+F (or the magnifier in the top bar) opens upstream's search window:
 Enter goes to the game (clearing filters that hide it) or runs the command,
 Shift+Enter plays or installs, Ctrl+Enter edits, Esc closes. The box in the top
 bar still filters the library by name.
+
+## Menus: tools, clients, help
+
+As upstream's main menu:
+
+- **Tools** runs your software tools: programs, scripts or links kept in the
+  library (*Library › Software Tools…* edits them: name, program, arguments,
+  working folder). Windows programs (`.exe`) run with umu or Wine. Tools
+  brought over from Windows Playnite keep working if their program exists here;
+  PowerShell script tools don't run. The tray menu lists them too.
+- **Open Client** opens Steam, Lutris, Heroic or the itch.io app, those found
+  on this computer.
+- **Help** opens this guide, upstream's user manual and the project page;
+  **About Playnite for Linux** shows the build and upstream's contributors.
 
 ## Notifications
 

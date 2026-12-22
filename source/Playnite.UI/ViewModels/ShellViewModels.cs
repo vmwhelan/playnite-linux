@@ -173,6 +173,9 @@ namespace Playnite.UI.ViewModels
 
         private PlayniteSettings Settings => settings ?? defaults;
 
+        /// <summary>The app settings (defaults in tests), for windows opened from the desktop.</summary>
+        public PlayniteSettings AppSettings => Settings;
+
         /// <summary>Library › Download Metadata…: the window's model for the games here now.</summary>
         public DownloadMetadataViewModel CreateMetadataDownload() => new DownloadMetadataViewModel(Settings,
             Library.Metadata?.AllSources ?? (IReadOnlyList<Playnite.Metadata.IMetadataSource>)Array.Empty<Playnite.Metadata.IMetadataSource>(),

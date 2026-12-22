@@ -294,6 +294,37 @@ namespace Playnite.UI.ViewModels
 
         /// <summary>Names of upstream's libraries, for games from a library brought over from Windows.</summary>
         /// <summary>The name of the library a game was imported from (upstream's Library column).</summary>
+        /// <summary>The launcher libraries (Open Client).</summary>
+        public IReadOnlyList<Playnite.Libraries.LocalLibraryPlugin> Libraries => importer?.Libraries ?? (IReadOnlyList<Playnite.Libraries.LocalLibraryPlugin>)Array.Empty<Playnite.Libraries.LocalLibraryPlugin>();
+
+        /// <summary>Tools menu: starts a software tool; a problem goes to the status bar and the notifications.</summary>
+        public void StartSoftwareTool(Guid id)
+        {
+            var tool = library.Database.SoftwareApps[id];
+            try
+            {
+                Playnite.Linux.SoftwareTools.Start(tool);
+                StatusMessage = $"Started {tool.Name}.";
+            }
+            catch (Exception e)
+            {
+                StatusMessage = $"Couldn't start {tool?.Name}: {e.Message}";
+                Notifications.Add($"tool:{id}", StatusMessage, Playnite.SDK.NotificationType.Error);
+            }
+        }
+
+        public void OpenClient(Playnite.Libraries.LocalLibraryPlugin client)
+        {
+            try
+            {
+                client.OpenClient();
+            }
+            catch (Exception e)
+            {
+                StatusMessage = $"Couldn't open {client.Launcher}: {e.Message}";
+            }
+        }
+
         public string LibraryName(Guid id) => importer?.Libraries.FirstOrDefault(a => a.Id == id)?.Name ?? KnownLibraryName(id);
 
         private static string KnownLibraryName(Guid id)

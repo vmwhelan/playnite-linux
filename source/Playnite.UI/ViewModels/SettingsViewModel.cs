@@ -41,6 +41,27 @@ namespace Playnite.UI.ViewModels
         }
     }
 
+    /// <summary>A line of text (a search term), applied as it's typed.</summary>
+    public partial class TextSetting : SettingItem
+    {
+        private readonly Action<string> apply;
+
+        public string Placeholder { get; }
+
+        [ObservableProperty]
+        private string value;
+
+        public TextSetting(string section, string title, string description, string current, string placeholder, Action<string> apply)
+            : base(section, title, description)
+        {
+            this.apply = apply;
+            Placeholder = placeholder;
+            value = current;
+        }
+
+        partial void OnValueChanged(string value) => apply(string.IsNullOrWhiteSpace(value) ? null : value);
+    }
+
     /// <summary>A number picked with a slider.</summary>
     public partial class NumberSetting : SettingItem
     {
@@ -420,6 +441,9 @@ namespace Playnite.UI.ViewModels
 
         public IReadOnlyList<ChoiceSetting> MetadataFields { get; }
 
+        /// <summary>Upstream's web image search options (Edit Game › Media › Search the web).</summary>
+        public IReadOnlyList<SettingItem> ImageSearchItems { get; }
+
         [ObservableProperty]
         private string sortingStatus;
 
@@ -695,6 +719,23 @@ namespace Playnite.UI.ViewModels
                 return item;
             }).ToList();
 
+            const string ImageSearch = "Web image search";
+            const string Variables = "Empty uses the default. {Name}, {ReleaseYear}, {Platform}, {Developers} and {Publishers} are replaced with the game's.";
+            ImageSearchItems = new List<SettingItem>
+            {
+                new TextSetting(ImageSearch, "Cover search term", Variables, settings.WebImageSarchCoverTerm, Playnite.Linux.WebImageSearch.DefaultTerm("cover"), v => settings.WebImageSarchCoverTerm = v),
+                new TextSetting(ImageSearch, "Background search term", null, settings.WebImageSarchBackgroundTerm, Playnite.Linux.WebImageSearch.DefaultTerm("background"), v => settings.WebImageSarchBackgroundTerm = v),
+                new TextSetting(ImageSearch, "Icon search term", null, settings.WebImageSarchIconTerm, Playnite.Linux.WebImageSearch.DefaultTerm("icon"), v => settings.WebImageSarchIconTerm = v),
+                new ChoiceSetting(ImageSearch, "Safe search", "Bing's filter for adult images.",
+                    new[]
+                    {
+                        new SettingOption("Moderate (default)", SafeSearchSettings.Default),
+                        new SettingOption("Strict", SafeSearchSettings.On),
+                        new SettingOption("Off", SafeSearchSettings.Off)
+                    },
+                    settings.WebImageSafeSearch, v => settings.WebImageSafeSearch = (SafeSearchSettings)v)
+            };
+
             // Auto close clients
             const string AutoClose = "Auto close clients";
             var shutdown = settings.ClientAutoShutdown;
@@ -770,7 +811,7 @@ namespace Playnite.UI.ViewModels
                     new SettingsPage("Grid View", gridItems)),
                 new SettingsPage("Fullscreen", fullscreenItems.Take(fullscreenItems.Count - 1).ToList()),
                 new SettingsPage("Libraries", new SettingItem[] { updateFrequency }.Concat(libraryToggles).Append(syncEsDe).ToList(), "Libraries"),
-                new SettingsPage("Metadata", MetadataFields, "Metadata"),
+                new SettingsPage("Metadata", MetadataFields.Cast<SettingItem>().Concat(ImageSearchItems).ToList(), "Metadata"),
                 new SettingsPage("Sorting", sortingItems, "Sorting"),
                 new SettingsPage("Windows Games", new SettingItem[] { runner, proton }),
                 new SettingsPage("Auto Close Clients", closeItems),

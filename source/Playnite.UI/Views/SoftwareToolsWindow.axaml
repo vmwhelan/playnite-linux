@@ -1,0 +1,56 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        x:Class="Playnite.UI.Views.SoftwareToolsWindow"
+        x:DataType="vm:SoftwareToolsViewModel"
+        Title="Software Tools"
+        Width="820" Height="460" MinWidth="560" MinHeight="320"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PnPanel}">
+  <!-- Upstream's Software Tools: the list, the selected tool, Save/Cancel. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+          <Button Classes="accent" Content="Save" MinWidth="80" HorizontalContentAlignment="Center" Click="OnSave" IsDefault="True" />
+          <Button Content="Cancel" MinWidth="80" HorizontalContentAlignment="Center" Click="OnCancel" IsCancel="True" />
+        </StackPanel>
+        <TextBlock Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap"
+                   Text="Tools start from the main menu's Tools. Windows programs (.exe) run with umu or Wine." />
+      </DockPanel>
+    </Border>
+
+    <Grid ColumnDefinitions="240,*" Margin="12">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+          <Button Content="Add" Click="OnAdd" />
+          <Button Content="Remove" Click="OnRemove" IsEnabled="{Binding HasTool}" />
+        </StackPanel>
+        <ListBox x:Name="ToolList" ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SoftwareToolRow">
+              <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+
+      <TextBlock Grid.Column="1" Text="Add a tool: a program, script or link you want at hand." Classes="dim" Margin="16,0" IsVisible="{Binding !HasTool}" />
+      <Grid Grid.Column="1" Margin="16,0,0,0" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+            ColumnSpacing="10" RowSpacing="10" DataContext="{Binding SelectedTool}" IsVisible="{Binding $parent[Window].((vm:SoftwareToolsViewModel)DataContext).HasTool}"
+            x:DataType="vm:SoftwareToolRow">
+        <TextBlock Text="Name" VerticalAlignment="Center" />
+        <TextBox Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" />
+        <TextBlock Grid.Row="1" Text="Program" VerticalAlignment="Center" />
+        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Path}" PlaceholderText="/path/to/program, a name on PATH, or a link" />
+        <Button Grid.Row="1" Grid.Column="2" Content="Browse…" Click="OnBrowse" />
+        <TextBlock Grid.Row="2" Text="Arguments" VerticalAlignment="Center" />
+        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Arguments}" />
+        <TextBlock Grid.Row="3" Text="Working folder" VerticalAlignment="Center" />
+        <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding WorkingDir}" PlaceholderText="The program's folder" />
+        <TextBlock Grid.Row="4" Grid.ColumnSpan="3" Classes="dim" TextWrapping="Wrap" IsVisible="{Binding IsScript}"
+                   Text="This is a PowerShell script tool from Windows Playnite. Scripts don't run here; set a program instead." />
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>

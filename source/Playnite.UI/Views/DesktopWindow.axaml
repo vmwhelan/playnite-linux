@@ -145,6 +145,8 @@
                             ToolTip.Tip="Emulators, their profiles, and the folders scanned for emulated games" />
                   <MenuItem Header="Sync with ES-DE" Command="{Binding Library.SyncEsDeCommand}"
                             ToolTip.Tip="Bring in ES-DE's play time, favorites, completed and hidden flags, scraped info and collections for its games (ES-DE's files aren't changed)" />
+                  <MenuItem Header="Software Tools…" Click="OnSoftwareTools"
+                            ToolTip.Tip="Programs you want at hand, started from the Tools menu" />
                 </MenuItem>
                 <MenuItem Header="Backup">
                   <MenuItem Header="Back Up Data…" Click="OnBackupData"
@@ -166,6 +168,14 @@
                 </MenuItem>
                 <MenuItem Header="First-Time Setup…" Click="OnFirstTimeSetup"
                           ToolTip.Tip="Choose libraries to import and set up IGDB, then import" />
+                <MenuItem Header="Open Client" x:Name="ClientsMenu" SubmenuOpened="OnClientsMenuOpened">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xef1f;" /></MenuItem.Icon>
+                  <MenuItem Header="(none found)" IsEnabled="False" />
+                </MenuItem>
+                <MenuItem Header="Tools" x:Name="ToolsMenu" SubmenuOpened="OnToolsMenuOpened">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xf014;" /></MenuItem.Icon>
+                  <MenuItem Header="Software Tools…" Click="OnSoftwareTools" />
+                </MenuItem>
                 <MenuItem Header="View">
                   <MenuItem Header="Details" Command="{Binding ShowDetailsCommand}" />
                   <MenuItem Header="Grid" Command="{Binding ShowGridCommand}" />
@@ -174,6 +184,15 @@
                 <Separator />
                 <MenuItem Header="Switch to Fullscreen Mode" Command="{Binding OpenFullscreenCommand}" InputGesture="F11">
                   <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xea48;" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Help">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xefca;" /></MenuItem.Icon>
+                  <MenuItem Header="Linux Guide" Click="OnHelpGuide" ToolTip.Tip="This port's features, controls and notes (linux/README.md)" />
+                  <MenuItem Header="Upstream User Manual" Click="OnHelpManual" ToolTip.Tip="Playnite's manual (written for Windows; most of it applies)" />
+                  <MenuItem Header="Project Page" Click="OnHelpProject" />
+                </MenuItem>
+                <MenuItem Header="About Playnite for Linux…" Click="OnAbout">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xef4e;" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="Exit" Command="{Binding ExitCommand}" InputGesture="Alt+Q">

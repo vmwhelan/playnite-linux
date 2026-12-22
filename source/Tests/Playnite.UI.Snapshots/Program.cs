@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -225,6 +226,8 @@ namespace Playnite.UI.Snapshots
             ok &= TrayTest(session);
             ok &= NotificationsTest(library, desktop, outDir);
             ok &= DownloadEmulatorsTest(outDir);
+            ok &= ImageSearchTest(library, outDir);
+            ok &= ToolsAndAboutTest(library, desktop, outDir);
             ok &= MiddleDragTest(desktopModel, desktop);
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
@@ -652,6 +655,108 @@ namespace Playnite.UI.Snapshots
         }
 
         /// <summary>Fullscreen backgrounds wait until the selection rests, then fade, as upstream.</summary>
+        /// <summary>Software Tools (edit, save, the Tools menu, starting one) and the About window.</summary>
+        private static bool ToolsAndAboutTest(LibraryViewModel library, DesktopWindow desktop, string outDir)
+        {
+            var temp = Path.Combine(Path.GetTempPath(), "playnite-tools-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temp);
+            var script = Path.Combine(temp, "tool.sh");
+            var marker = Path.Combine(temp, "ran.txt");
+            System.IO.File.WriteAllText(script, $"#!/bin/sh\necho \"$1\" > '{marker}'\n");
+            System.IO.File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+            var tools = new SoftwareToolsViewModel(library.Database);
+            tools.AddTool();
+            tools.SelectedTool.Name = "Marker Tool";
+            tools.SelectedTool.Path = script;
+            tools.SelectedTool.Arguments = "hello";
+            tools.AddTool();
+            tools.SelectedTool.Name = "Broken Tool";
+            tools.SelectedTool.Path = Path.Combine(temp, "missing");
+            var window = new SoftwareToolsWindow { DataContext = tools, Width = 820, Height = 460 };
+            tools.SelectedTool = tools.Tools.First();
+            Snapshot(window, Path.Combine(outDir, "software-tools.png"));
+            tools.Save();
+            window.Close();
+            Pump(200);
+            var ok = Check(library.Database.SoftwareApps.Count == 2 && library.Database.SoftwareApps.Any(a => a.Name == "Marker Tool" && a.Arguments == "hello"),
+                "Save stores the software tools");
+
+            var marked = library.Database.SoftwareApps.First(a => a.Name == "Marker Tool");
+            library.StartSoftwareTool(marked.Id);
+            for (var i = 0; i < 50 && !System.IO.File.Exists(marker); i++)
+            {
+                Pump(100);
+            }
+
+            ok &= Check(System.IO.File.Exists(marker) && System.IO.File.ReadAllText(marker).Trim() == "hello", "a tool starts with its arguments");
+            library.StartSoftwareTool(library.Database.SoftwareApps.First(a => a.Name == "Broken Tool").Id);
+            Pump(100);
+            ok &= Check(library.StatusMessage.Contains("doesn't exist") && library.Notifications.Messages.Any(a => a.Id.StartsWith("tool:")),
+                $"a tool that can't start says why ({library.StatusMessage})");
+            library.Notifications.RemoveAll();
+
+            var toolsMenu = desktop.FindControl<MenuItem>("ToolsMenu");
+            toolsMenu.RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent, toolsMenu));
+            var headers = toolsMenu.Items.OfType<MenuItem>().Select(a => a.Header as string).ToList();
+            ok &= Check(headers.SequenceEqual(new[] { "Broken Tool", "Marker Tool", "Software Tools…" }), $"the Tools menu lists them ({string.Join(", ", headers)})");
+
+            var about = new AboutWindow { Width = 560, Height = 560 };
+            Snapshot(about, Path.Combine(outDir, "about.png"));
+            ok &= Check(AboutWindow.ReadContributors().Length > 10, $"About lists upstream's contributors ({AboutWindow.ReadContributors().Length})");
+            about.Close();
+
+            foreach (var tool in library.Database.SoftwareApps.ToList())
+            {
+                library.Database.SoftwareApps.Remove(tool);
+            }
+
+            Directory.Delete(temp, true);
+            return ok;
+        }
+
+        /// <summary>Edit Game › Media › Search the web: the term from the game, thumbnails in a grid, the chosen image.</summary>
+        private static bool ImageSearchTest(LibraryViewModel library, string outDir)
+        {
+            var game = library.AllGames.First(a => a.Name == "Nebula Drift");
+            var settings = new PlayniteSettings { WebImageSarchBackgroundTerm = "{Name} {Platform} screenshot" };
+            var editor = new EditGameWindow { DataContext = library.CreateEditor(game.Id), AppSettings = settings };
+            var model = (EditGameViewModel)editor.DataContext;
+            var platform = model.Platforms.CheckedNames.FirstOrDefault();
+            var ok = Check(editor.ImageSearchTerm(model.Cover) == "\"Nebula Drift\" cover"
+                && editor.ImageSearchTerm(model.Background) == $"Nebula Drift {platform} screenshot".Trim(),
+                $"search terms come from the settings and the game ({editor.ImageSearchTerm(model.Cover)} | {editor.ImageSearchTerm(model.Background)})");
+
+            var asked = new List<string>();
+            var covers = Directory.GetFiles(Path.Combine(outDir, "covers"), "*.png");
+            var search = new ImageSearchViewModel("Cover image: search the web", "Nebula Drift cover", null, false)
+            {
+                SearchFunc = (term, safe, transparent, token) =>
+                {
+                    asked.Add(term);
+                    return Task.FromResult(covers.Select((c, i) => new Playnite.Linux.WebImage
+                    {
+                        ImageUrl = "https://example.invalid/" + Path.GetFileName(c), ThumbnailUrl = c, Width = 600, Height = 900 + i, Title = Path.GetFileNameWithoutExtension(c)
+                    }).ToList());
+                },
+                ThumbnailFunc = (url, token) => Task.FromResult(System.IO.File.ReadAllBytes(url))
+            };
+            var window = new ImageSearchWindow { DataContext = search, Width = 960, Height = 640 };
+            Snapshot(window, Path.Combine(outDir, "image-search.png"));
+            ok &= Check(asked.SequenceEqual(new[] { "Nebula Drift cover" }) && search.Results.Count == covers.Length
+                && search.Results.All(a => a.Thumbnail != null), $"opening it searches and shows thumbnails ({search.Results.Count}, {search.StatusText})");
+            search.SelectedResult = search.Results[1];
+            var use = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Use image");
+            Playnite.Linux.WebImage chosen = null;
+            window.Closed += (_, _) => { };
+            ok &= Check(use.IsEnabled, "Use image is enabled once one is selected");
+            search.SearchTerm = "";
+            WaitFor(search.Search());
+            ok &= Check(search.Results.Count == 0 && search.StatusText == "Type what to search for.", "an empty search asks for words");
+            window.Close();
+            return ok && chosen == null;
+        }
+
         /// <summary>Download Emulators: per platform, installed ones first, Install through the software centre or Flathub.</summary>
         private static bool DownloadEmulatorsTest(string outDir)
         {

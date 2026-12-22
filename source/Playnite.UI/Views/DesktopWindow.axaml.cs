@@ -701,7 +701,7 @@ namespace Playnite.UI.Views
         private async Task<bool> EditAndWait(Guid gameId)
         {
             var editor = Model?.Library.CreateEditor(gameId);
-            return editor != null && await new EditGameWindow { DataContext = editor, Metadata = Model.Library.Metadata }.ShowDialog<bool>(this);
+            return editor != null && await new EditGameWindow { DataContext = editor, Metadata = Model.Library.Metadata, AppSettings = Model.AppSettings }.ShowDialog<bool>(this);
         }
 
         private async void Uninstall(GameViewModel game)
@@ -981,6 +981,73 @@ namespace Playnite.UI.Views
             await new LibraryManagerWindow { DataContext = new LibraryManagerViewModel(Model.Library.Database) }.ShowDialog(this);
             Model.Library.Refresh();
         }
+
+        /// <summary>Library › Software Tools…</summary>
+        private async void OnSoftwareTools(object sender, RoutedEventArgs e)
+        {
+            if (Model != null)
+            {
+                await new SoftwareToolsWindow { DataContext = new SoftwareToolsViewModel(Model.Library.Database) }.ShowDialog<bool>(this);
+            }
+        }
+
+        /// <summary>Upstream's Tools menu: the software tools, then their editor.</summary>
+        private void OnToolsMenuOpened(object sender, RoutedEventArgs e)
+        {
+            if (Model == null || e.Source != ToolsMenu)
+            {
+                return;
+            }
+
+            ToolsMenu.Items.Clear();
+            foreach (var tool in Model.Library.Database.SoftwareApps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                var item = new MenuItem { Header = tool.Name.Replace("_", "__") };
+                var id = tool.Id;
+                item.Click += (_, _) => Model.Library.StartSoftwareTool(id);
+                ToolsMenu.Items.Add(item);
+            }
+
+            if (ToolsMenu.Items.Count > 0)
+            {
+                ToolsMenu.Items.Add(new Separator());
+            }
+
+            var configure = new MenuItem { Header = "Software Tools…" };
+            configure.Click += OnSoftwareTools;
+            ToolsMenu.Items.Add(configure);
+        }
+
+        /// <summary>Upstream's Open Client: the launchers found on this computer.</summary>
+        private void OnClientsMenuOpened(object sender, RoutedEventArgs e)
+        {
+            if (Model == null || e.Source != ClientsMenu)
+            {
+                return;
+            }
+
+            ClientsMenu.Items.Clear();
+            foreach (var library in Model.Library.Libraries.Where(a => a.CanOpenClient))
+            {
+                var item = new MenuItem { Header = library.Launcher };
+                var target = library;
+                item.Click += (_, _) => Model.Library.OpenClient(target);
+                ClientsMenu.Items.Add(item);
+            }
+
+            if (ClientsMenu.Items.Count == 0)
+            {
+                ClientsMenu.Items.Add(new MenuItem { Header = "(none found)", IsEnabled = false });
+            }
+        }
+
+        private void OnHelpGuide(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(Playnite.Linux.AppInfo.GuideUrl);
+
+        private void OnHelpManual(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(UrlConstants.SdkDocs);
+
+        private void OnHelpProject(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(Playnite.Linux.AppInfo.RepositoryUrl);
+
+        private async void OnAbout(object sender, RoutedEventArgs e) => await new AboutWindow().ShowDialog(this);
 
         /// <summary>Library › Configure Emulators…</summary>
         private async void OnConfigureEmulators(object sender, RoutedEventArgs e) => await ShowEmulators(false);

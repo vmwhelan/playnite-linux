@@ -578,7 +578,11 @@ namespace Playnite.UI
                     ShowMainWindow();
                 },
                 play: StartGame,
-                exit: Exit);
+                exit: Exit)
+            {
+                Tools = () => session.Database.SoftwareApps,
+                StartTool = id => library?.StartSoftwareTool(id)
+            };
             tray.Update();
 
             // The menu follows the library (recent games, favorites) and the settings.
@@ -600,6 +604,8 @@ namespace Playnite.UI
 
             session.Database.Games.ItemUpdated += (_, _) => Rebuild();
             session.Database.Games.ItemCollectionChanged += (_, _) => Rebuild();
+            session.Database.SoftwareApps.ItemCollectionChanged += (_, _) => Rebuild();
+            session.Database.SoftwareApps.ItemUpdated += (_, _) => Rebuild();
             session.AppSettings.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(PlayniteSettings.EnableTray) or nameof(PlayniteSettings.QuickLaunchItems) or nameof(PlayniteSettings.ShowHiddenInQuickLaunch))

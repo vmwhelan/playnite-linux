@@ -255,6 +255,11 @@ namespace Playnite.Libraries
             return Store == HeroicStore.Sideload ? null : ReadInstalled().ContainsKey(game.GameId);
         }
 
+        public override bool CanOpenClient => IsAvailable;
+
+        /// <summary>Heroic's link handler brings its window up.</summary>
+        public override void OpenClient() => Playnite.Common.ProcessStarter.StartUrl("heroic://");
+
         /// <summary>heroic://launch?appName=…&amp;runner=… (Heroic 2.9 and later).</summary>
         public string GetLaunchUrl(Game game) => $"heroic://launch?appName={Uri.EscapeDataString(game.GameId)}&runner={Runner}";
 

@@ -59,6 +59,11 @@ namespace Playnite.Libraries
         /// <summary>Whether Playnite can close this launcher's client (upstream's "auto close clients").</summary>
         public virtual bool CanShutdownClient => false;
 
+        /// <summary>Upstream's main menu › Open Client: shows the launcher.</summary>
+        public virtual bool CanOpenClient => false;
+
+        public virtual void OpenClient() => throw new NotSupportedException($"{Name} has no client to open.");
+
         public virtual void ShutdownClient()
         {
         }

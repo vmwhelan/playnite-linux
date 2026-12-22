@@ -67,6 +67,7 @@
           <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6">
             <Button Classes="small" Click="OnImageFile" ToolTip.Tip="Choose a file"><TextBlock Classes="ico" Text="&#xec3e;" /></Button>
             <Button Classes="small" Click="OnImageUrl" ToolTip.Tip="Download from a URL"><TextBlock Classes="ico" Text="&#xef71;" /></Button>
+            <Button Classes="small" Click="OnImageSearch" ToolTip.Tip="Search the web"><TextBlock Classes="ico" Text="&#xed11;" /></Button>
             <Button Classes="small" Click="OnImageRemove" ToolTip.Tip="Remove"><TextBlock Classes="ico" Text="&#xec53;" /></Button>
           </StackPanel>
           <TextBlock DockPanel.Dock="Top" Text="{Binding SizeText}" Margin="0,6" IsVisible="{Binding HasImage}" />

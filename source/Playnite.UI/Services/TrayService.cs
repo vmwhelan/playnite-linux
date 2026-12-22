@@ -25,6 +25,10 @@ namespace Playnite.UI.Services
         private readonly Action exit;
         private TrayIcon icon;
 
+        /// <summary>Software tools for the menu's Tools submenu, and how to start one (upstream's tray has them).</summary>
+        public Func<IEnumerable<AppSoftware>> Tools { get; set; }
+        public Action<Guid> StartTool { get; set; }
+
         public TrayService(Func<PlayniteSettings> settings, Func<IEnumerable<Game>> games, Action show, Action fullscreen, Action<Guid> play, Action exit)
         {
             this.settings = settings;
@@ -145,6 +149,18 @@ namespace Playnite.UI.Services
 
             menu.Items.Add(Item("Open Playnite", show));
             menu.Items.Add(Item("Open Fullscreen Mode", fullscreen));
+            var tools = Tools?.Invoke()?.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (tools?.Count > 0 && StartTool != null)
+            {
+                var submenu = new NativeMenu();
+                foreach (var tool in tools)
+                {
+                    var id = tool.Id;
+                    submenu.Items.Add(Item(tool.Name, () => StartTool(id)));
+                }
+
+                menu.Items.Add(new NativeMenuItem("Tools") { Menu = submenu });
+            }
             menu.Items.Add(new NativeMenuItemSeparator());
             menu.Items.Add(Item("Exit", exit));
             return menu;
