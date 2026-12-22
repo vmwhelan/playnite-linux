@@ -10,6 +10,7 @@ using Playnite.SDK.Events;
 using Playnite.UI.Services;
 using Playnite.UI.ViewModels;
 using Playnite.UI.Views;
+using Playnite.Linux;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -37,6 +38,109 @@ namespace Playnite.UI
             {
                 lifetime = desktop;
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                var action = TakeDataAction(PlayniteSession.PrepareEnvironment(StartupOptions.Current));
+                if (action != null)
+                {
+                    RunDataAction(action, desktop);
+                }
+                else
+                {
+                    StartSession(desktop);
+                }
+            }
+
+            base.OnFrameworkInitializationCompleted();
+        }
+
+        /// <summary>A backup or restore handed over by the copy that started this one, else a scheduled backup that's due.</summary>
+        private static PendingDataAction TakeDataAction(PlayniteSettings settings)
+        {
+            var action = DataBackup.TakeAction();
+            if (action == null && settings.ShouldDataBackupOnStartup() && !settings.DatabasePath.IsNullOrEmpty())
+            {
+                action = new PendingDataAction
+                {
+                    Backup = DataBackup.AutomaticOptions(settings, PlaynitePaths.ConfigRootPath, Playnite.Database.GameDatabase.GetFullDbPath(settings.DatabasePath)),
+                    IsAutomatic = true
+                };
+                settings.LastAutoBackup = DateTime.Now;
+                settings.SaveSettings();
+            }
+
+            return action;
+        }
+
+        private void RunDataAction(PendingDataAction action, IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var model = new DataActionViewModel(action);
+            var window = new DataActionWindow { DataContext = model };
+            lifetime.MainWindow = window;
+            var started = false;
+            void Continue()
+            {
+                if (started)
+                {
+                    return;
+                }
+
+                started = true;
+                if (action.Fullscreen)
+                {
+                    StartupOptions.Current.Fullscreen = true;
+                }
+
+                StartSession(desktop);
+                window.Close();
+                if (!model.ResultMessage.IsNullOrEmpty())
+                {
+                    library.StatusMessage = model.ResultMessage;
+                }
+            }
+
+            window.Continued += Continue;
+            window.Show();
+            Dispatcher.UIThread.Post(async () =>
+            {
+                if (await model.Run())
+                {
+                    Continue();
+                }
+            });
+        }
+
+        /// <summary>
+        /// Back Up Data… / Restore Data Backup…: the library can only be copied while it's closed, so a new start
+        /// does the job and carries on as Playnite, and this one exits (upstream restarts the same way).
+        /// </summary>
+        public void HandOffDataAction(PendingDataAction action)
+        {
+            action.Fullscreen = currentWindow is FullscreenWindow;
+            DataBackup.SaveAction(action);
+            var command = Playnite.Linux.DesktopShortcut.GetCommand();
+            var start = new System.Diagnostics.ProcessStartInfo(command[0]) { UseShellExecute = false };
+            foreach (var argument in command.Skip(1))
+            {
+                start.ArgumentList.Add(argument);
+            }
+
+            start.ArgumentList.Add("--data-action");
+            if (!StartupOptions.Current.UserDataDir.IsNullOrEmpty())
+            {
+                start.ArgumentList.Add("--user-data-dir");
+                start.ArgumentList.Add(StartupOptions.Current.UserDataDir);
+            }
+
+            System.Diagnostics.Process.Start(start);
+            Exit();
+        }
+
+        public PlayniteSettings Settings => session?.AppSettings;
+
+        public int RunningGames => session?.Launcher.ActiveCount ?? 0;
+
+        private void StartSession(IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            {
                 session = PlayniteSession.Start(StartupOptions.Current, new AvaloniaSynchronizationContext());
                 SettingsViewModel.SystemFontNames = () => Avalonia.Media.FontManager.Current.SystemFonts.Select(a => a.Name).ToList();
                 WatchFont(session.AppSettings);
@@ -122,8 +226,6 @@ namespace Playnite.UI
                     }));
                 }
             }
-
-            base.OnFrameworkInitializationCompleted();
         }
 
         private Avalonia.Styling.Style fontStyle;

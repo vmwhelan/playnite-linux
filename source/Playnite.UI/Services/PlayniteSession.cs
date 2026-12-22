@@ -26,23 +26,36 @@ namespace Playnite.UI.Services
         {
         }
 
-        public static PlayniteSession Start(StartupOptions options, SynchronizationContext uiContext)
+        private static bool environmentReady;
+
+        /// <summary>Paths, logging and serialization, then the settings: everything before the library is opened.</summary>
+        public static PlayniteSettings PrepareEnvironment(StartupOptions options)
         {
-            if (!options.UserDataDir.IsNullOrEmpty())
+            if (!environmentReady)
             {
-                PlaynitePaths.UpdateUserDataDir(options.UserDataDir);
+                if (!options.UserDataDir.IsNullOrEmpty())
+                {
+                    PlaynitePaths.UpdateUserDataDir(options.UserDataDir);
+                }
+
+                Directory.CreateDirectory(PlaynitePaths.ConfigRootPath);
+                PlayniteSettings.ConfigureLogger();
+                SDK.Data.Serialization.Init(new DataSerializer());
+                SDK.Data.SQLite.Init((path, flags) => new Sqlite(path, flags));
+
+                Localization.LoadSourceStrings(Path.Combine(PlaynitePaths.LocalizationsPath, PlaynitePaths.EngLocSourceFileName));
+                ResourceProvider.SetGlobalProvider(new LocalizationResourceProvider());
+                environmentReady = true;
             }
-
-            Directory.CreateDirectory(PlaynitePaths.ConfigRootPath);
-            PlayniteSettings.ConfigureLogger();
-            SDK.Data.Serialization.Init(new DataSerializer());
-            SDK.Data.SQLite.Init((path, flags) => new Sqlite(path, flags));
-
-            Localization.LoadSourceStrings(Path.Combine(PlaynitePaths.LocalizationsPath, PlaynitePaths.EngLocSourceFileName));
-            ResourceProvider.SetGlobalProvider(new LocalizationResourceProvider());
 
             var settings = PlayniteSettings.LoadSettings();
             Localization.SetLanguage(settings.Language);
+            return settings;
+        }
+
+        public static PlayniteSession Start(StartupOptions options, SynchronizationContext uiContext)
+        {
+            var settings = PrepareEnvironment(options);
 
             var mode = options.Fullscreen || (settings.StartInFullscreen && !options.Desktop)
                 ? ApplicationMode.Fullscreen

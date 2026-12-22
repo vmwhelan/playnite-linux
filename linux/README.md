@@ -208,6 +208,26 @@ Early. What works today:
 Not yet: more metadata sources (SteamGridDB, PCGamingWiki, HowLongToBeat), Bottles, themes,
 the addon browser.
 
+## Backup and restore
+
+Upstream's backups, in the same zip layout (`config.json`, `library/`,
+`libraryfiles/` for media):
+
+- **Back Up Data…** (main menu › Backup): pick a file (default
+  `~/Documents/Playnite Backups`), and whether to include game media.
+- **Restore Data Backup…**: pick a backup and the parts to bring back
+  (settings, library, media). What's there now is saved first to
+  `~/.local/share/playnite/Backup/before-restore-<date>.zip`, so a restore
+  can be undone by restoring that file.
+- **Scheduled backups** (Settings › Backup): once a day or once a week, when
+  Playnite starts, into a folder you choose, keeping as many older ones as
+  you say.
+
+The library can't be copied while it's open, so for either action Playnite
+starts a new copy of itself and exits. The new copy waits for the old one to
+close, does the job in a small progress window, then opens as usual. Close
+running games first.
+
 ## Game streaming (Moonlight / Sunshine)
 
 To open Playnite in fullscreen mode when you connect with Moonlight, add an

@@ -56,6 +56,43 @@ namespace Playnite.UI.Services
             }
         }
 
+        /// <summary>Whether a Playnite is listening (connects without sending anything).</summary>
+        public bool IsRunning()
+        {
+            if (!File.Exists(socketPath))
+            {
+                return false;
+            }
+
+            try
+            {
+                using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                socket.Connect(new UnixDomainSocketEndPoint(socketPath));
+                return true;
+            }
+            catch (SocketException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Waits for the running Playnite to exit (a backup handover); false if it's still running.</summary>
+        public bool WaitForExit(TimeSpan timeout)
+        {
+            var until = DateTime.UtcNow + timeout;
+            while (IsRunning())
+            {
+                if (DateTime.UtcNow > until)
+                {
+                    return false;
+                }
+
+                Thread.Sleep(200);
+            }
+
+            return true;
+        }
+
         /// <summary>Starts listening for requests from later starts.</summary>
         public void Listen()
         {

@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        x:Class="Playnite.UI.Views.DataActionWindow"
+        x:DataType="vm:DataActionViewModel"
+        Title="{Binding Title}"
+        Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource PnPanel}">
+  <StackPanel Margin="20" Spacing="14">
+    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" />
+    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsWorking}" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="Cancel" IsVisible="{Binding CanCancel}" Click="OnCancel" />
+      <Button Content="Continue" Classes="accent" IsVisible="{Binding Failed}" Click="OnContinue" />
+    </StackPanel>
+  </StackPanel>
+</Window>

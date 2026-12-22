@@ -1,3 +1,4 @@
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Playnite;
@@ -67,6 +68,16 @@ namespace Playnite.UI.Views
         private void OnOpenDataFolder(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(Model.DataFolder);
 
         private void OnOpenLibraryFolder(object sender, RoutedEventArgs e) => ProcessStarter.StartUrl(Model.LibraryFolder);
+
+        private async void OnBrowseBackupFolder(object sender, RoutedEventArgs e)
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Backup folder", AllowMultiple = false });
+            var path = Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(folders.FirstOrDefault());
+            if (path != null)
+            {
+                Model.BackupFolder = path;
+            }
+        }
 
         private void OnSourceUp(object sender, Avalonia.Interactivity.RoutedEventArgs e) => MoveSource(sender, -1);
 

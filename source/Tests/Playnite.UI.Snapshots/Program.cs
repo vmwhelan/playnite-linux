@@ -198,6 +198,7 @@ namespace Playnite.UI.Snapshots
             ok &= FilterPresetsTest(session, desktopModel, desktop, outDir);
             ok &= LibraryManagerTest(session, outDir);
             ok &= DownloadMetadataWindowTest(session, library, outDir);
+            ok &= BackupTest(session, outDir);
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
             var fullscreen = new FullscreenWindow { DataContext = fullscreenModel, Width = 1600, Height = 900 };
@@ -624,6 +625,63 @@ namespace Playnite.UI.Snapshots
         }
 
         /// <summary>Fullscreen backgrounds wait until the selection rests, then fade, as upstream.</summary>
+        /// <summary>Settings › Backup, and the window a backup or restore runs in at startup.</summary>
+        private static bool BackupTest(PlayniteSession session, string outDir)
+        {
+            var settings = session.AppSettings;
+            var model = new NullShell().CreateSettings();
+            var page = model.AllPages.First(a => a.Title == "Backup");
+            var auto = page.Items.OfType<ChoiceSetting>().First(a => a.Title == "Back up automatically");
+            var was = settings.AutoBackupEnabled;
+            auto.IsOn = true;
+            var ok = Check(page.IsBackupPage && settings.AutoBackupEnabled, "Settings › Backup turns scheduled backups on");
+            ok &= Check(model.BackupFolder == Playnite.Linux.DataBackup.DefaultFolder && settings.AutoBackupDir == null, "the backup folder defaults to ~/Documents/Playnite Backups");
+            model.SelectedPage = page;
+            var settingsWindow = new SettingsWindow { DataContext = model, Width = 1000, Height = 760 };
+            Snapshot(settingsWindow, Path.Combine(outDir, "settings-backup.png"));
+            model.Cancel();
+            settingsWindow.Close();
+            ok &= Check(settings.AutoBackupEnabled == was, "Cancel puts it back");
+
+            // A backup of a closed library (the handover makes sure of that), then a restore of something that isn't a backup.
+            var temp = Path.Combine(Path.GetTempPath(), "pn-backup-" + Guid.NewGuid().ToString("N"));
+            var data = Path.Combine(temp, "data");
+            Directory.CreateDirectory(Path.Combine(data, "library"));
+            File.WriteAllText(Path.Combine(data, "config.json"), "{}");
+            File.WriteAllText(Path.Combine(data, "library", "games.db"), "db");
+            var zip = Path.Combine(temp, "out", "backup.zip");
+            var backup = new DataActionViewModel(new Playnite.Linux.PendingDataAction { Backup = Playnite.Linux.DataBackup.ManualOptions(data, Path.Combine(data, "library"), zip, false) });
+            var window = new DataActionWindow { DataContext = backup };
+            Snapshot(window, Path.Combine(outDir, "backup-progress.png"));
+            var run = backup.Run();
+            for (var i = 0; i < 100 && !run.IsCompleted; i++)
+            {
+                Pump(50);
+            }
+
+            ok &= Check(run.Result && File.Exists(zip) && backup.ResultMessage.Contains(zip), $"the backup runs and says where it went ({backup.ResultMessage})");
+            window.Close();
+
+            File.WriteAllText(Path.Combine(temp, "not-a-backup.zip"), "nope");
+            var restore = new DataActionViewModel(new Playnite.Linux.PendingDataAction
+            {
+                Restore = new BackupRestoreOptions { BackupFile = Path.Combine(temp, "not-a-backup.zip"), DataDir = data, LibraryDir = Path.Combine(data, "library"), RestoreItems = new List<BackupDataItem> { BackupDataItem.Library } }
+            });
+            window = new DataActionWindow { DataContext = restore };
+            run = restore.Run();
+            for (var i = 0; i < 100 && !run.IsCompleted; i++)
+            {
+                Pump(50);
+            }
+
+            ok &= Check(!run.Result && restore.Failed && File.ReadAllText(Path.Combine(data, "library", "games.db")) == "db",
+                $"a bad file fails the restore and leaves the library alone ({restore.Status})");
+            Snapshot(window, Path.Combine(outDir, "restore-failed.png"));
+            window.Close();
+            Directory.Delete(temp, true);
+            return ok;
+        }
+
         private sealed class FakeMetadataSource : Playnite.Metadata.IMetadataSource
         {
             public string Id { get; init; }

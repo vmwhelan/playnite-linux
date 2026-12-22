@@ -197,6 +197,18 @@
           </ItemsControl>
         </StackPanel>
 
+        <!-- Backup: where scheduled backups go, and the manual ones -->
+        <StackPanel Spacing="10" IsVisible="{Binding IsBackupPage}">
+          <Grid ColumnDefinitions="150,*,Auto" ColumnSpacing="12">
+            <TextBlock Classes="label" Text="Backup folder" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).BackupFolder}" />
+            <Button Grid.Column="2" Content="Browse…" Click="OnBrowseBackupFolder" />
+          </Grid>
+          <TextBlock Classes="dim" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).LastBackupText}" />
+          <TextBlock Classes="dim" TextWrapping="Wrap" Margin="0,8,0,0"
+                     Text="To back up now or bring a backup back, use Backup › Back Up Data… or Restore Data Backup… in the main menu. Playnite closes its library and opens again for either." />
+        </StackPanel>
+
         <!-- Advanced: where things are -->
         <StackPanel Spacing="10" IsVisible="{Binding IsAdvancedPage}">
           <TextBlock Classes="pageheader" Text="Folders" />

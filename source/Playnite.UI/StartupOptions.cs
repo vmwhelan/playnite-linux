@@ -18,6 +18,9 @@ namespace Playnite.UI
         /// <summary>Upstream's "--start &lt;game id&gt;": play this game (desktop shortcuts use it).</summary>
         public Guid? StartGameId { get; set; }
 
+        /// <summary>--data-action: started to run a backup or restore (the running copy hands it over and exits).</summary>
+        public bool DataAction { get; set; }
+
         public static StartupOptions Parse(string[] args)
         {
             var options = new StartupOptions();
@@ -30,6 +33,9 @@ namespace Playnite.UI
                         break;
                     case "--desktop":
                         options.Desktop = true;
+                        break;
+                    case "--data-action":
+                        options.DataAction = true;
                         break;
                     case "--start" when i + 1 < args.Length:
                         options.StartGameId = Guid.TryParse(args[++i], out var id) ? id : null;

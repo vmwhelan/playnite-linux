@@ -5,9 +5,11 @@ using Playnite.Common;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Playnite.UI.ViewModels;
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Linq;
 
@@ -831,6 +833,139 @@ namespace Playnite.UI.Views
             {
                 await Model.StartMetadataDownload(model, options);
             }
+        }
+
+        private bool CanHandOffData(App app, string what)
+        {
+            if (app?.Settings == null)
+            {
+                return false;
+            }
+
+            if (app.RunningGames > 0)
+            {
+                _ = MessageDialog.Show(this, what, "Close running games first: Playnite restarts to do this.", "OK");
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Main menu › Backup › Back Up Data…</summary>
+        private async void OnBackupData(object sender, RoutedEventArgs e)
+        {
+            var app = Avalonia.Application.Current as App;
+            if (!CanHandOffData(app, "Back Up Data"))
+            {
+                return;
+            }
+
+            var folder = Playnite.Linux.DataBackup.DefaultFolder;
+            System.IO.Directory.CreateDirectory(folder);
+            var file = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+            {
+                Title = "Back Up Data",
+                SuggestedFileName = Playnite.Linux.DataBackup.DefaultFileName(),
+                DefaultExtension = "zip",
+                SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(new Uri(folder)),
+                FileTypeChoices = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Zip archive") { Patterns = new[] { "*.zip" } } }
+            });
+            var path = file?.TryGetLocalPath();
+            if (path == null)
+            {
+                return;
+            }
+
+            var media = new TextPrompt.Toggle("Include game media (covers, backgrounds and icons)", true);
+            if (await MessageDialog.Show(this, "Back Up Data",
+                    $"Your library and settings will be saved to {path}. Playnite closes its library and opens again to do this.",
+                    new[] { media }, "Back Up", "Cancel") != 0)
+            {
+                return;
+            }
+
+            app.HandOffDataAction(new Playnite.Linux.PendingDataAction
+            {
+                Backup = Playnite.Linux.DataBackup.ManualOptions(PlaynitePaths.ConfigRootPath,
+                    Playnite.Database.GameDatabase.GetFullDbPath(app.Settings.DatabasePath), path, media.Value)
+            });
+        }
+
+        /// <summary>Main menu › Backup › Restore Data Backup…</summary>
+        private async void OnRestoreData(object sender, RoutedEventArgs e)
+        {
+            var app = Avalonia.Application.Current as App;
+            if (!CanHandOffData(app, "Restore Data Backup"))
+            {
+                return;
+            }
+
+            var folder = Playnite.Linux.DataBackup.DefaultFolder;
+            var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = "Restore Data Backup",
+                AllowMultiple = false,
+                SuggestedStartLocation = System.IO.Directory.Exists(folder) ? await StorageProvider.TryGetFolderFromPathAsync(new Uri(folder)) : null,
+                FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Playnite backup") { Patterns = new[] { "*.zip" } } }
+            });
+            var path = files?.FirstOrDefault()?.TryGetLocalPath();
+            if (path == null)
+            {
+                return;
+            }
+
+            List<Playnite.BackupDataItem> contents;
+            try
+            {
+                contents = Playnite.Linux.DataBackup.Contents(path);
+            }
+            catch (Exception ex)
+            {
+                await MessageDialog.Show(this, "Restore Data Backup", $"Couldn't read {System.IO.Path.GetFileName(path)}: {ex.Message}", "OK");
+                return;
+            }
+
+            var labels = new Dictionary<Playnite.BackupDataItem, string>
+            {
+                [Playnite.BackupDataItem.Settings] = "Settings",
+                [Playnite.BackupDataItem.Library] = "Library (games and their details)",
+                [Playnite.BackupDataItem.LibraryFiles] = "Game media (covers, backgrounds and icons)",
+            };
+            var toggles = contents.Where(labels.ContainsKey).Select(a => (Item: a, Toggle: new TextPrompt.Toggle(labels[a], true))).ToList();
+            if (toggles.Count == 0)
+            {
+                await MessageDialog.Show(this, "Restore Data Backup", $"{System.IO.Path.GetFileName(path)} isn't a Playnite backup.", "OK");
+                return;
+            }
+
+            if (await MessageDialog.Show(this, "Restore Data Backup",
+                    $"Restore from {System.IO.Path.GetFileName(path)}? The checked parts replace what you have now. What's there now is saved first (in Playnite's data folder, under Backup), so you can undo it. Playnite closes and opens again to do this.",
+                    toggles.Select(a => a.Toggle).ToArray(), "Restore", "Cancel") != 0)
+            {
+                return;
+            }
+
+            var items = toggles.Where(a => a.Toggle.Value).Select(a => a.Item).ToList();
+            if (items.Count == 0)
+            {
+                return;
+            }
+
+            if (items.Contains(Playnite.BackupDataItem.Settings) && contents.Contains(Playnite.BackupDataItem.ExtensionsData))
+            {
+                items.Add(Playnite.BackupDataItem.ExtensionsData);
+            }
+
+            app.HandOffDataAction(new Playnite.Linux.PendingDataAction
+            {
+                Restore = new Playnite.BackupRestoreOptions
+                {
+                    BackupFile = path,
+                    DataDir = PlaynitePaths.ConfigRootPath,
+                    LibraryDir = Playnite.Database.GameDatabase.GetFullDbPath(app.Settings.DatabasePath),
+                    RestoreItems = items
+                }
+            });
         }
 
         /// <summary>Library › Library Manager…</summary>

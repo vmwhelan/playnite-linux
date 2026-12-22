@@ -25,7 +25,16 @@ namespace Playnite.UI
             Instance = new Services.SingleInstance(string.IsNullOrEmpty(options.UserDataDir) ? Playnite.PlaynitePaths.ConfigRootPath : options.UserDataDir);
             // A second start hands its request to the running Playnite: play a game, switch mode
             // (--fullscreen from Moonlight/Sunshine, --desktop when the stream ends), or just come to the front.
-            if (Instance.TrySend(RequestFor(options)))
+            if (options.DataAction)
+            {
+                // Handed a backup or restore: the copy that started us is closing its library first.
+                if (!Instance.WaitForExit(TimeSpan.FromSeconds(60)))
+                {
+                    Console.Error.WriteLine("Playnite is still running; the backup or restore runs at its next start.");
+                    return 1;
+                }
+            }
+            else if (Instance.TrySend(RequestFor(options)))
             {
                 return 0; // the running Playnite takes it from here
             }

@@ -10,7 +10,11 @@ namespace Playnite.UI.Views
     /// <summary>A small modal question with custom buttons; returns the chosen index, or -1 if closed.</summary>
     public static class MessageDialog
     {
-        public static async Task<int> Show(Window owner, string title, string message, params string[] buttons)
+        public static Task<int> Show(Window owner, string title, string message, params string[] buttons) =>
+            Show(owner, title, message, System.Array.Empty<TextPrompt.Toggle>(), buttons);
+
+        /// <summary>As <see cref="Show(Window, string, string, string[])"/>, with check boxes under the message (read their Value after).</summary>
+        public static async Task<int> Show(Window owner, string title, string message, TextPrompt.Toggle[] toggles, params string[] buttons)
         {
             var result = -1;
             var dialog = new Window
@@ -23,6 +27,7 @@ namespace Playnite.UI.Views
                 Background = (IBrush)owner.FindResource("PnPanel")
             };
 
+            var checks = (toggles ?? System.Array.Empty<TextPrompt.Toggle>()).Select(a => new CheckBox { Content = a.Text, IsChecked = a.Value, Tag = a }).ToList();
             var buttonRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
             for (var i = 0; i < buttons.Length; i++)
             {
@@ -36,22 +41,35 @@ namespace Playnite.UI.Views
                 button.Click += (_, _) =>
                 {
                     result = index;
+                    foreach (var check in checks)
+                    {
+                        ((TextPrompt.Toggle)check.Tag).Value = check.IsChecked == true;
+                    }
+
                     dialog.Close();
                 };
                 buttonRow.Children.Add(button);
             }
 
-            dialog.Content = new StackPanel
+            var panel = new StackPanel
             {
                 Margin = new Thickness(24),
                 Spacing = 20,
                 Children =
                 {
                     new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeight.Bold },
-                    new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
-                    buttonRow
+                    new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }
                 }
             };
+            if (checks.Count > 0)
+            {
+                var checkPanel = new StackPanel { Spacing = 4 };
+                checkPanel.Children.AddRange(checks);
+                panel.Children.Add(checkPanel);
+            }
+
+            panel.Children.Add(buttonRow);
+            dialog.Content = panel;
 
             await dialog.ShowDialog(owner);
             return result;

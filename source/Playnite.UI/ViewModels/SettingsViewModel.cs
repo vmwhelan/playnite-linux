@@ -166,6 +166,7 @@ namespace Playnite.UI.ViewModels
         public bool IsSortingPage => Extra == "Sorting";
         public bool IsExclusionsPage => Extra == "Exclusions";
         public bool IsAdvancedPage => Extra == "Advanced";
+        public bool IsBackupPage => Extra == "Backup";
 
         [ObservableProperty]
         private bool isExpanded = true;
@@ -223,6 +224,19 @@ namespace Playnite.UI.ViewModels
         /// <summary>Sunshine's "undo" step: back to the desktop window.</summary>
         public string StreamEndCommand => Playnite.Linux.Autostart.GetCommand() + " --desktop";
         public string LibraryFolder => GameDatabase.GetFullDbPath(settings.DatabasePath);
+
+        /// <summary>Where scheduled backups go (Settings › Backup); empty is ~/Documents/Playnite Backups.</summary>
+        public string BackupFolder
+        {
+            get => settings.AutoBackupDir.IsNullOrWhiteSpace() ? Playnite.Linux.DataBackup.DefaultFolder : settings.AutoBackupDir;
+            set
+            {
+                settings.AutoBackupDir = value.IsNullOrWhiteSpace() || value == Playnite.Linux.DataBackup.DefaultFolder ? null : value.Trim();
+                OnPropertyChanged();
+            }
+        }
+
+        public string LastBackupText => settings.LastAutoBackup == default ? "No scheduled backup yet." : $"Last scheduled backup: {settings.LastAutoBackup:g}";
 
         /// <summary>Metadata fields some source can fill (Steam Store, IGDB, LaunchBox); the rest have no source yet.</summary>
         public static readonly IReadOnlyDictionary<string, string> FieldSources = new Dictionary<string, string>
@@ -721,6 +735,21 @@ namespace Playnite.UI.ViewModels
                 fullscreenItems.Last() // swap A/B
             };
 
+            // Backup (upstream's automatic backup settings)
+            const string SectionBackup = "Scheduled backups";
+            var backupItems = new List<SettingItem>
+            {
+                Toggle(SectionBackup, "Back up automatically", "When Playnite starts and a backup is due, it saves your library and settings first (Back Up Data… in the main menu makes one now).",
+                    settings.AutoBackupEnabled, v => settings.AutoBackupEnabled = v),
+                new ChoiceSetting(SectionBackup, "How often", null,
+                    new[] { new SettingOption("Once a day", AutoBackupFrequency.OnceADay), new SettingOption("Once a week", AutoBackupFrequency.OnceAWeek) },
+                    settings.AutoBackupFrequency, v => settings.AutoBackupFrequency = (AutoBackupFrequency)v),
+                new NumberSetting(SectionBackup, "Older backups to keep", "Besides the newest one; older scheduled backups in the folder are deleted.", 0, 50, 1,
+                    settings.RotatingBackups, v => settings.RotatingBackups = (int)v),
+                Toggle(SectionBackup, "Include game media", "Covers, backgrounds and icons (makes backups much bigger).",
+                    settings.AutoBackupIncludeLibFiles, v => settings.AutoBackupIncludeLibFiles = v),
+            };
+
             Pages = new List<SettingsPage>
             {
                 new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, systemTitleBar, afterLaunch, afterClose, playtime, downloadMetadata }),
@@ -737,6 +766,7 @@ namespace Playnite.UI.ViewModels
                 new SettingsPage("Auto Close Clients", closeItems),
                 new SettingsPage("Import Exclusion List", null, "Exclusions"),
                 new SettingsPage("Input", inputItems.Select(a => a).ToList()),
+                new SettingsPage("Backup", backupItems, "Backup"),
                 new SettingsPage("Advanced", null, "Advanced"),
             };
             // Appearance opens on its first sub-page.
