@@ -166,6 +166,7 @@ namespace Playnite.UI
                 clientShutdown = new ClientShutdown(() => session.AppSettings.ClientAutoShutdown, session.Importer.GetLibrary, () => session.Launcher.ActiveCount);
                 controllers = new ControllerService();
                 controllers.ButtonPressed += OnControllerButton;
+                addons?.WatchControllers(controllers);
                 session.Launcher.GameStarted += game => Dispatcher.UIThread.Post(() =>
                 {
                     clientShutdown.GameStarted();
@@ -636,7 +637,6 @@ namespace Playnite.UI
             }
         }
 
-        List<Playnite.SDK.Events.GamepadController> Playnite.UI.Services.IAddonUi.GetControllers() => new();
         private bool minimizedForGame;
 
         /// <summary>Upstream's "after launch" options: minimize or close Playnite once a game runs.</summary>

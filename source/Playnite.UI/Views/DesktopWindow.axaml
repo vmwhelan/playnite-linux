@@ -322,6 +322,17 @@
               <Path Fill="White" Width="17" Height="15" Stretch="Uniform" Data="M0,0 H3 V3 H0 Z M5,0 H17 V3 H5 Z M0,6 H3 V9 H0 Z M5,6 H17 V9 H5 Z M0,12 H3 V15 H0 Z M5,12 H17 V15 H5 Z" />
             </ToggleButton>
 
+            <!-- Add-ons' top panel buttons -->
+            <ItemsControl x:Name="AddonTopPanel" ItemsSource="{Binding AddonTopPanelItems}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AddonTopPanelEntry">
+                  <Button Classes="tool" IsVisible="{Binding Item.Visible}" ToolTip.Tip="{Binding Item.Title}" Command="{Binding ActivateCommand}" Content="{Binding Icon}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <Border Width="1" Classes="separator" Margin="8,6" />
             <Button Classes="tool" Command="{Binding PickRandomGameCommand}" ToolTip.Tip="Pick a random game (F6)"><TextBlock Classes="icon" Text="&#xefcf;" /></Button>
             <ToggleButton Classes="tool" IsChecked="{Binding IsExplorerVisible}" ToolTip.Tip="Explorer: browse by library, platform, genre…">
@@ -347,6 +358,20 @@
           <ToggleButton Classes="side" IsChecked="{Binding IsStatisticsVisible, Mode=OneWay}" Command="{Binding ShowStatisticsViewCommand}" ToolTip.Tip="Statistics">
             <TextBlock Classes="icon" Text="&#xe983;" FontSize="22" />
           </ToggleButton>
+          <!-- Add-ons' sidebar items -->
+          <ItemsControl x:Name="AddonSidebar" ItemsSource="{Binding AddonSidebarItems}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AddonSidebarEntry">
+                <Panel IsVisible="{Binding Item.Visible}">
+                  <ToggleButton Classes="side" IsChecked="{Binding IsOpen, Mode=OneWay}" Command="{Binding ActivateCommand}" ToolTip.Tip="{Binding Item.Title}"
+                                Content="{Binding Icon}" />
+                  <ProgressBar VerticalAlignment="Bottom" Height="3" MinHeight="3" Margin="6,0,6,2"
+                               Maximum="{Binding Item.ProgressMaximum}" Value="{Binding Item.ProgressValue}"
+                               IsVisible="{Binding ShowProgress}" />
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </Border>
 
@@ -472,6 +497,9 @@
       </Border>
 
       <Panel>
+      <!-- An add-on's view (left sidebar) -->
+      <ContentControl x:Name="AddonView" IsVisible="{Binding IsAddonViewVisible}" Content="{Binding AddonViewContent}" />
+
       <!-- Statistics (left sidebar) -->
       <Panel IsVisible="{Binding IsStatisticsVisible}">
         <views:StatisticsView DataContext="{Binding Statistics}" />

@@ -1123,6 +1123,9 @@ namespace Playnite.UI.Views
             var settings = new MenuItem { Header = "Add-on Settings…" };
             settings.Click += (_, _) => OpenSettingsPage("Add-ons");
             ExtensionsMenu.Items.Add(settings);
+            var browse = new MenuItem { Header = "Browse Add-ons…" };
+            browse.Click += async (_, _) => await AddonBrowserWindow.Open(this, addons.Installed.Select(a => a.Id));
+            ExtensionsMenu.Items.Add(browse);
         }
 
         /// <summary>Opens Settings on a page (by title, sub-pages too).</summary>
@@ -1234,7 +1237,7 @@ namespace Playnite.UI.Views
             }
 
             var library = Model.Library;
-            return new List<SearchCommand>
+            var commands = new List<SearchCommand>
             {
                 new("Add Game", "Manually…", () => OnAddGame(this, none)),
                 new("Add Game", "Scan Automatically…", () => OnScanAutomatically(this, none)),
@@ -1257,6 +1260,16 @@ namespace Playnite.UI.Views
                 new(null, "Switch to Fullscreen Mode", () => Run(Model.OpenFullscreenCommand)),
                 new(null, "Exit", () => Run(Model.ExitCommand)),
             };
+            if (Model.Addons is { } addons)
+            {
+                foreach (var item in addons.SearchCommands().Where(a => a.PrimaryAction?.Action != null))
+                {
+                    var action = item.PrimaryAction.Action;
+                    commands.Add(new SearchCommand(item.Description ?? "Add-ons", item.Name, () => addons.RunAction(item.Name, action)));
+                }
+            }
+
+            return commands;
         }
 
         /// <summary>Upstream's search window (Ctrl+F).</summary>
@@ -1273,7 +1286,47 @@ namespace Playnite.UI.Views
                         library.PlayCommand.Execute(null);
                     }
                 },
-                edit: game => EditById(game.Id));
+                edit: game => EditById(game.Id))
+            {
+                KeywordSearch = AddonKeywordSearch
+            };
+        }
+
+        /// <summary>An add-on's keyword search (Plugin.Searches): "keyword what" searches in the add-on.</summary>
+        private (string Heading, Func<System.Threading.CancellationToken, List<SearchResult>> Run)? AddonKeywordSearch(string term)
+        {
+            if (Model?.Addons is not { } addons || term.IsNullOrWhiteSpace())
+            {
+                return null;
+            }
+
+            foreach (var search in addons.AllPlugins.SelectMany(p => p.Searches ?? new List<Playnite.SDK.Plugins.SearchSupport>()))
+            {
+                var keyword = search.DefaultKeyword;
+                if (keyword.IsNullOrWhiteSpace() || search.Context == null || !term.StartsWith(keyword + " ", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var rest = term.Substring(keyword.Length + 1).Trim();
+                var context = search.Context;
+                return (search.Name ?? keyword, token =>
+                {
+                    var args = new Playnite.SDK.Plugins.GetSearchResultsArgs { SearchTerm = rest, CancelToken = token, GameFilterSettings = new Playnite.SDK.Plugins.GameSearchFilterSettings() };
+                    return (context.GetSearchResults(args) ?? Enumerable.Empty<Playnite.SDK.Plugins.SearchItem>())
+                        .Where(a => a?.PrimaryAction?.Action != null)
+                        .Take(200)
+                        .Select(a => new SearchResult
+                        {
+                            Title = a.Name,
+                            Subtitle = a.Description,
+                            Command = new SearchCommand(null, a.Name, () => addons.RunAction(a.Name, a.PrimaryAction.Action)),
+                            PrimaryText = a.PrimaryAction.Name ?? "Run"
+                        }).ToList();
+                });
+            }
+
+            return null;
         }
 
         /// <summary>Selects a game in the library, clearing filters that hide it.</summary>

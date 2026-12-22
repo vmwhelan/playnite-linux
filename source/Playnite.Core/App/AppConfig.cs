@@ -18,6 +18,9 @@ namespace Playnite
             // builds, so this fork runs offline unless configured otherwise.
             ["ServicesUrl"] = "",
             ["UpdateUrl"] = "",
+            // Windows Playnite's add-on catalog, read only when the add-on browser is opened (packages are
+            // checked before installing, since most of its add-ons are made for Windows).
+            ["AddonCatalogUrl"] = "https://api.playnite.link/api",
             ["DocsRootUrl"] = "https://api.playnite.link/docs/",
             ["UpdateBranch"] = "stable",
             ["ThrowAllErrors"] = "False",

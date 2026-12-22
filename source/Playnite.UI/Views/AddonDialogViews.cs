@@ -238,3 +238,41 @@ namespace Playnite.UI.Views
         }
     }
 }
+
+namespace Playnite.UI.Views
+{
+    /// <summary>An add-on item's icon: a control it made, an image file, an icon-font glyph, or its title's first letter.</summary>
+    public static class AddonIcons
+    {
+        public static Control Create(object icon, string title, double size)
+        {
+            switch (icon)
+            {
+                case Control control when control.Parent == null:
+                    return control;
+                case string path when path.Length > 2 && System.IO.File.Exists(path):
+                    try
+                    {
+                        return new Image { Source = new Avalonia.Media.Imaging.Bitmap(path), Width = size, Height = size };
+                    }
+                    catch (Exception)
+                    {
+                        break;
+                    }
+                case string glyph when glyph.Length is 1 or 2:
+                    var text = new TextBlock { Text = glyph, FontSize = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    text.Classes.Add("icon");
+                    return text;
+            }
+
+            return new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(title) ? "?" : title.Trim().Substring(0, 1).ToUpperInvariant(),
+                FontSize = size * 0.8,
+                FontWeight = FontWeight.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+    }
+}

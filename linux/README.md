@@ -241,9 +241,7 @@ Early. What works today:
 - **Tracking**: play time and last played, including games running under
   Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
 
-Not yet: more metadata sources (PCGamingWiki, HowLongToBeat),
-the addon browser (add-ons install from a folder or a `.pext` file, see
-[Add-ons](#add-ons)).
+Not yet: more metadata sources (PCGamingWiki, HowLongToBeat).
 
 ## Search window
 
@@ -378,8 +376,18 @@ but built for .NET 10, with Avalonia where upstream uses WPF (a settings view is
 an Avalonia `UserControl`). Each one goes in its own folder in
 `~/.local/share/playnite/Extensions` with its `extension.yaml` (upstream's
 format: `Id`, `Name`, `Author`, `Version`, `Module`, `Type`), or install a
-packed one with Settings › Add-ons › Install Add-on File… (`.pext`). Add-ons
-load when Playnite starts, so changes take effect at the next start.
+packed one with Settings › Add-ons › Install Add-on File… (`.pext`), or from
+the add-on browser. Add-ons load when Playnite starts, so changes take effect at
+the next start.
+
+**Add-on browser** (Settings › Add-ons › Browse Add-ons…, or Extensions › Browse
+Add-ons…) lists Windows Playnite's catalog, read from api.playnite.link only
+when the browser is opened (`AddonCatalogUrl` in `playnite.config.json`).
+Nearly all of those add-ons are made for Windows, so installing one first
+downloads its package and checks it without loading it: one that uses WPF or
+Windows Forms, a PowerShell script add-on, or one with no package for this SDK
+is refused with the reason, and the browser remembers it. Add-on files
+installed by hand get the same check.
 
 What works:
 
@@ -392,6 +400,23 @@ What works:
   updated, game selected, starting — they can call a start off —, started,
   stopped, installed, uninstalled), add entries to the game menu and to the
   main menu's Extensions submenu, and can add play actions.
+- **Sidebar and top panel**: an add-on's sidebar items appear under Library and
+  Statistics (a button runs its action; a view replaces the library until you
+  go back, with its progress bar), and its top panel items are buttons in the
+  top panel. Icons can be an image file, an icon-font glyph or a control.
+- **Search**: the add-on's global commands are in the search window (Ctrl+F,
+  `#` for commands only), and its keyword searches (`Plugin.Searches`) run when
+  what you type starts with the keyword (`sample quest`).
+- **Controllers**: button presses and releases (to
+  `OnDesktopControllerButtonStateChanged` on the desktop,
+  `OnControllerButtonStateChanged` in fullscreen mode), connections and
+  disconnections, and `GetConnectedControllers`.
+- **Web views** (`IWebViewFactory`), for add-ons that sign in to a store: a
+  window (`Open`, or `OpenDialog` to wait for it) or an offscreen view, with
+  navigation, page source and text, scripts, and cookies, HttpOnly ones too.
+  They use the system's WebKitGTK 4.1 (`webkit2gtk-4.1` package); cookies are
+  kept between runs in Playnite's config folder (`webview`). `WindowHost` is
+  null, and the per-request `ResourceLoadedCallback` isn't supported.
 - **The API** (`IPlayniteAPI`): the database, notifications, paths, settings,
   emulation, the main view (selected games, select, filter presets, edit,
   search) and dialogs (messages, text input, file and folder pickers, item
@@ -400,9 +425,7 @@ What works:
   them on or off and shows why one didn't load; an add-on with settings gets its
   own page there (Save runs its `VerifySettings` first).
 
-What doesn't: web views (no embedded browser yet, so add-ons that log in
-through one can't), PowerShell script add-ons, sidebar and top panel items,
-custom theme elements, and global search commands. Add-ons made for Windows
+What doesn't: PowerShell script add-ons and custom theme elements. Add-ons made for Windows
 Playnite load only if they don't use WPF or Windows Forms; otherwise
 Settings › Add-ons says so, and the add-on needs a Linux build from its author.
 
@@ -411,8 +434,9 @@ folder, while the SDK, Avalonia and anything else Playnite ships are shared
 (whatever version the add-on was built against), so their types match.
 
 `source/Samples/SampleAddon` is a working example with all three kinds of plugin
-in one module (menus, events, settings with a view, a two-game library, a
-metadata source). Build it with
+in one module (menus, events, settings with a view, sidebar and top panel
+items, search commands and a keyword search, a two-game library, a metadata
+source). Build it with
 `dotnet build source/Samples/SampleAddon` and copy
 `bin/Debug/net10.0/SampleAddon.dll` and `extension.yaml` into a folder in
 `Extensions`. Reference the SDK with `Private="false"` and set
@@ -439,8 +463,8 @@ originals are kept in `~/.local/share/playnite-install-backup`.
 ## Build and run
 
 Needs the .NET 10 SDK (`sudo pacman -S dotnet-sdk` or Microsoft's
-`dotnet-install.sh`), SDL2 for controllers, and umu-launcher or Wine for Windows
-games.
+`dotnet-install.sh`), SDL2 for controllers, umu-launcher or Wine for Windows
+games, and WebKitGTK 4.1 (`webkit2gtk-4.1`) for add-ons that use web views.
 
 ```sh
 linux/dev.sh build
@@ -529,9 +553,10 @@ WPF projects remain in the tree for reference but don't build on Linux.
   those itself, with the real game folder, so play time can be tracked.
 - **GPL tools run only as external programs.** umu-launcher, Wine and Lutris
   are GPL, so they're executed, never linked or copied.
-- **Offline by default.** Upstream's online services (addon database, updates)
+- **Offline by default.** Upstream's online services (updates and the rest)
   serve Windows builds and addons, so they're disabled. They can be configured
-  in `playnite.config.json` next to the executable.
+  in `playnite.config.json` next to the executable. The one exception is the
+  add-on browser, which reads upstream's catalog when you open it.
 - **Themes.** Theme API 3.0 is for Avalonia themes. WPF themes (2.x) are
   rejected by the version check.
 

@@ -68,7 +68,43 @@ namespace SampleAddon
         {
             Settings = new SampleSettings(this);
             Properties = new GenericPluginProperties { HasSettings = true };
+            // "sample <text>" in the search window searches the library's game names here.
+            Searches = new List<SearchSupport> { new SearchSupport("sample", "Sample search", new SampleSearch(api)) };
         }
+
+        public override IEnumerable<SidebarItem> GetSidebarItems()
+        {
+            yield return new SidebarItem
+            {
+                Title = "Sample action",
+                Type = SiderbarItemType.Button,
+                Icon = "S",
+                Activated = () => Events.Add("sidebar button")
+            };
+            yield return new SidebarItem
+            {
+                Title = "Sample view",
+                Type = SiderbarItemType.View,
+                Opened = () =>
+                {
+                    Events.Add("view opened");
+                    return new TextBlock { Name = "SampleView", Text = $"Sample view: {PlayniteApi.Database.Games.Count} games", Margin = new Avalonia.Thickness(20) };
+                },
+                Closed = () => Events.Add("view closed")
+            };
+        }
+
+        public override IEnumerable<TopPanelItem> GetTopPanelItems()
+        {
+            yield return new TopPanelItem { Title = "Sample top panel", Icon = "T", Activated = () => Events.Add("top panel") };
+        }
+
+        public override IEnumerable<SearchItem> GetSearchGlobalCommands()
+        {
+            yield return new SearchItem("Sample command", "Run", () => Events.Add("search command")) { Description = "Sample" };
+        }
+
+        public override void OnDesktopControllerButtonStateChanged(OnControllerButtonStateChangedArgs args) => Events.Add($"button {args.Button} {args.State}");
 
         public override ISettings GetSettings(bool firstRunSettings) => Settings;
 
@@ -143,6 +179,22 @@ namespace SampleAddon
                 Action = _ => PlayniteApi.Notifications.Add("sample-count", $"{PlayniteApi.Database.Games.Count} games in the library.", NotificationType.Info)
             };
         }
+    }
+
+    /// <summary>The sample's keyword search: games whose name contains the text.</summary>
+    public class SampleSearch : SearchContext
+    {
+        private readonly IPlayniteAPI api;
+
+        public SampleSearch(IPlayniteAPI api)
+        {
+            this.api = api;
+            Label = "Sample";
+        }
+
+        public override IEnumerable<SearchItem> GetSearchResults(GetSearchResultsArgs args) =>
+            api.Database.Games.Where(a => a.Name.Contains(args.SearchTerm ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+                .Select(a => new SearchItem(a.Name, "Select", () => api.MainView.SelectGame(a.Id)) { Description = "From the sample search" });
     }
 
     /// <summary>A library of two games: one installed (plays for a moment), one to install.</summary>

@@ -996,6 +996,7 @@ namespace Playnite.UI.ViewModels
         }
 
         private readonly List<AddonSettings> addonSettings = new();
+        private Playnite.UI.Services.AddonHost addons;
 
         /// <summary>Settings › Add-ons: every add-on found, and a page for each one with settings.</summary>
         public IReadOnlyList<AddonRow> AddonRows { get; private set; } = Array.Empty<AddonRow>();
@@ -1009,6 +1010,7 @@ namespace Playnite.UI.ViewModels
 
         private SettingsPage AddonsPage(Playnite.UI.Services.AddonHost addons)
         {
+            this.addons = addons;
             var children = new List<SettingsPage>();
             if (addons != null)
             {
@@ -1069,13 +1071,23 @@ namespace Playnite.UI.ViewModels
         }
 
         /// <summary>Installs an add-on package (.pext) into the add-ons folder; it's loaded the next time Playnite starts.</summary>
+        /// <summary>The ids of the installed add-ons (loaded or not), for the add-on browser.</summary>
+        public IEnumerable<string> InstalledAddonIds() => addons?.Installed.Select(a => a.Id) ?? Enumerable.Empty<string>();
+
         public void InstallAddonPackage(string path)
         {
             try
             {
+                var check = Playnite.Linux.Addons.AddonCatalog.CheckPackage(path);
+                if (!check.CanRun)
+                {
+                    AddonsStatus = $"{check.AddonName ?? System.IO.Path.GetFileNameWithoutExtension(path)} can't run here: {check.Message}";
+                    return;
+                }
+
                 var result = Playnite.Plugins.ExtensionInstaller.InstallPackedExtension(path);
                 var name = result.InstalledManifest?.Name ?? System.IO.Path.GetFileNameWithoutExtension(path);
-                AddonsStatus = $"{name} {(result.Updated ? "updated" : "installed")}. Restart Playnite to load it.";
+                AddonsStatus = $"{name} {(result.Updated ? "updated" : "installed")}. Restart Playnite to load it.{(check.Message.IsNullOrEmpty() ? "" : " " + check.Message)}";
             }
             catch (Exception e)
             {

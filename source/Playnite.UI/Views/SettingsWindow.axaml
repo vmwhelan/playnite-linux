@@ -262,11 +262,12 @@
         <StackPanel Spacing="10" IsVisible="{Binding IsAddonsPage}">
           <TextBlock Classes="dim" TextWrapping="Wrap"
                      Text="Add-ons are built with Playnite's SDK for .NET 10. Each goes in its own folder (with its extension.yaml) in the add-ons folder below, or install a packed one (.pext). Changes take effect the next time Playnite starts. Add-ons made for Windows Playnite load only if they don't use Windows' own UI; add-ons written as PowerShell scripts don't run here." />
-          <Grid ColumnDefinitions="150,*,Auto,Auto" ColumnSpacing="12">
+          <Grid ColumnDefinitions="150,*,Auto,Auto,Auto" ColumnSpacing="12">
             <TextBlock Classes="label" Text="Add-ons folder" VerticalAlignment="Center" />
             <SelectableTextBlock Grid.Column="1" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).AddonsFolder}" TextWrapping="Wrap" VerticalAlignment="Center" />
             <Button Grid.Column="2" Content="Open" Click="OnOpenAddonsFolder" />
             <Button Grid.Column="3" Content="Install Add-on File…" Click="OnInstallAddon" />
+            <Button Grid.Column="4" Content="Browse Add-ons…" Click="OnBrowseAddons" ToolTip.Tip="Windows Playnite's add-on catalog (contacts api.playnite.link)" />
           </Grid>
           <TextBlock Name="AddonsStatus" Classes="dim" TextWrapping="Wrap" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).AddonsStatus}"
                      IsVisible="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).AddonsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

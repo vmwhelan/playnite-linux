@@ -230,6 +230,8 @@ namespace Playnite.UI.Snapshots
             ok &= ToolsAndAboutTest(library, desktop, outDir);
             ok &= MiddleDragTest(desktopModel, desktop);
             ok &= AddonsTest(session, library, desktop, outDir);
+            ok &= AddonBrowserTest(outDir);
+            ok &= WebViewTest();
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
             var fullscreen = new FullscreenWindow { DataContext = fullscreenModel, Width = 1600, Height = 900 };

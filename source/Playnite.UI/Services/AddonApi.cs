@@ -34,12 +34,11 @@ namespace Playnite.UI.Services
         void StartGame(Guid id, GameAction action);
         void InstallGame(Guid id);
         void UninstallGame(Guid id);
-        List<GamepadController> GetControllers();
     }
 
     /// <summary>
     /// Upstream's IPlayniteAPI for add-ons, over this port's services. One per add-on, as upstream (the add-on's
-    /// manifest is kept for logging). Web views aren't available (no embedded browser on Linux yet).
+    /// manifest is kept for logging).
     /// </summary>
     public sealed class AddonApi : IPlayniteAPI
     {
@@ -90,7 +89,7 @@ namespace Playnite.UI.Services
         public void AddConvertersSupport(Plugin source, AddConvertersSupportArgs args) =>
             host.Log.Info($"{Manifest.Name} asked for theme converters; this port's themes don't use them.");
 
-        public List<GamepadController> GetConnectedControllers() => host.Ui?.GetControllers() ?? new List<GamepadController>();
+        public List<GamepadController> GetConnectedControllers() => host.Controllers();
 
         public IReadOnlyList<IGamepad> GetConnectedControllers2() => Array.Empty<IGamepad>();
     }
@@ -450,16 +449,4 @@ namespace Playnite.UI.Services
         public Window GetCurrentAppWindow() => Owner;
     }
 
-    /// <summary>No embedded browser on Linux yet: add-ons that need one (logins) get a clear error.</summary>
-    public sealed class NoWebViews : IWebViewFactory
-    {
-        private static NotSupportedException Error() =>
-            new("Web views aren't available in Playnite for Linux yet, so this add-on can't open a web page inside Playnite.");
-
-        public IWebView CreateOffscreenView() => throw Error();
-        public IWebView CreateOffscreenView(WebViewSettings settings) => throw Error();
-        public IWebView CreateView(int width, int height) => throw Error();
-        public IWebView CreateView(int width, int height, Color background) => throw Error();
-        public IWebView CreateView(WebViewSettings settings) => throw Error();
-    }
 }

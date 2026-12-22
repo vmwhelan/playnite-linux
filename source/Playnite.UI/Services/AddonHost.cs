@@ -36,7 +36,7 @@ namespace Playnite.UI.Services
         public IPlaynitePathsAPI Paths { get; } = new PlaynitePathsAPI();
         public INotificationsAPI Notifications => Library.Notifications;
         public IPlayniteInfoAPI Info { get; } = new PlayniteInfoAPI();
-        public IWebViewFactory WebViews { get; } = new NoWebViews();
+        public IWebViewFactory WebViews { get; } = new AddonWebViews();
         public Playnite.SDK.IResourceProvider Resources { get; } = new LocalizationResourceProvider();
         public PlayniteUriHandler UriHandler { get; } = new PlayniteUriHandler();
         public IPlayniteSettingsAPI SettingsApi { get; }
@@ -260,6 +260,68 @@ namespace Playnite.UI.Services
                 Library.Notifications.Add("addon-menu", $"The add-on's \"{name}\" failed: {e.Message}", NotificationType.Error);
             }
         }
+
+        private List<SidebarItem> sidebarItems;
+        private List<TopPanelItem> topPanelItems;
+
+        /// <summary>The add-ons' sidebar items (asked for once, as upstream).</summary>
+        public List<SidebarItem> SidebarItems() => sidebarItems ??= Collect(nameof(Plugin.GetSidebarItems), p => p.GetSidebarItems());
+
+        /// <summary>The add-ons' top panel buttons (asked for once).</summary>
+        public List<TopPanelItem> TopPanelItems() => topPanelItems ??= Collect(nameof(Plugin.GetTopPanelItems), p => p.GetTopPanelItems());
+
+        /// <summary>The add-ons' commands for the search window (asked for each time it opens).</summary>
+        public List<SearchItem> SearchCommands() => Collect(nameof(Plugin.GetSearchGlobalCommands), p => p.GetSearchGlobalCommands());
+
+        private List<T> Collect<T>(string what, Func<Plugin, IEnumerable<T>> get) where T : class
+        {
+            var items = new List<T>();
+            Each(what, p =>
+            {
+                var got = get(p);
+                if (got != null)
+                {
+                    items.AddRange(got.Where(a => a != null));
+                }
+            });
+            return items;
+        }
+
+        /// <summary>Runs an add-on's action (a sidebar or top panel item, a search command); a failure is logged and shown.</summary>
+        public void RunAction(string name, Action action) => Run(name, action);
+
+        private ControllerService controllers;
+
+        /// <summary>Passes controller buttons and connections to the add-ons (OnControllerButtonStateChanged in fullscreen mode, OnDesktop… on the desktop).</summary>
+        public void WatchControllers(ControllerService service)
+        {
+            controllers = service;
+            service.ButtonStateChanged += (id, input, state) =>
+            {
+                var args = new OnControllerButtonStateChangedArgs { Button = input, State = state, Controller = ControllerOf(id) };
+                if (session.Mode == ApplicationMode.Fullscreen)
+                {
+                    Each(nameof(Plugin.OnControllerButtonStateChanged), p => p.OnControllerButtonStateChanged(args));
+                }
+                else
+                {
+                    Each(nameof(Plugin.OnDesktopControllerButtonStateChanged), p => p.OnDesktopControllerButtonStateChanged(args));
+                }
+            };
+            service.ControllerConnected += (id, name) =>
+                Each(nameof(Plugin.OnControllerConnected), p => p.OnControllerConnected(new OnControllerConnectedArgs { Controller = new GamepadController { InstanceId = id, Name = name, Enabled = true } }));
+            service.ControllerDisconnected += (id, name) =>
+                Each(nameof(Plugin.OnControllerDisconnected), p => p.OnControllerDisconnected(new OnControllerDisconnectedArgs { Controller = new GamepadController { InstanceId = id, Name = name, Enabled = true } }));
+        }
+
+        private GamepadController ControllerOf(int id)
+        {
+            var name = controllers?.Connected.FirstOrDefault(a => a.Id == id).Name;
+            return new GamepadController { InstanceId = id, Name = name, Enabled = true };
+        }
+
+        public List<GamepadController> Controllers() =>
+            controllers?.Connected.Select(a => new GamepadController { InstanceId = a.Id, Name = a.Name, Enabled = true }).ToList() ?? new List<GamepadController>();
 
         /// <summary>A plugin's settings and their view, for Settings › Add-ons; null when it has none (or they fail).</summary>
         public (ISettings settings, Avalonia.Controls.Control view)? SettingsOf(Plugin plugin)

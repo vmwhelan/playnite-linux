@@ -31,8 +31,71 @@ namespace Playnite.UI.ViewModels
 
         public LibraryViewModel Library { get; }
 
-        /// <summary>The session's add-ons (menus); null when none are hosted (tests).</summary>
-        public Playnite.UI.Services.AddonHost Addons { get; init; }
+        private readonly Playnite.UI.Services.AddonHost addons;
+
+        /// <summary>The session's add-ons (menus, sidebar, top panel); null when none are hosted (tests).</summary>
+        public Playnite.UI.Services.AddonHost Addons
+        {
+            get => addons;
+            init
+            {
+                addons = value;
+                if (value != null)
+                {
+                    AddonSidebarItems = value.SidebarItems().Select(a => new AddonSidebarEntry(a, this)).ToList();
+                    AddonTopPanelItems = value.TopPanelItems().Select(a => new AddonTopPanelEntry(a, value)).ToList();
+                }
+            }
+        }
+
+        public IReadOnlyList<AddonSidebarEntry> AddonSidebarItems { get; private set; } = Array.Empty<AddonSidebarEntry>();
+
+        public IReadOnlyList<AddonTopPanelEntry> AddonTopPanelItems { get; private set; } = Array.Empty<AddonTopPanelEntry>();
+
+        /// <summary>An add-on's view from the sidebar, in place of the library; null when none is open.</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsLibraryVisible), nameof(IsAddonViewVisible))]
+        private AddonSidebarEntry openAddonView;
+
+        public bool IsAddonViewVisible => OpenAddonView != null;
+
+        /// <summary>The open add-on view's control (made by the add-on when opened).</summary>
+        [ObservableProperty]
+        private Avalonia.Controls.Control addonViewContent;
+
+        /// <summary>Opens an add-on's view (its Opened), closing the one open before (its Closed).</summary>
+        public void OpenAddon(AddonSidebarEntry entry)
+        {
+            if (OpenAddonView == entry)
+            {
+                return;
+            }
+
+            CloseAddonView();
+            Avalonia.Controls.Control content = null;
+            addons?.RunAction(entry.Item.Title, () => content = entry.Item.Opened?.Invoke());
+            if (content == null)
+            {
+                return;
+            }
+
+            IsStatisticsVisible = false;
+            AddonViewContent = content;
+            OpenAddonView = entry;
+        }
+
+        public void CloseAddonView()
+        {
+            var open = OpenAddonView;
+            if (open == null)
+            {
+                return;
+            }
+
+            OpenAddonView = null;
+            AddonViewContent = null;
+            addons?.RunAction(open.Item.Title, () => open.Item.Closed?.Invoke());
+        }
 
         /// <summary>Filter presets (filter panel).</summary>
         public FilterPresets Presets { get; }
@@ -53,7 +116,7 @@ namespace Playnite.UI.ViewModels
         [NotifyPropertyChangedFor(nameof(IsLibraryVisible))]
         private bool isStatisticsVisible;
 
-        public bool IsLibraryVisible => !IsStatisticsVisible;
+        public bool IsLibraryVisible => !IsStatisticsVisible && OpenAddonView == null;
 
         /// <summary>Width of the Details view's game list (kept in the settings).</summary>
         /// <summary>Playnite draws the window frame, with its buttons in the top panel (unless the system title bar is chosen).</summary>
@@ -79,13 +142,18 @@ namespace Playnite.UI.ViewModels
         {
             if (value)
             {
+                CloseAddonView();
                 Statistics.Calculate();
                 OnPropertyChanged(nameof(Statistics));
             }
         }
 
         [RelayCommand]
-        private void ShowLibraryView() => IsStatisticsVisible = false;
+        private void ShowLibraryView()
+        {
+            IsStatisticsVisible = false;
+            CloseAddonView();
+        }
 
         [RelayCommand]
         private void ShowStatisticsView() => IsStatisticsVisible = true;
@@ -283,5 +351,76 @@ namespace Playnite.UI.ViewModels
                 Library.SelectedGame = Library.Games[Random.Shared.Next(Library.Games.Count)];
             }
         }
+    }
+
+    /// <summary>An add-on's sidebar item: a button (Activated) or a view it opens in place of the library.</summary>
+    public partial class AddonSidebarEntry : ObservableObject
+    {
+        private readonly DesktopViewModel desktop;
+
+        public Playnite.SDK.Plugins.SidebarItem Item { get; }
+
+        public AddonSidebarEntry(Playnite.SDK.Plugins.SidebarItem item, DesktopViewModel desktop)
+        {
+            Item = item;
+            this.desktop = desktop;
+            item.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(item.ProgressValue) or nameof(item.ProgressMaximum))
+                {
+                    OnPropertyChanged(nameof(ShowProgress));
+                }
+            };
+            desktop.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(DesktopViewModel.OpenAddonView))
+                {
+                    OnPropertyChanged(nameof(IsOpen));
+                }
+            };
+        }
+
+        public bool IsView => Item.Type == Playnite.SDK.Plugins.SiderbarItemType.View;
+
+        /// <summary>The item reports progress (upstream shows a bar under its icon).</summary>
+        public bool ShowProgress => Item.ProgressValue > 0 && Item.ProgressMaximum > 0;
+
+        public bool IsOpen => desktop.OpenAddonView == this;
+
+        public Avalonia.Controls.Control Icon => Playnite.UI.Views.AddonIcons.Create(Item.Icon, Item.Title, 22);
+
+        [RelayCommand]
+        private void Activate()
+        {
+            if (IsView)
+            {
+                desktop.OpenAddon(this);
+            }
+            else
+            {
+                desktop.Addons?.RunAction(Item.Title, () => Item.Activated?.Invoke());
+            }
+
+            OnPropertyChanged(nameof(IsOpen));
+        }
+    }
+
+    /// <summary>An add-on's top panel button.</summary>
+    public partial class AddonTopPanelEntry : ObservableObject
+    {
+        private readonly Playnite.UI.Services.AddonHost addons;
+
+        public Playnite.SDK.Plugins.TopPanelItem Item { get; }
+
+        public AddonTopPanelEntry(Playnite.SDK.Plugins.TopPanelItem item, Playnite.UI.Services.AddonHost addons)
+        {
+            Item = item;
+            this.addons = addons;
+        }
+
+        public Avalonia.Controls.Control Icon => Playnite.UI.Views.AddonIcons.Create(Item.Icon, Item.Title, 16);
+
+        [RelayCommand]
+        private void Activate() => addons.RunAction(Item.Title, () => Item.Activated?.Invoke());
     }
 }

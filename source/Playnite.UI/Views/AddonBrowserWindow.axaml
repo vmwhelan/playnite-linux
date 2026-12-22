@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        x:Class="Playnite.UI.Views.AddonBrowserWindow"
+        x:DataType="vm:AddonBrowserViewModel"
+        Title="Browse Add-ons"
+        Width="980" Height="680" MinWidth="700" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource PnPanel}">
+  <!-- Windows Playnite's add-on catalog. Installing downloads the package and checks it can run here first. -->
+  <DockPanel Margin="16">
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+      <TextBlock Classes="dim" TextWrapping="Wrap" VerticalAlignment="Center" Text="Installed add-ons load the next time Playnite starts."
+                 IsVisible="{Binding InstalledSome}" />
+      <Button Grid.Column="1" Content="Close" MinWidth="80" HorizontalContentAlignment="Center" Click="OnClose" IsCancel="True" />
+    </Grid>
+    <TextBlock DockPanel.Dock="Top" Name="StatusText" Classes="dim" TextWrapping="Wrap" Text="{Binding Status}" Margin="0,0,0,10" />
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,10">
+      <TextBox Name="SearchBox" Watermark="Search add-ons" Text="{Binding SearchText}" />
+      <CheckBox Grid.Column="1" Content="Show ones that can't run here" IsChecked="{Binding ShowIncompatible}" />
+    </Grid>
+    <Grid ColumnDefinitions="360,*" ColumnSpacing="14">
+      <ListBox Name="AddonList" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Background="{DynamicResource PnListBackground}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:AddonBrowserItem">
+            <StackPanel Spacing="2" Margin="2,4">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="Installed" Classes="dim" IsVisible="{Binding IsInstalled}" />
+                <TextBlock Text="Can't run here" Foreground="#FFE57373" IsVisible="{Binding IsIncompatible}" />
+              </StackPanel>
+              <TextBlock Text="{Binding Details}" Classes="dim" FontSize="12" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Border Grid.Column="1" Background="{DynamicResource PnPanelRaised}" CornerRadius="4" Padding="16">
+        <Panel>
+          <TextBlock Classes="dim" Text="Pick an add-on to see what it does." IsVisible="{Binding !HasSelection}" />
+          <DockPanel IsVisible="{Binding HasSelection}">
+            <StackPanel DockPanel.Dock="Top" Spacing="6">
+              <TextBlock Text="{Binding Selected.Name}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Selected.Details}" Classes="dim" />
+              <TextBlock Text="{Binding Selected.Summary}" TextWrapping="Wrap" Margin="0,6,0,0" />
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+                <Button Name="InstallButton" Content="Check and Install" Command="{Binding InstallCommand}" />
+                <Button Content="Source" Click="OnSource" IsVisible="{Binding Selected.Addon.SourceUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <TextBlock Name="ItemStatus" Text="{Binding Selected.Status}" TextWrapping="Wrap" Margin="0,8,0,0" IsVisible="{Binding Selected.HasStatus}" />
+            </StackPanel>
+            <ScrollViewer Margin="0,12,0,0">
+              <TextBlock Text="{Binding Selected.Addon.Description}" TextWrapping="Wrap" Classes="dim" />
+            </ScrollViewer>
+          </DockPanel>
+        </Panel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

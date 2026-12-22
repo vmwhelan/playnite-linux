@@ -72,6 +72,14 @@ namespace Playnite.UI.Views
             }
         }
 
+        private async void OnBrowseAddons(object sender, RoutedEventArgs e)
+        {
+            if (await AddonBrowserWindow.Open(this, Model.InstalledAddonIds()))
+            {
+                Model.AddonsStatus = "Restart Playnite to load the add-ons you installed.";
+            }
+        }
+
         private void OnAllowAgain(object sender, RoutedEventArgs e)
         {
             if ((sender as Control)?.DataContext is ImportExclusionItem item)

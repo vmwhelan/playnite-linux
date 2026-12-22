@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Playnite.Linux.Addons;
@@ -34,7 +35,6 @@ namespace Playnite.UI.Snapshots
         public void StartGame(Guid id, GameAction action) { }
         public void InstallGame(Guid id) { }
         public void UninstallGame(Guid id) { }
-        public List<SDK.Events.GamepadController> GetControllers() => new();
     }
 
     internal static partial class Program
@@ -184,6 +184,51 @@ namespace Playnite.UI.Snapshots
             ok &= Check(progress.Result == true && progress.Error == null && !desktop.OwnedWindows.Any(), "global progress runs the add-on's work and closes when done");
             var failed = host.Dialogs.ActivateGlobalProgress(_ => throw new InvalidOperationException("boom"), new GlobalProgressOptions("Failing"));
             ok &= Check(failed.Result == false && failed.Error?.Message == "boom", "a failing job is reported to the add-on");
+
+            // Sidebar, top panel and search, in a desktop window with the add-ons.
+            {
+                var model = new DesktopViewModel(library, new NullShell(), session.AppSettings) { Addons = host };
+                var desk = new DesktopWindow { DataContext = model, Width = 1400, Height = 860 };
+                ui.CurrentWindow = desk;
+                desk.Show();
+                Pump(500);
+                var sideButtons = desk.GetVisualDescendants().OfType<ToggleButton>()
+                    .Where(b => b.DataContext is AddonSidebarEntry && b.IsEffectivelyVisible).ToList();
+                ok &= Check(sideButtons.Count == 2 && model.AddonSidebarItems.Count == 2, $"the add-on's sidebar items are in the sidebar ({sideButtons.Count})");
+                var button = model.AddonSidebarItems.First(a => !a.IsView);
+                button.ActivateCommand.Execute(null);
+                ok &= Check(Events().Contains("sidebar button") && model.IsLibraryVisible, "a sidebar button runs its action, the library stays");
+                var viewItem = model.AddonSidebarItems.First(a => a.IsView);
+                viewItem.ActivateCommand.Execute(null);
+                Pump(300);
+                var shown = desk.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(a => a.Name == "SampleView");
+                ok &= Check(Events().Contains("view opened") && model.IsAddonViewVisible && !model.IsLibraryVisible && shown?.IsEffectivelyVisible == true && viewItem.IsOpen,
+                    "a sidebar view opens the add-on's view in place of the library");
+                Snapshot(desk, Path.Combine(outDir, "desktop-addon-view.png"));
+                model.ShowLibraryViewCommand.Execute(null);
+                ok &= Check(Events().Contains("view closed") && model.IsLibraryVisible && !viewItem.IsOpen, "going back to the library closes it (Closed)");
+                viewItem.ActivateCommand.Execute(null);
+                model.ShowStatisticsViewCommand.Execute(null);
+                ok &= Check(!model.IsAddonViewVisible && model.IsStatisticsVisible, "statistics replace an open add-on view");
+                model.ShowLibraryViewCommand.Execute(null);
+
+                var top = desk.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext is AddonTopPanelEntry && b.IsEffectivelyVisible);
+                ok &= Check(top != null, "the add-on's top panel button is in the top panel");
+                model.AddonTopPanelItems[0].ActivateCommand.Execute(null);
+                ok &= Check(Events().Contains("top panel"), "and runs its action");
+
+                var search = desk.CreateSearch();
+                search.SearchTerm = "#Sample command";
+                var command = search.Results.FirstOrDefault(a => a.Command?.Name == "Sample command");
+                ok &= Check(command != null, "the add-on's search commands are in the search window");
+                command?.Command.Run();
+                ok &= Check(Events().Contains("search command"), "and run");
+                search.SearchTerm = "sample quest";
+                ok &= Check(WaitUntil(() => search.Results.Any(a => a.Title == "Sample Quest")) && search.Heading == "Sample search",
+                    $"a keyword search (\"sample …\") searches in the add-on ({search.Heading}: {string.Join(", ", search.Results.Select(a => a.Title))})");
+                desk.Close();
+                ui.CurrentWindow = desktop;
+            }
 
             // Settings › Add-ons and the add-on's own page.
             var settings = new SettingsViewModel(session.AppSettings, session.Importer, session.Database, addons: host);

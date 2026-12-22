@@ -79,9 +79,36 @@ namespace Playnite.UI.ViewModels
         partial void OnIncludeHiddenChanged(bool value) => Refresh();
         partial void OnResultsChanged(IReadOnlyList<SearchResult> value) => OnPropertyChanged(nameof(HasNoResults));
 
+        /// <summary>
+        /// Add-ons' keyword searches: given what's typed, the search to run (heading, and the work, off the UI thread)
+        /// when it starts with an add-on's keyword; null otherwise.
+        /// </summary>
+        public Func<string, (string Heading, Func<System.Threading.CancellationToken, List<SearchResult>> Run)?> KeywordSearch { get; init; }
+
+        private System.Threading.CancellationTokenSource keywordCancel;
+
         public void Refresh()
         {
             var term = SearchTerm ?? string.Empty;
+            keywordCancel?.Cancel();
+            if (KeywordSearch?.Invoke(term) is { } keyword)
+            {
+                var cancel = keywordCancel = new System.Threading.CancellationTokenSource();
+                Heading = keyword.Heading + " (searching…)";
+                System.Threading.Tasks.Task.Run(() => keyword.Run(cancel.Token), cancel.Token).ContinueWith(task =>
+                {
+                    if (cancel.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    Heading = task.IsFaulted ? $"{keyword.Heading}: the search failed ({task.Exception?.InnerException?.Message})" : keyword.Heading;
+                    Results = task.IsCompletedSuccessfully ? task.Result ?? new List<SearchResult>() : new List<SearchResult>();
+                    SelectedResult = Results.FirstOrDefault();
+                }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
+                return;
+            }
+
             var list = new List<SearchResult>();
             if (term.StartsWith("#"))
             {

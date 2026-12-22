@@ -3,6 +3,7 @@ using Playnite.SDK;
 using Playnite.SDK.Events;
 using SDL2;
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -28,6 +29,19 @@ namespace Playnite.UI.Services
         private bool initialized;
 
         public event Action<ControllerInput> ButtonPressed;
+
+        /// <summary>Every button going down or up, per controller (add-ons' controller events); no auto-repeat.</summary>
+        public event Action<int, ControllerInput, ControllerInputState> ButtonStateChanged;
+
+        /// <summary>A controller was connected (instance id, name).</summary>
+        public event Action<int, string> ControllerConnected;
+
+        public event Action<int, string> ControllerDisconnected;
+
+        private readonly Dictionary<int, string> names = new();
+
+        /// <summary>The connected controllers: instance id and name.</summary>
+        public IReadOnlyList<(int Id, string Name)> Connected => names.Select(a => (a.Key, a.Value)).ToList();
 
         public int ConnectedCount => controllers.Count;
 
@@ -75,12 +89,15 @@ namespace Playnite.UI.Services
                         Close(e.cdevice.which);
                         break;
                     case SDL.SDL_EventType.SDL_CONTROLLERBUTTONDOWN:
+                        RaiseState(e.cbutton.which, MapButton((SDL.SDL_GameControllerButton)e.cbutton.button), ControllerInputState.Pressed);
                         Press(MapButton((SDL.SDL_GameControllerButton)e.cbutton.button));
                         break;
                     case SDL.SDL_EventType.SDL_CONTROLLERBUTTONUP:
+                        RaiseState(e.cbutton.which, MapButton((SDL.SDL_GameControllerButton)e.cbutton.button), ControllerInputState.Released);
                         Release(MapButton((SDL.SDL_GameControllerButton)e.cbutton.button));
                         break;
                     case SDL.SDL_EventType.SDL_CONTROLLERAXISMOTION:
+                        axisController = e.caxis.which;
                         HandleAxis((SDL.SDL_GameControllerAxis)e.caxis.axis, e.caxis.axisValue);
                         break;
                 }
@@ -108,7 +125,10 @@ namespace Playnite.UI.Services
 
             var instanceId = SDL.SDL_JoystickInstanceID(SDL.SDL_GameControllerGetJoystick(controller));
             controllers[instanceId] = controller;
-            logger.Info($"Controller connected: {SDL.SDL_GameControllerName(controller)}");
+            var name = SDL.SDL_GameControllerName(controller);
+            names[instanceId] = name;
+            logger.Info($"Controller connected: {name}");
+            ControllerConnected?.Invoke(instanceId, name);
         }
 
         private void Close(int instanceId)
@@ -116,7 +136,9 @@ namespace Playnite.UI.Services
             if (controllers.Remove(instanceId, out var controller))
             {
                 SDL.SDL_GameControllerClose(controller);
+                names.Remove(instanceId, out var name);
                 logger.Info("Controller disconnected.");
+                ControllerDisconnected?.Invoke(instanceId, name);
             }
         }
 
@@ -170,16 +192,26 @@ namespace Playnite.UI.Services
         }
 
         private readonly HashSet<ControllerInput> triggersDown = new();
+        private int axisController;
+
+        private void RaiseState(int instanceId, ControllerInput input, ControllerInputState state)
+        {
+            if (input != ControllerInput.None)
+            {
+                ButtonStateChanged?.Invoke(instanceId, input, state);
+            }
+        }
 
         private void SetTrigger(ControllerInput trigger, short value)
         {
             if (value > 20000 && triggersDown.Add(trigger))
             {
+                RaiseState(axisController, trigger, ControllerInputState.Pressed);
                 ButtonPressed?.Invoke(trigger);
             }
-            else if (value < 8000)
+            else if (value < 8000 && triggersDown.Remove(trigger))
             {
-                triggersDown.Remove(trigger);
+                RaiseState(axisController, trigger, ControllerInputState.Released);
             }
         }
 
