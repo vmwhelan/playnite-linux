@@ -26,6 +26,17 @@ namespace Playnite.UI.Views
 
         private void OnCancel(object sender, RoutedEventArgs e) => Close(false);
 
+        private async void OnDownload(object sender, RoutedEventArgs e)
+        {
+            var model = new DownloadEmulatorsViewModel();
+            var window = new DownloadEmulatorsWindow { DataContext = model };
+            _ = model.Load();
+            if (await window.ShowDialog<bool>(this))
+            {
+                OnImport(sender, e);
+            }
+        }
+
         private async void OnImport(object sender, RoutedEventArgs e)
         {
             var wizard = new EmulatorImportViewModel(Model.IsAdded);

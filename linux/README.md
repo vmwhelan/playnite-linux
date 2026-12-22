@@ -126,6 +126,14 @@ Early. What works today:
     and the distribution's `libretro` folders), started fullscreen with `-f`
     (upstream leaves that to RetroArch's own setting, which is usually on in
     Windows setups and off in Linux ones).
+  - *Download…* in Configure Emulators (upstream's Download Emulators) lists
+    the emulators for each platform: which are installed (and how), which
+    have a Linux build Playnite runs, and which are on Flathub. *Install*
+    opens your software centre (KDE Discover, GNOME Software) at the
+    emulator's Flatpak, or its Flathub page when no software centre handles
+    `appstream://` links; *Website* opens the emulator's own site. Playnite
+    doesn't download or install anything itself. *Import installed
+    emulators…* then goes straight to the Import wizard.
   - *Add Game › Emulated Game…* (Ctrl+Q) scans folders with upstream's scanner:
     multi-disc sets and `.cue`/`.bin` pairs become one game, names and regions
     come from the file names (`Game (USA).chd`). Choose the games and import.

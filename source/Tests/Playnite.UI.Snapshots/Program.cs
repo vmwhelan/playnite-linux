@@ -224,6 +224,7 @@ namespace Playnite.UI.Snapshots
             ok &= SearchWindowTest(library, desktop, outDir);
             ok &= TrayTest(session);
             ok &= NotificationsTest(library, desktop, outDir);
+            ok &= DownloadEmulatorsTest(outDir);
             ok &= MiddleDragTest(desktopModel, desktop);
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
@@ -651,6 +652,50 @@ namespace Playnite.UI.Snapshots
         }
 
         /// <summary>Fullscreen backgrounds wait until the selection rests, then fade, as upstream.</summary>
+        /// <summary>Download Emulators: per platform, installed ones first, Install through the software centre or Flathub.</summary>
+        private static bool DownloadEmulatorsTest(string outDir)
+        {
+            var opened = new List<string>();
+            var appStream = true;
+            var model = new DownloadEmulatorsViewModel
+            {
+                OpenUrl = opened.Add,
+                HasAppStreamHandler = () => appStream,
+                DetectInstalled = () => new List<Playnite.Linux.DetectedEmulator>
+                {
+                    new() { DefinitionId = "duckstation", Source = Playnite.Linux.EmulatorSource.Flatpak, FlatpakId = "org.duckstation.DuckStation" }
+                }
+            };
+            var load = model.Load();
+            for (var i = 0; i < 100 && !load.IsCompleted; i++)
+            {
+                Pump(50); // the load finishes on the UI thread: pump it rather than block it
+            }
+            var window = new DownloadEmulatorsWindow { DataContext = model, Width = 820, Height = 680 };
+            model.FilterText = "playstation";
+            Snapshot(window, Path.Combine(outDir, "download-emulators.png"));
+            var ps1 = model.Groups.FirstOrDefault(a => a.Platform == "Sony PlayStation");
+            var ok = Check(ps1 != null && ps1.Rows[0].Name == "DuckStation" && ps1.Rows[0].StatusText == "Installed (Flatpak)" && !ps1.Rows[0].CanInstall,
+                $"installed emulators come first and say how ({ps1?.Rows.FirstOrDefault()?.StatusText})");
+            var pcsx2 = model.Groups.SelectMany(a => a.Rows).First(a => a.Emulator.Id == "pcsx2");
+            var installButton = window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Content as string == "Install" && b.DataContext == pcsx2);
+            installButton?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            appStream = false;
+            model.Install(pcsx2);
+            ok &= Check(opened.SequenceEqual(new[] { "appstream://net.pcsx2.PCSX2", "https://flathub.org/apps/net.pcsx2.PCSX2" }),
+                $"Install opens the software centre, or Flathub without one ({string.Join(", ", opened)})");
+            var linuxCount = model.Groups.Sum(a => a.Rows.Count);
+            model.LinuxOnly = false;
+            ok &= Check(model.Groups.Sum(a => a.Rows.Count) > linuxCount
+                && model.Groups.SelectMany(a => a.Rows).Any(a => a.StatusText == "Windows only: runs with Wine"), "Linux builds only can be turned off");
+            model.HideInstalled = true;
+            ok &= Check(!model.Groups.SelectMany(a => a.Rows).Any(a => a.Emulator.IsInstalled), "Hide installed");
+            model.FilterText = "no emulator is called this";
+            ok &= Check(model.IsEmpty, "the filter can leave nothing");
+            window.Close();
+            return ok;
+        }
+
         /// <summary>The bell in the top panel: a count, a panel listing problems, dismissing and clicking them.</summary>
         private static bool NotificationsTest(LibraryViewModel library, DesktopWindow window, string outDir)
         {

@@ -45,6 +45,7 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Classes="buttons" Orientation="Horizontal" Spacing="6" Margin="0,10,0,0">
               <Button Content="Import" Click="OnImport" ToolTip.Tip="Find installed emulators (Emulation Import Wizard)" />
+              <Button Content="Download…" Click="OnDownload" ToolTip.Tip="Emulators for each platform, and where to get them" />
               <Button Content="Add" Click="OnAddEmulator" />
               <Button Content="Copy" Click="OnCopyEmulator" IsEnabled="{Binding HasEmulator}" />
               <Button Content="Remove" Click="OnRemoveEmulator" IsEnabled="{Binding HasEmulator}" />
