@@ -154,10 +154,18 @@ Early. What works today:
   date, scores, age rating, links, cover and background; install size is
   measured from the install folder) from three sources, in an order you set
   in Settings › Metadata. Each field comes from the first source that has it.
+  *Library › Download Metadata…* opens upstream's window:
+  - games: all, the ones shown with the current filters, or the selected ones;
+  - only fill empty fields, or replace existing values (images too; links are
+    only ever added);
+  - per field: download it or not (the same switches as Settings › Metadata),
+    and which source to ask first (the rest follow in the usual order).
+  The choices are remembered. The game menu's *Download Metadata* and the
+  download after library updates still only fill empty fields.
   In the game editor, *Download Metadata…* works like upstream's: pick a
   source, search it in *Select Item* (the current match is listed first), and
   for fields that already hold something different choose the current or the
-  new value (a name is only ever replaced this way). The sources:
+  new value. The sources:
   - **Steam Store** (no account): Steam games by app id, others by exact name.
   - **IGDB** (upstream's default source): needs a free Twitch developer
     client id and secret. Steam games are matched through IGDB's Steam ids,

@@ -38,6 +38,17 @@ namespace Playnite.Metadata
         public List<string> IconUrls { get; set; } = new();
     }
 
+    /// <summary>The Download Metadata window's choices for one download.</summary>
+    public sealed class MetadataDownloadOptions
+    {
+        /// <summary>Replace fields that have a value (upstream's "skip existing values" off).</summary>
+        public bool Overwrite { get; set; }
+        /// <summary>Which fields to download; null uses Settings › Metadata.</summary>
+        public Func<string, bool> IsFieldEnabled { get; set; }
+        /// <summary>Per field, the source id asked first (the rest follow in the usual order).</summary>
+        public IReadOnlyDictionary<string, string> PreferredSource { get; set; }
+    }
+
     /// <summary>A metadata provider (Steam Store, IGDB, LaunchBox...).</summary>
     public interface IMetadataSource
     {
@@ -252,58 +263,96 @@ namespace Playnite.Metadata
         public MetadataResult Update(Game game, CancellationToken cancelToken = default) => Update(game, null, cancelToken);
 
         /// <summary>As <see cref="Update(Game, CancellationToken)"/>, noting which sources were asked and which had the game.</summary>
-        public MetadataResult Update(Game game, MetadataReport report, CancellationToken cancelToken = default)
+        public MetadataResult Update(Game game, MetadataReport report, CancellationToken cancelToken = default) => Update(game, report, null, cancelToken);
+
+        /// <summary>
+        /// Downloads metadata for one game, field by field: each field takes the first source (its preferred one first)
+        /// that has a value. Sources are asked only when a field still needs them. With <see cref="MetadataDownloadOptions.Overwrite"/>
+        /// fields that have a value are replaced too (upstream's download with "skip existing values" off).
+        /// </summary>
+        public MetadataResult Update(Game game, MetadataReport report, MetadataDownloadOptions options, CancellationToken cancelToken = default)
         {
+            var overwrite = options?.Overwrite == true;
+            var enabled = options?.IsFieldEnabled ?? IsFieldEnabled;
             var found = false;
             var changed = false;
             var current = database.Games[game.Id] ?? game;
 
             // No source knows install sizes; an installed game's folder gives it, as upstream's library plugins do.
-            if (IsFieldEnabled("InstallSize") && current.InstallSize == null && current.IsInstalled
+            if (enabled("InstallSize") && (overwrite || current.InstallSize == null) && current.IsInstalled
                 && !current.InstallDirectory.IsNullOrWhiteSpace() && Directory.Exists(current.InstallDirectory))
             {
                 var size = Playnite.Linux.InstallSize.Calculate(current.InstallDirectory, cancelToken);
-                if (size > 0)
+                if (size > 0 && size != current.InstallSize)
                 {
                     current.InstallSize = size;
                     changed = true;
                 }
             }
 
-            foreach (var source in CurrentSources.Where(a => a.IsReady))
+            var sources = CurrentSources.Where(a => a.IsReady).ToList();
+            var fetched = new Dictionary<IMetadataSource, FetchedMetadata>();
+            var contributed = new HashSet<IMetadataSource>();
+            FetchedMetadata Get(IMetadataSource source)
             {
-                cancelToken.ThrowIfCancellationRequested();
-                if (!HasEmptyField(current))
+                if (fetched.TryGetValue(source, out var cached))
                 {
-                    break;
+                    return cached;
                 }
 
-                FetchedMetadata data;
+                cancelToken.ThrowIfCancellationRequested();
                 report?.Asked.Add(source.Name);
+                FetchedMetadata data = null;
                 try
                 {
                     data = source.Fetch(current, cancelToken);
+                    if (data == null)
+                    {
+                        logger.Info($"{source.Name}: no match for {current.Name}");
+                    }
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
                     logger.Error(e, $"{source.Name} metadata failed for {current.Name}");
                     report?.Failed.Add(source.Name);
-                    continue;
                 }
 
-                if (data == null)
-                {
-                    logger.Info($"{source.Name}: no match for {current.Name}");
-                    continue;
-                }
+                found |= data != null;
+                return fetched[source] = data;
+            }
 
-                found = true;
-                if (Apply(current, data, cancelToken))
+            foreach (var field in Fields.Where(f => enabled(f) && (overwrite || IsEmpty(current, f))))
+            {
+                var preferred = options?.PreferredSource != null && options.PreferredSource.TryGetValue(field, out var id) ? id : null;
+                foreach (var source in sources.OrderBy(a => a.Id == preferred ? 0 : 1))
                 {
-                    changed = true;
+                    var data = Get(source);
+                    if (data == null)
+                    {
+                        continue;
+                    }
+
+                    var result = ApplyField(field, current, data, overwrite, cancelToken);
+                    if (result == FieldResult.Changed)
+                    {
+                        changed = true;
+                        contributed.Add(source);
+                    }
+
+                    if (result != FieldResult.NoValue)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            foreach (var source in sources.Where(fetched.ContainsKey))
+            {
+                if (contributed.Contains(source))
+                {
                     report?.Filled.Add(source.Name);
                 }
-                else
+                else if (fetched[source] != null)
                 {
                     report?.Found.Add(source.Name);
                 }
@@ -316,6 +365,15 @@ namespace Playnite.Metadata
 
             return changed ? MetadataResult.Updated : found ? MetadataResult.NothingNew : MetadataResult.NotFound;
         }
+
+        /// <summary>Upstream's metadata fields, in the order they're filled (InstallSize isn't from sources).</summary>
+        public static readonly string[] Fields =
+        {
+            "Name", "Description", "Platform", "Region", "Genre", "Developer", "Publisher", "Feature", "Tag", "Series", "AgeRating",
+            "ReleaseDate", "CriticScore", "CommunityScore", "Links", "CoverImage", "BackgroundImage", "Icon"
+        };
+
+        private enum FieldResult { NoValue, Same, Changed }
 
         /// <summary>Which sources a download asked, and what each did.</summary>
         public sealed class MetadataReport
@@ -352,138 +410,172 @@ namespace Playnite.Metadata
             return results;
         }
 
-        private bool HasEmptyField(Game game)
+        private static bool IsEmpty(Game game, string field) => field switch
         {
-            bool Empty(string field, bool isEmpty) => IsFieldEnabled(field) && isEmpty;
-            return Empty("Description", game.Description.IsNullOrWhiteSpace())
-                || Empty("Platform", !game.PlatformIds.HasItems())
-                || Empty("Region", !game.RegionIds.HasItems())
-                || Empty("Genre", !game.GenreIds.HasItems())
-                || Empty("Developer", !game.DeveloperIds.HasItems())
-                || Empty("Publisher", !game.PublisherIds.HasItems())
-                || Empty("Feature", !game.FeatureIds.HasItems())
-                || Empty("Tag", !game.TagIds.HasItems())
-                || Empty("Series", !game.SeriesIds.HasItems())
-                || Empty("AgeRating", !game.AgeRatingIds.HasItems())
-                || Empty("ReleaseDate", game.ReleaseDate == null)
-                || Empty("CriticScore", game.CriticScore == null)
-                || Empty("CommunityScore", game.CommunityScore == null)
-                || Empty("CoverImage", game.CoverImage.IsNullOrEmpty())
-                || Empty("BackgroundImage", game.BackgroundImage.IsNullOrEmpty())
-                || Empty("Icon", game.Icon.IsNullOrEmpty());
-        }
+            "Name" => game.Name.IsNullOrWhiteSpace(),
+            "Description" => game.Description.IsNullOrWhiteSpace(),
+            "Platform" => !game.PlatformIds.HasItems(),
+            "Region" => !game.RegionIds.HasItems(),
+            "Genre" => !game.GenreIds.HasItems(),
+            "Developer" => !game.DeveloperIds.HasItems(),
+            "Publisher" => !game.PublisherIds.HasItems(),
+            "Feature" => !game.FeatureIds.HasItems(),
+            "Tag" => !game.TagIds.HasItems(),
+            "Series" => !game.SeriesIds.HasItems(),
+            "AgeRating" => !game.AgeRatingIds.HasItems(),
+            "ReleaseDate" => game.ReleaseDate == null,
+            "CriticScore" => game.CriticScore == null,
+            "CommunityScore" => game.CommunityScore == null,
+            "Links" => true, // links are merged, so there's always room for more
+            "CoverImage" => game.CoverImage.IsNullOrEmpty(),
+            "BackgroundImage" => game.BackgroundImage.IsNullOrEmpty(),
+            "Icon" => game.Icon.IsNullOrEmpty(),
+            _ => false
+        };
 
         /// <summary>Fills the empty fields of <paramref name="game"/> from <paramref name="data"/>.</summary>
         public bool Apply(Game game, FetchedMetadata data, CancellationToken cancelToken = default)
         {
             var changed = false;
-            if (IsFieldEnabled("Description") && game.Description.IsNullOrWhiteSpace() && !data.Description.IsNullOrWhiteSpace())
+            foreach (var field in Fields.Where(f => IsFieldEnabled(f) && IsEmpty(game, f)))
             {
-                game.Description = data.Description.Trim();
-                changed = true;
+                changed |= ApplyField(field, game, data, false, cancelToken) == FieldResult.Changed;
             }
 
-            if (IsFieldEnabled("Name") && game.Name.IsNullOrWhiteSpace() && !data.Name.IsNullOrWhiteSpace())
-            {
-                // Like every other field here, only an empty name is filled: renaming is done per game in the editor.
-                game.Name = data.Name.Trim();
-                changed = true;
-            }
-
-            if (IsFieldEnabled("Platform") && !game.PlatformIds.HasItems() && data.Platforms.Count > 0)
-            {
-                var platforms = MetadataIds.ChoosePlatforms(data.Platforms, MetadataIds.HintFor(game.PluginId, game.GameActions, database));
-                if (platforms.Count > 0)
-                {
-                    game.PlatformIds = database.Platforms.Add(platforms).Select(a => a.Id).Distinct().ToList();
-                    changed = true;
-                }
-            }
-
-            // A source's regions are every region the game was released in; only a single one says which copy this is.
-            if (IsFieldEnabled("Region") && !game.RegionIds.HasItems() && data.Regions.Count == 1)
-            {
-                game.RegionIds = database.Regions.Add(data.Regions).Select(a => a.Id).Distinct().ToList();
-                changed = true;
-            }
-
-            changed |= IsFieldEnabled("Genre") && FillIds(game.GenreIds, ids => game.GenreIds = ids, database.Genres, data.Genres);
-            changed |= IsFieldEnabled("Developer") && FillIds(game.DeveloperIds, ids => game.DeveloperIds = ids, database.Companies, data.Developers);
-            changed |= IsFieldEnabled("Publisher") && FillIds(game.PublisherIds, ids => game.PublisherIds = ids, database.Companies, data.Publishers);
-            changed |= IsFieldEnabled("Feature") && FillIds(game.FeatureIds, ids => game.FeatureIds = ids, database.Features, data.Features);
-            changed |= IsFieldEnabled("Tag") && FillIds(game.TagIds, ids => game.TagIds = ids, database.Tags, data.Tags);
-            changed |= IsFieldEnabled("Series") && FillIds(game.SeriesIds, ids => game.SeriesIds = ids, database.Series, data.Series);
-            changed |= IsFieldEnabled("AgeRating") && FillIds(game.AgeRatingIds, ids => game.AgeRatingIds = ids, database.AgeRatings, data.AgeRatings);
-
-            if (IsFieldEnabled("ReleaseDate") && game.ReleaseDate == null && data.ReleaseDate != null)
-            {
-                game.ReleaseDate = data.ReleaseDate;
-                changed = true;
-            }
-
-            if (IsFieldEnabled("CriticScore") && game.CriticScore == null && data.CriticScore is int critic && critic > 0)
-            {
-                game.CriticScore = Math.Clamp(critic, 0, 100);
-                changed = true;
-            }
-
-            if (IsFieldEnabled("CommunityScore") && game.CommunityScore == null && data.CommunityScore is int community && community > 0)
-            {
-                game.CommunityScore = Math.Clamp(community, 0, 100);
-                changed = true;
-            }
-
-            if (IsFieldEnabled("Links") && data.Links.Count > 0)
-            {
-                var links = game.Links?.ToList() ?? new List<Link>();
-                var before = links.Count;
-                foreach (var link in data.Links)
-                {
-                    AddLink(links, link.Name, link.Url);
-                }
-
-                if (links.Count != before)
-                {
-                    game.Links = new System.Collections.ObjectModel.ObservableCollection<Link>(links);
-                    changed = true;
-                }
-            }
-
-            changed |= FillImage("CoverImage", game.CoverImage, v => game.CoverImage = v, game, data.CoverUrls, cancelToken);
-            changed |= FillImage("BackgroundImage", game.BackgroundImage, v => game.BackgroundImage = v, game, data.BackgroundUrls, cancelToken);
-            changed |= FillImage("Icon", game.Icon, v => game.Icon = v, game, data.IconUrls, cancelToken);
             return changed;
         }
 
-        private bool FillImage(string field, string current, Action<string> set, Game game, List<string> urls, CancellationToken cancelToken)
+        private FieldResult ApplyField(string field, Game game, FetchedMetadata data, bool overwrite, CancellationToken cancelToken)
         {
-            if (!IsFieldEnabled(field) || !current.IsNullOrEmpty() || urls.Count == 0)
+            FieldResult Set<T>(T value, T old, Action<T> set)
             {
-                return false;
+                if (EqualityComparer<T>.Default.Equals(value, old))
+                {
+                    return FieldResult.Same;
+                }
+
+                set(value);
+                return FieldResult.Changed;
+            }
+
+            switch (field)
+            {
+                case "Name":
+                    // Off by default (upstream too): renaming is usually done per game in the editor.
+                    return data.Name.IsNullOrWhiteSpace() ? FieldResult.NoValue : Set(data.Name.Trim(), game.Name, v => game.Name = v);
+                case "Description":
+                    return data.Description.IsNullOrWhiteSpace() ? FieldResult.NoValue : Set(data.Description.Trim(), game.Description, v => game.Description = v);
+                case "Platform":
+                {
+                    if (data.Platforms.Count == 0)
+                    {
+                        return FieldResult.NoValue;
+                    }
+
+                    var platforms = MetadataIds.ChoosePlatforms(data.Platforms, MetadataIds.HintFor(game.PluginId, game.GameActions, database));
+                    return platforms.Count == 0
+                        ? FieldResult.NoValue
+                        : SetIds(game.PlatformIds, ids => game.PlatformIds = ids, () => database.Platforms.Add(platforms).Select(a => a.Id));
+                }
+                case "Region":
+                    // A source's regions are every region the game was released in; only a single one says which copy this is.
+                    return data.Regions.Count != 1
+                        ? FieldResult.NoValue
+                        : SetIds(game.RegionIds, ids => game.RegionIds = ids, () => database.Regions.Add(data.Regions).Select(a => a.Id));
+                case "Genre": return SetNames(game.GenreIds, ids => game.GenreIds = ids, database.Genres, data.Genres);
+                case "Developer": return SetNames(game.DeveloperIds, ids => game.DeveloperIds = ids, database.Companies, data.Developers);
+                case "Publisher": return SetNames(game.PublisherIds, ids => game.PublisherIds = ids, database.Companies, data.Publishers);
+                case "Feature": return SetNames(game.FeatureIds, ids => game.FeatureIds = ids, database.Features, data.Features);
+                case "Tag": return SetNames(game.TagIds, ids => game.TagIds = ids, database.Tags, data.Tags);
+                case "Series": return SetNames(game.SeriesIds, ids => game.SeriesIds = ids, database.Series, data.Series);
+                case "AgeRating": return SetNames(game.AgeRatingIds, ids => game.AgeRatingIds = ids, database.AgeRatings, data.AgeRatings);
+                case "ReleaseDate":
+                    return data.ReleaseDate == null ? FieldResult.NoValue : Set(data.ReleaseDate, game.ReleaseDate, v => game.ReleaseDate = v);
+                case "CriticScore":
+                    return data.CriticScore is int critic && critic > 0 ? Set<int?>(Math.Clamp(critic, 0, 100), game.CriticScore, v => game.CriticScore = v) : FieldResult.NoValue;
+                case "CommunityScore":
+                    return data.CommunityScore is int community && community > 0 ? Set<int?>(Math.Clamp(community, 0, 100), game.CommunityScore, v => game.CommunityScore = v) : FieldResult.NoValue;
+                case "Links":
+                {
+                    if (data.Links.Count == 0)
+                    {
+                        return FieldResult.NoValue;
+                    }
+
+                    var links = game.Links?.ToList() ?? new List<Link>();
+                    var before = links.Count;
+                    foreach (var link in data.Links)
+                    {
+                        AddLink(links, link.Name, link.Url);
+                    }
+
+                    if (links.Count == before)
+                    {
+                        return FieldResult.Same;
+                    }
+
+                    game.Links = new System.Collections.ObjectModel.ObservableCollection<Link>(links);
+                    return FieldResult.Changed;
+                }
+                case "CoverImage": return SetImage(game.CoverImage, v => game.CoverImage = v, game, data.CoverUrls, cancelToken);
+                case "BackgroundImage": return SetImage(game.BackgroundImage, v => game.BackgroundImage = v, game, data.BackgroundUrls, cancelToken);
+                case "Icon": return SetImage(game.Icon, v => game.Icon = v, game, data.IconUrls, cancelToken);
+                default: return FieldResult.NoValue;
+            }
+        }
+
+        private FieldResult SetImage(string current, Action<string> set, Game game, List<string> urls, CancellationToken cancelToken)
+        {
+            if (urls.Count == 0)
+            {
+                return FieldResult.NoValue;
             }
 
             var added = AddImage(game, cancelToken, urls);
             if (added == null)
             {
-                return false;
+                return FieldResult.NoValue;
             }
 
             set(added);
-            return true;
+            if (!current.IsNullOrEmpty() && current != added && !current.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    database.RemoveFile(current); // the replaced image
+                }
+                catch (Exception e)
+                {
+                    logger.Warn($"Couldn't remove replaced image {current}: {e.Message}");
+                }
+            }
+
+            return FieldResult.Changed;
         }
 
-        private static bool FillIds<T>(List<Guid> current, Action<List<Guid>> set, IItemCollection<T> collection, IEnumerable<string> names) where T : DatabaseObject
+        private static FieldResult SetIds(List<Guid> current, Action<List<Guid>> set, Func<IEnumerable<Guid>> ids)
+        {
+            var list = ids().Distinct().ToList();
+            if (list.Count == 0)
+            {
+                return FieldResult.NoValue;
+            }
+
+            if (current != null && current.Count == list.Count && !current.Except(list).Any())
+            {
+                return FieldResult.Same;
+            }
+
+            set(list);
+            return FieldResult.Changed;
+        }
+
+        private static FieldResult SetNames<T>(List<Guid> current, Action<List<Guid>> set, IItemCollection<T> collection, IEnumerable<string> names) where T : DatabaseObject
         {
             var list = (names ?? Enumerable.Empty<string>())
                 .Select(a => a?.Trim()).Where(a => !a.IsNullOrEmpty())
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (current.HasItems() || list.Count == 0)
-            {
-                return false;
-            }
-
-            set(collection.Add(list).Select(a => a.Id).ToList());
-            return true;
+            return list.Count == 0 ? FieldResult.NoValue : SetIds(current, set, () => collection.Add(list).Select(a => a.Id));
         }
 
         internal static void AddLink(List<Link> links, string name, string url)

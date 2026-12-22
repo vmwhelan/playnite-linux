@@ -1,0 +1,64 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        x:Class="Playnite.UI.Views.DownloadMetadataWindow"
+        x:DataType="vm:DownloadMetadataViewModel"
+        Title="Download Metadata"
+        Width="760" Height="720" MinWidth="620" MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PnPanel}">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="10">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button x:Name="DownloadButton" Content="Download" MinWidth="90" HorizontalContentAlignment="Center" Classes="accent"
+                  IsEnabled="{Binding CanDownload}" Click="OnDownload" IsDefault="True" />
+          <Button Content="Cancel" MinWidth="70" HorizontalContentAlignment="Center" Click="OnCancel" IsCancel="True" />
+        </StackPanel>
+        <TextBlock Classes="dim" VerticalAlignment="Center" TextWrapping="Wrap" Margin="4,0,12,0" Text="{Binding SourceOrderText}" />
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="16" Spacing="14">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Games" FontWeight="SemiBold" FontSize="15" />
+          <RadioButton GroupName="games" Content="{Binding AllText}" IsChecked="{Binding IsAll}" />
+          <RadioButton GroupName="games" Content="{Binding FilteredText}" IsChecked="{Binding IsFiltered}" />
+          <RadioButton GroupName="games" Content="{Binding SelectedText}" IsChecked="{Binding IsSelected}" IsEnabled="{Binding HasSelection}" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="Existing values" FontWeight="SemiBold" FontSize="15" />
+          <RadioButton GroupName="mode" Content="Only fill empty fields" IsChecked="{Binding OnlyEmpty}" />
+          <RadioButton GroupName="mode" Content="Replace existing values" IsChecked="{Binding Overwrite}" />
+          <TextBlock Classes="dim" Text="{Binding ModeText}" TextWrapping="Wrap" Margin="28,0,0,0" />
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+              <Button Content="Select All" Click="OnSelectAll" />
+              <Button Content="Select None" Click="OnSelectNone" />
+            </StackPanel>
+            <TextBlock Text="Fields" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+          </DockPanel>
+          <ItemsControl ItemsSource="{Binding Fields}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MetadataFieldRow">
+                <Grid ColumnDefinitions="200,*,170" Margin="0,2" IsEnabled="{Binding IsAvailable}">
+                  <CheckBox Content="{Binding Title}" IsChecked="{Binding IsOn}" />
+                  <TextBlock Grid.Column="1" Classes="dim" Text="{Binding SourcesText}" VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourcesText}" Margin="0,0,8,0" />
+                  <ComboBox Grid.Column="2" ItemsSource="{Binding SourceOptions}" SelectedItem="{Binding Source}"
+                            IsVisible="{Binding HasSourceChoice}" IsEnabled="{Binding IsOn}" HorizontalAlignment="Stretch"
+                            ToolTip.Tip="The source asked first for this field; the others follow in the usual order" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

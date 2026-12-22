@@ -586,8 +586,16 @@ namespace Playnite.UI.ViewModels
 
         public void CancelMetadataDownload() => metadataCancel?.Cancel();
 
+        /// <summary>The games a Download Metadata window choice covers.</summary>
+        public IReadOnlyList<GameViewModel> GamesFor(MetadataGamesChoice choice) => choice switch
+        {
+            MetadataGamesChoice.Selected => SelectedGames.Count > 0 ? SelectedGames.ToList() : SelectedGame == null ? new List<GameViewModel>() : new List<GameViewModel> { SelectedGame },
+            MetadataGamesChoice.Filtered => Games.ToList(),
+            _ => AllGames.ToList()
+        };
+
         /// <summary>Fills empty fields from the metadata sources in priority order (each next one for what's still empty), one game at a time.</summary>
-        public async Task DownloadMetadataFor(IReadOnlyList<GameViewModel> games)
+        public async Task DownloadMetadataFor(IReadOnlyList<GameViewModel> games, Playnite.Metadata.MetadataDownloadOptions options = null)
         {
             if (Metadata == null || IsDownloadingMetadata)
             {
@@ -596,7 +604,7 @@ namespace Playnite.UI.ViewModels
 
             if (games.Count == 0)
             {
-                StatusMessage = "Every game already has metadata.";
+                StatusMessage = options == null ? "Every game already has metadata." : "No games to download metadata for.";
                 return;
             }
 
@@ -615,7 +623,7 @@ namespace Playnite.UI.ViewModels
                     try
                     {
                         var report = lastReport = new Playnite.Metadata.MetadataUpdater.MetadataReport();
-                        var result = await Task.Run(() => Metadata.Update(game.Game, report, token));
+                        var result = await Task.Run(() => Metadata.Update(game.Game, report, options, token));
                         asked.UnionWith(report.Asked);
                         if (result == Playnite.Metadata.MetadataResult.Updated)
                         {
@@ -673,7 +681,7 @@ namespace Playnite.UI.ViewModels
                     : lastReport.Filled.Count > 0
                         ? $"{name}: filled in from {string.Join(", then ", lastReport.Filled)}."
                         : lastReport.Found.Count > 0
-                            ? $"{name}: found in {JoinOr(lastReport.Found)}, but it had nothing for the empty fields."
+                            ? $"{name}: found in {JoinOr(lastReport.Found)}, but it had nothing {(options?.Overwrite == true ? "new" : "for the empty fields")}."
                             : $"{name}: no match in {JoinOr(lastReport.Asked)}. Try Edit › Download Metadata… to search by hand.";
             }
         }

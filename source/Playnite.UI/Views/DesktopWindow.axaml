@@ -136,8 +136,8 @@
                             ToolTip.Tip="Add installed Flatpak apps (upstream: Microsoft Store application…)" />
                 </MenuItem>
                 <MenuItem Header="Library">
-                  <MenuItem Header="Download Metadata…" Command="{Binding Library.DownloadMetadataCommand}"
-                            ToolTip.Tip="Fill in empty fields of games without metadata, from the sources in Settings › Metadata" />
+                  <MenuItem Header="Download Metadata…" Click="OnDownloadMetadata" IsEnabled="{Binding !Library.IsDownloadingMetadata}"
+                            ToolTip.Tip="Choose games and fields, fill empty ones or replace values, and which source to ask first" />
                   <MenuItem Header="Library Manager…" Click="OnLibraryManager"
                             ToolTip.Tip="Rename, merge or remove genres, companies, platforms, tags and the other lists" />
                   <MenuItem Header="Configure Emulators…" Click="OnConfigureEmulators"

@@ -817,6 +817,22 @@ namespace Playnite.UI.Views
 
         private void OnFirstTimeSetup(object sender, RoutedEventArgs e) => _ = (Avalonia.Application.Current as App)?.RunFirstTimeSetup();
 
+        /// <summary>Library › Download Metadata…</summary>
+        private async void OnDownloadMetadata(object sender, RoutedEventArgs e)
+        {
+            if (Model?.Library.Metadata == null)
+            {
+                return;
+            }
+
+            var model = Model.CreateMetadataDownload();
+            var options = await new DownloadMetadataWindow { DataContext = model }.ShowDialog<Playnite.Metadata.MetadataDownloadOptions>(this);
+            if (options != null)
+            {
+                await Model.StartMetadataDownload(model, options);
+            }
+        }
+
         /// <summary>Library › Library Manager…</summary>
         private async void OnLibraryManager(object sender, RoutedEventArgs e)
         {

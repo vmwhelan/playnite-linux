@@ -96,6 +96,18 @@ namespace Playnite.Linux
             }
         }
 
+        private Dictionary<string, string> metadataFieldSources = new Dictionary<string, string>();
+        /// <summary>Download Metadata: per field, the source asked first (field name → source id); missing means the usual order.</summary>
+        public Dictionary<string, string> MetadataFieldSources
+        {
+            get => metadataFieldSources;
+            set
+            {
+                metadataFieldSources = value ?? new Dictionary<string, string>();
+                OnPropertyChanged();
+            }
+        }
+
         private List<string> disabledMetadataSources = new List<string>();
         /// <summary>Metadata sources (by id) switched off.</summary>
         public List<string> DisabledMetadataSources

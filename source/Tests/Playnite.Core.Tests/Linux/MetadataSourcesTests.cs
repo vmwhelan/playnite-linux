@@ -228,5 +228,41 @@ namespace Playnite.Tests.Linux
             CollectionAssert.AreEqual(new[] { "LaunchBox" }, report.Filled);
             CollectionAssert.AreEqual(new[] { "Vehicular Combat" }, db.Games[game.Id].GenreIds.Select(a => db.Genres[a].Name));
         }
+
+        [Test]
+        public void OverwriteReplacesValuesAndAFieldCanPreferASource()
+        {
+            using var temp = TempDirectory.Create();
+            using var db = new GameDatabase(Path.Combine(temp.TempPath, "db"));
+            db.OpenDatabase();
+            var game = new Game("Twisted Metal 2") { Description = "Mine.", GenreIds = new List<Guid> { db.Genres.Add("Racing").Id } };
+            db.Games.Add(game);
+
+            var steam = new FakeSource { Id = "steam", Data = new FetchedMetadata { Description = "From Steam.", Genres = { "Action" }, CriticScore = 80 } };
+            var igdb = new FakeSource { Id = "igdb", Data = new FetchedMetadata { Description = "From IGDB.", Genres = { "Vehicular Combat" }, CriticScore = 90 } };
+            var updater = new MetadataUpdater(db, new IMetadataSource[] { steam, igdb }) { GetBytes = _ => null };
+
+            // Only empty fields: what's there stays.
+            Assert.AreEqual(MetadataResult.Updated, updater.Update(game, null, new MetadataDownloadOptions(), default));
+            var saved = db.Games[game.Id];
+            Assert.AreEqual("Mine.", saved.Description);
+            CollectionAssert.AreEqual(new[] { "Racing" }, saved.GenreIds.Select(a => db.Genres[a].Name));
+            Assert.AreEqual(80, saved.CriticScore);
+
+            // Replace, with IGDB first for genres only.
+            var options = new MetadataDownloadOptions
+            {
+                Overwrite = true,
+                IsFieldEnabled = f => f is "Description" or "Genre" or "CriticScore",
+                PreferredSource = new Dictionary<string, string> { ["Genre"] = "igdb" }
+            };
+            Assert.AreEqual(MetadataResult.Updated, updater.Update(saved, null, options, default));
+            saved = db.Games[game.Id];
+            Assert.AreEqual("From Steam.", saved.Description);
+            CollectionAssert.AreEqual(new[] { "Vehicular Combat" }, saved.GenreIds.Select(a => db.Genres[a].Name));
+            Assert.AreEqual(80, saved.CriticScore, "a value the first source has isn't replaced by a later source's");
+
+            Assert.AreEqual(MetadataResult.NothingNew, updater.Update(saved, null, options, default), "the same values again change nothing");
+        }
     }
 }

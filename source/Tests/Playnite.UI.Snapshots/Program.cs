@@ -197,6 +197,7 @@ namespace Playnite.UI.Snapshots
             ok &= MultiSelectTest(session, desktopModel, desktop, outDir);
             ok &= FilterPresetsTest(session, desktopModel, desktop, outDir);
             ok &= LibraryManagerTest(session, outDir);
+            ok &= DownloadMetadataWindowTest(session, library, outDir);
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
             var fullscreen = new FullscreenWindow { DataContext = fullscreenModel, Width = 1600, Height = 900 };
@@ -623,6 +624,69 @@ namespace Playnite.UI.Snapshots
         }
 
         /// <summary>Fullscreen backgrounds wait until the selection rests, then fade, as upstream.</summary>
+        private sealed class FakeMetadataSource : Playnite.Metadata.IMetadataSource
+        {
+            public string Id { get; init; }
+            public string Name { get; init; }
+            public bool IsReady { get; init; } = true;
+            public Func<Game, Playnite.Metadata.FetchedMetadata> Data { get; init; }
+            public Playnite.Metadata.FetchedMetadata Fetch(Game game, System.Threading.CancellationToken cancelToken) => Data?.Invoke(game);
+        }
+
+        /// <summary>Library › Download Metadata…: games, only empty or replace, fields and the source asked first.</summary>
+        private static bool DownloadMetadataWindowTest(PlayniteSession session, LibraryViewModel library, string outDir)
+        {
+            var settings = session.AppSettings;
+            var steam = new FakeMetadataSource { Id = "steam", Name = "Steam Store", Data = g => new Playnite.Metadata.FetchedMetadata { Description = $"Steam about {g.Name}.", Genres = { "Action" } } };
+            var igdb = new FakeMetadataSource { Id = "igdb", Name = "IGDB", Data = g => new Playnite.Metadata.FetchedMetadata { Description = $"IGDB about {g.Name}.", Genres = { "Puzzle" } } };
+            var oldMetadata = library.Metadata;
+            library.Metadata = new Playnite.Metadata.MetadataUpdater(session.Database, new Playnite.Metadata.IMetadataSource[] { steam, igdb }) { GetBytes = _ => null };
+            var oldSpacing = library.MetadataRequestSpacing;
+            library.MetadataRequestSpacing = TimeSpan.Zero;
+            var desktopModel = new DesktopViewModel(library, new NullShell(), settings);
+            var games = library.Games.Take(2).ToList();
+            library.SelectedGame = games[0];
+            library.SelectedGames = games;
+            var model = desktopModel.CreateMetadataDownload();
+            var ok = Check(model.IsSelected && model.GameCount == 2, $"with games selected the window starts on them ({model.GamesChoice}, {model.GameCount})");
+            ok &= Check(model.OnlyEmpty, "it only fills empty fields unless asked to replace");
+            ok &= Check(model.Fields.First(a => a.Field == "Icon").IsAvailable == false, "a field no source has is greyed out");
+            var window = new DownloadMetadataWindow { DataContext = model, Width = 760, Height = 720 };
+            Snapshot(window, Path.Combine(outDir, "download-metadata.png"));
+
+            model.SetAll(false);
+            model.Fields.First(a => a.Field == "Description").IsOn = true;
+            var genre = model.Fields.First(a => a.Field == "Genre");
+            genre.IsOn = true;
+            genre.Source = genre.SourceOptions.First(a => a.Id == "igdb");
+            model.Overwrite = true;
+            var options = model.Accept();
+            ok &= Check(settings.Linux.MetadataFieldSources.TryGetValue("Genre", out var first) && first == "igdb"
+                && !SettingsViewModel.IsMetadataFieldEnabled(settings, "Tag") && SettingsViewModel.IsMetadataFieldEnabled(settings, "Description"),
+                "the window's choices are kept (fields shared with Settings › Metadata)");
+
+            var task = desktopModel.StartMetadataDownload(model, options);
+            for (var i = 0; i < 100 && !task.IsCompleted; i++)
+            {
+                Pump(50);
+            }
+
+            var updated = games.Select(g => session.Database.Games[g.Id]).ToList();
+            ok &= Check(updated.All(g => g.Description == $"Steam about {g.Name}." && g.GenreIds.Select(id => session.Database.Genres[id].Name).SequenceEqual(new[] { "Puzzle" })),
+                $"replace mode overwrote both selected games, genres from IGDB first ({library.StatusMessage})");
+            var other = session.Database.Games[library.AllGames.First(g => !games.Contains(g)).Id];
+            ok &= Check(other.Description?.StartsWith("Steam about") != true, "games not chosen are left alone");
+
+            // Back to the defaults for the checks that follow.
+            settings.MetadataSettings = Playnite.Metadata.MetadataDownloaderSettings.GetDefaultSettings();
+            settings.Linux.MetadataFieldSources = new Dictionary<string, string>();
+            library.Metadata = oldMetadata;
+            library.MetadataRequestSpacing = oldSpacing;
+            library.SelectedGames = Array.Empty<GameViewModel>();
+            window.Close();
+            return ok;
+        }
+
         /// <summary>Real key presses reach the fullscreen view (arrows move the selection) even with nothing focused.</summary>
         private static bool FullscreenKeyboardTest(LibraryViewModel library, FullscreenWindow window)
         {

@@ -172,6 +172,22 @@ namespace Playnite.UI.ViewModels
         }
 
         private PlayniteSettings Settings => settings ?? defaults;
+
+        /// <summary>Library › Download Metadata…: the window's model for the games here now.</summary>
+        public DownloadMetadataViewModel CreateMetadataDownload() => new DownloadMetadataViewModel(Settings,
+            Library.Metadata?.AllSources ?? (IReadOnlyList<Playnite.Metadata.IMetadataSource>)Array.Empty<Playnite.Metadata.IMetadataSource>(),
+            Library.AllGames.Count, Library.Games.Count, Library.SelectedGames.Count > 0 ? Library.SelectedGames.Count : Library.SelectedGame == null ? 0 : 1);
+
+        /// <summary>Starts the download the window chose, and keeps its choices.</summary>
+        public System.Threading.Tasks.Task StartMetadataDownload(DownloadMetadataViewModel model, Playnite.Metadata.MetadataDownloadOptions options)
+        {
+            if (settings != null)
+            {
+                settings.SaveSettings();
+            }
+
+            return Library.DownloadMetadataFor(Library.GamesFor(model.GamesChoice), options);
+        }
         private static readonly PlayniteSettings defaults = new PlayniteSettings();
 
         // Settings › Appearance › Background

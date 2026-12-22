@@ -241,7 +241,7 @@ namespace Playnite.UI.ViewModels
             ["Tag"] = "IGDB (themes)",
             ["Series"] = "IGDB",
             ["AgeRating"] = "LaunchBox (ESRB)",
-            ["Name"] = "Steam Store, IGDB, LaunchBox (only empty names; rename one game from the editor's Download Metadata…)",
+            ["Name"] = "Steam Store, IGDB, LaunchBox (off by default: with Replace it renames games to the source's name)",
             ["Platform"] = "Steam Store, IGDB, LaunchBox",
             ["Region"] = "IGDB (release regions)",
             ["InstallSize"] = "Measured from the install folder of installed games (no source has it)",
@@ -744,7 +744,7 @@ namespace Playnite.UI.ViewModels
             ReloadExclusions();
         }
 
-        private static MetadataFieldSettings GetMetadataField(MetadataDownloaderSettings metadata, string field)
+        internal static MetadataFieldSettings GetMetadataField(MetadataDownloaderSettings metadata, string field)
         {
             return typeof(MetadataDownloaderSettings).GetProperty(field)?.GetValue(metadata) as MetadataFieldSettings;
         }
