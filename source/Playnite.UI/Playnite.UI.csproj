@@ -4,6 +4,7 @@
     executable. "Playnite.UI - -fullscreen" starts in fullscreen mode.
   -->
   <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>disable</Nullable>
@@ -25,6 +26,8 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <!-- Loads themes' Theme.axaml at runtime. -->
     <PackageReference Include="Avalonia.Markup.Xaml.Loader" Version="12.2.2" />
+    <!-- Web views for add-ons (WebKitGTK on Linux). -->
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
