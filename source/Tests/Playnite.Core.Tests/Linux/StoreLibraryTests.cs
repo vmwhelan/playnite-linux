@@ -163,5 +163,104 @@ INSERT INTO download_keys VALUES (10, 2, 99), (11, 3, 99);");
             Assert.IsTrue(itch.IsGameInstalled(one));
             Assert.IsFalse(itch.IsGameInstalled(new Game("Game Two") { GameId = "2" }));
         }
+
+        [Test]
+        public void BottlesListsProgramsOfEveryBottle()
+        {
+            using var temp = TempDirectory.Create();
+            var data = Path.Combine(temp.TempPath, "bottles");
+            var games = Path.Combine(data, "bottles", "Games");
+            var gameDir = Path.Combine(games, "drive_c", "Games", "Lantern");
+            Directory.CreateDirectory(gameDir);
+            File.WriteAllText(Path.Combine(gameDir, "Lantern.exe"), "");
+            Directory.CreateDirectory(Path.Combine(games, "grids"));
+            File.WriteAllText(Path.Combine(games, "grids", "lantern.png"), "png");
+            File.WriteAllText(Path.Combine(games, "bottle.yml"), $@"Arch: win64
+Custom_Path: false
+Environment: Gaming
+External_Programs:
+  aaa-111:
+    executable: Lantern.exe
+    folder: {gameDir}
+    id: aaa-111
+    name: Lantern Quest
+    path: {gameDir}/Lantern.exe
+  bbb-222:
+    executable: Gone.exe
+    id: bbb-222
+    name: Gone Game
+    path: {games}/drive_c/Gone/Gone.exe
+  ccc-333:
+    executable: setup.exe
+    id: ccc-333
+    name: Old Setup
+    path: {games}/drive_c/setup.exe
+    removed: true
+Name: Games
+Path: Games
+Runner: soda-7.0-9
+");
+            // A bottle kept outside Bottles' folder, listed in data.yml; its name has spaces and a quote.
+            var custom = Path.Combine(temp.TempPath, "elsewhere", "My \"Retro\" Box");
+            Directory.CreateDirectory(custom);
+            File.WriteAllText(Path.Combine(custom, "bottle.yml"), @"Name: My ""Retro"" Box
+Custom_Path: true
+External_Programs:
+  ddd-444:
+    executable: run.exe
+    id: ddd-444
+    name: Sky Racer
+    path: /nowhere/run.exe
+");
+            File.WriteAllText(Path.Combine(data, "data.yml"), $"custom_bottles:\n  My \"Retro\" Box: '{custom}'\n");
+            File.WriteAllText(Path.Combine(data, "library.yml"), @"f00-1:
+  bottle:
+    name: Games
+    path: Games
+  id: aaa-111
+  name: Lantern Quest
+  thumbnail: grid:lantern.png
+");
+
+            var bottles = new BottlesLibrary(data);
+            Assert.IsTrue(bottles.IsAvailable);
+            var found = bottles.GetGames(new LibraryGetGamesArgs()).ToDictionary(a => a.GameId);
+            CollectionAssert.AreEquivalent(new[] { "Games/aaa-111", "Games/bbb-222", "My \"Retro\" Box/ddd-444" }, found.Keys, "programs hidden in Bottles are left out");
+            var lantern = found["Games/aaa-111"];
+            Assert.AreEqual("Lantern Quest", lantern.Name);
+            Assert.IsTrue(lantern.IsInstalled);
+            Assert.AreEqual(gameDir, lantern.InstallDirectory);
+            Assert.AreEqual("pc_windows", ((MetadataSpecProperty)lantern.Platforms.Single()).Id);
+            Assert.AreEqual(Path.Combine(games, "grids", "lantern.png"), lantern.CoverImage?.Path, "cover picked in Bottles' library");
+            Assert.IsFalse(found["Games/bbb-222"].IsInstalled, "its .exe is gone");
+            Assert.AreEqual(Path.Combine(games, "drive_c", "Gone"), found["Games/bbb-222"].InstallDirectory);
+
+            var game = new Game("Lantern Quest") { GameId = "Games/aaa-111", PluginId = BottlesLibrary.PluginId, IsInstalled = true };
+            var play = bottles.GetPlayController(game);
+            Assert.AreEqual("bottles-cli", play.Path);
+            Assert.AreEqual("run -b \"Games\" -p \"Lantern Quest\"", play.Arguments);
+            Assert.AreEqual(TrackingMode.Directory, play.TrackingMode);
+            Assert.AreEqual(gameDir, play.TrackingPath);
+            Assert.IsTrue(bottles.IsGameInstalled(game));
+            Assert.IsFalse(bottles.IsGameInstalled(new Game("Gone Game") { GameId = "Games/bbb-222" }));
+
+            // Arguments survive .NET's splitting; the Flatpak goes through flatpak run.
+            var (path, arguments) = new BottlesLibrary(data, flatpak: true).GetCommand("My \"Retro\" Box", @"C:\Path\");
+            Assert.AreEqual("flatpak", path);
+            CollectionAssert.AreEqual(new[] { "run", "--command=bottles-cli", BottlesLibrary.FlatpakId, "run", "-b", "My \"Retro\" Box", "-p", @"C:\Path\" },
+                SplitLikeDotnet(arguments));
+
+            Assert.IsFalse(new BottlesLibrary(Path.Combine(temp.TempPath, "none")).IsAvailable);
+        }
+
+        /// <summary>The argv a program really gets from an argument string (printf prints one per line).</summary>
+        private static string[] SplitLikeDotnet(string arguments)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo("printf", "\"%s\\n\" " + arguments) { RedirectStandardOutput = true };
+            using var process = System.Diagnostics.Process.Start(start);
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            return output.Split('\n', System.StringSplitOptions.RemoveEmptyEntries);
+        }
     }
 }

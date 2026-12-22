@@ -52,6 +52,7 @@ namespace Playnite.Libraries
             yield return new HeroicLibrary(HeroicStore.Amazon);
             yield return new HeroicLibrary(HeroicStore.Sideload);
             yield return new ItchLibrary();
+            yield return new BottlesLibrary();
         }
 
         public LibraryImportResult ImportAll(CancellationToken cancelToken = default)

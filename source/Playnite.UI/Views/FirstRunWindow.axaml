@@ -42,7 +42,7 @@
           <Image Source="avares://Playnite.UI/Assets/Images/applogo.png" Width="72" Height="72" HorizontalAlignment="Left" Margin="0,0,0,8" />
           <TextBlock Classes="title" Text="Welcome to Playnite" />
           <TextBlock Classes="body" Text="This short setup picks the game libraries to import and sets up metadata (descriptions, genres, covers and backgrounds), so your games arrive complete." />
-          <TextBlock Classes="body" Text="Playnite imports from Steam, Lutris, Heroic and the itch.io app. Games installed some other way, Windows programs and emulated games can be added any time from the Playnite menu (Add Game)." />
+          <TextBlock Classes="body" Text="Playnite imports from Steam, Lutris, Heroic, the itch.io app and Bottles. Games installed some other way, Windows programs and emulated games can be added any time from the Playnite menu (Add Game)." />
           <TextBlock Classes="body dim" Margin="0,8,0,0" Text="Nothing is imported until you press Finish." />
         </StackPanel>
 

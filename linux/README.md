@@ -33,6 +33,11 @@ Early. What works today:
     installed in Heroic itself.
   - **itch.io app**: installed and owned games, started with
     `itch://caves/…/launch`.
+  - **Bottles** (native or Flatpak): the programs added to each bottle,
+    including bottles kept outside Bottles' folder, with the cover picked in
+    Bottles' Library view. They start with `bottles-cli run`, so the bottle's
+    runner, DXVK and settings apply. Programs hidden in Bottles are left out;
+    every other program comes in (hide tools and installers in Playnite).
 
   Steam, Epic, GOG, Amazon and itch.io use upstream Playnite's library and game
   ids, so games in a library brought over from Windows are matched, not
@@ -236,7 +241,7 @@ Early. What works today:
 - **Tracking**: play time and last played, including games running under
   Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
 
-Not yet: more metadata sources (PCGamingWiki, HowLongToBeat), Bottles, themes,
+Not yet: more metadata sources (PCGamingWiki, HowLongToBeat), themes,
 the addon browser.
 
 ## Search window
@@ -262,8 +267,8 @@ As upstream's main menu:
   working folder). Windows programs (`.exe`) run with umu or Wine. Tools
   brought over from Windows Playnite keep working if their program exists here;
   PowerShell script tools don't run. The tray menu lists them too.
-- **Open Client** opens Steam, Lutris, Heroic or the itch.io app, those found
-  on this computer.
+- **Open Client** opens Steam, Lutris, Heroic, the itch.io app or Bottles,
+  those found on this computer.
 - **Help** opens this guide, upstream's user manual and the project page;
   **About Playnite for Linux** shows the build and upstream's contributors.
 
