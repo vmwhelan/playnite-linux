@@ -1,105 +1,65 @@
+# Playnite for Linux
 
-# <img src="https://playnite.link/applogo.png" width="32">  Playnite [![Crowdin](https://badges.crowdin.net/playnite/localized.svg)](https://crowdin.com/project/playnite)
-An open source video game library manager and launcher with support for 3rd party libraries like Steam, Epic, GOG, EA App, Battle.net and [others](https://playnite.link/addons.html). Includes game emulation support, providing one unified interface for your games.
+[Playnite](https://github.com/JosefNemec/Playnite), the open source video game
+library manager, ported to Linux. The C# core runs on .NET 10 and the interface
+is rebuilt in [Avalonia](https://avaloniaui.net), keeping upstream's layout,
+desktop mode and controller-friendly fullscreen mode.
 
-Screenshots are available at the [Homepage](http://playnite.link/)
+![Desktop mode](linux/screenshots/desktop.png)
 
-*If you find Playnite useful please consider supporting the lead developer [Josef Nemec](https://github.com/JosefNemec) on [Patreon](https://www.patreon.com/playnite).*
+## What it does
 
-Features
----------
+- **One library for every launcher**: Steam (installed and, with an API key,
+  owned games), Lutris (and the stores connected to it: GOG, Epic, EA,
+  Ubisoft, Battle.net, Amazon, itch.io, Humble), Heroic (Epic, GOG, Amazon)
+  and the itch.io app. Games start and install through their own launcher.
+- **Emulation**: finds installed emulators (packages, Flatpaks, AppImages),
+  RetroArch cores, scans ROM folders with upstream's scanner, and reads ES-DE's
+  systems, emulator choices, gamelists, collections and downloaded artwork.
+- **Windows games** added by hand run through umu-launcher/Proton or Wine.
+- **Fullscreen mode** for the couch and Steam Deck-style setups, driven by a
+  controller (SDL2), and usable from Sunshine/Moonlight.
+- **Upstream's desktop features**: grid, details and list views, filters and
+  presets, grouping, search (Ctrl+F), game editing, metadata from IGDB, the
+  Steam Store and ES-DE, statistics, backup and restore, tray icon,
+  notifications.
+- **Compatible with Windows Playnite**: a library folder copied from Windows
+  opens unchanged, and imported games are matched rather than duplicated.
 
-See the [Homepage](http://playnite.link/) for the list of features.
+| Grid view | Fullscreen mode |
+|---|---|
+| ![Grid view](linux/screenshots/desktop-grid.png) | ![Fullscreen mode](linux/screenshots/fullscreen.png) |
 
-Download
----------
+(Screenshots use generated demo games.)
 
-Grab the latest installer or portable package from the [download](https://playnite.link/download.html) page. Playnite will automatically notify you about a new version upon release.
+## Status
 
-Requirements: Windows 10 or 11
+Early. No packaged release yet: build it from source. The full
+feature list, keyboard and controller controls, and porting notes are in
+[linux/README.md](linux/README.md).
 
-FAQ, Known Issues, user manual
----------
-Can be found [here](https://api.playnite.link/docs/)
+## Build and run
 
-Questions, issues etc.
----------
-If you find a bug please file an [issue](https://github.com/JosefNemec/Playnite/issues) and if relevant (crashes, broken features) please attach a diagnostics package, which can be created from inside the "About Playnite..." submenu.
+Needs the .NET 10 SDK, SDL2 for controllers, and umu-launcher or Wine for
+Windows games.
 
-Biggest community around Playnite currently gathers on our [Discord server](https://playnite.link/discord) and [Reddit](https://www.reddit.com/r/playnite/).
-
-Privacy Statement
----------
-Playnite itself doesn't store any user information and you generally don't need to provide any information to import installed games. All game library data is stored locally on your PC.
-
-Account connection process depends on how a library plugin is implemented, but is usually done via official login web forms and only the web session cookies or tokens are stored, the same way when you login to those services via the web browser.
-
-Add-ons
----------
-Playnite can be extended with plugins (written in .NET languages), PowerShell scripts and user interface themes.
-
-See the [extensions portal](https://api.playnite.link/docs/tutorials/index.html) for more information about how to make these addons.
-
-Translations
----------
-
-We use Crowdin to manage localization, please join our project if you want to submit translations:
-
-https://crowdin.com/project/playnite
-
-Proofreading changes to original English strings can be submitted by creating pull request for [LocSource.xaml](https://github.com/JosefNemec/Playnite/blob/devel/source/Playnite/Localization/LocSource.xaml) file.
-
-Code Contributions
----------
-
-Pull requests are generally on pause because majority of code base is being rewritten for Playnite 11. Smaller "safe" changes for P10 might get accepted based on what they and if they come with test coverage. If you plan to work on bigger changes, please discuss it first in related issue or on Discord, thank you.
-
-Please ask in the related issue first before starting implementing something to make sure that nobody else is already working on it. If an issue doesn't exist for your feature/bug fix, create one first.
-
-Regarding code styling, there are only a few major rules:
-
-- private fields and properties should use camelCase (without underscore)
-- all methods (private and public) should use PascalCase
-- use spaces instead of tabs with 4 spaces width
-- add empty line between code block end `}` and additional expression
-- always encapsulate the code body after *if, for, foreach, while* etc. with curly braces:
-
-```csharp
-if (true)
-{
-    DoSomething();
-}
-
-DoSomethingElse();
+```sh
+git clone https://github.com/vmwhelan/playnite-linux.git
+cd playnite-linux
+linux/dev.sh run                  # desktop mode
+linux/dev.sh run --fullscreen     # fullscreen mode
+linux/dev.sh test                 # tests
 ```
 
-instead of
+Your library lives in `~/.local/share/playnite`.
 
-```csharp
-if (true)
-    DoSomething();
-DoSomethingElse();
-```
+## About this fork
 
-Branches
----------
-* `master` - default branch representing state of currently released build.
-* `devel` - development branch containing latest changes. All pull requests should be made against `devel` branch.
-* `devel*` - development branches for specific features/versions.
+This is an independent fork of Playnite 10. Upstream's next version is a
+Windows-only rewrite, so changes don't flow between the two. The Linux app is
+in `source/Playnite.UI` (Avalonia) and `source/Playnite.Core`; it reuses
+upstream's game database, SDK, emulator definitions and much of its core code
+from the rest of `source/`.
 
-Roadmap
----------
-
-Playnite is currently being rewritten from scratch for next major version release 11. The work is being done in private repository until beta release, after which the code will be release in this repository under the same license as current version 10 release. There is no list of planned changes and new features for version 11.
-
-Development
----------
-
-See the [wiki](https://github.com/JosefNemec/Playnite/wiki/Building) for info about building and setting up the development environment.
-
-Others
----------
-
-This program uses free code signing provided by [SignPath.io](https://signpath.io?utm_source=foundation&utm_medium=github&utm_campaign=playnite), and a free code signing certificate by the [SignPath Foundation](https://signpath.org?utm_source=foundation&utm_medium=github&utm_campaign=playnite)
-
-[![Capture](https://user-images.githubusercontent.com/3874087/128503363-9c39f8cd-9900-4a8b-83f2-81359d4fc731.PNG)](https://about.signpath.io?utm_source=foundation&utm_medium=github&utm_campaign=playnite)
+Playnite is by [Josef Nemec](https://github.com/JosefNemec) and contributors.
+Like upstream, this fork is released under the [MIT license](LICENSE.md).
