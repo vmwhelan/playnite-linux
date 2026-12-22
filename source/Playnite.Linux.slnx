@@ -2,6 +2,7 @@
   <Folder Name="/Tests/">
     <Project Path="Tests/Playnite.Core.Tests/Playnite.Core.Tests.csproj" />
     <Project Path="Tests/Playnite.UI.Snapshots/Playnite.UI.Snapshots.csproj" />
+    <Project Path="Samples/SampleAddon/SampleAddon.csproj" />
   </Folder>
   <Project Path="PlayniteSDK/Playnite.SDK.csproj" />
   <Project Path="Playnite.Core/Playnite.Core.csproj" />

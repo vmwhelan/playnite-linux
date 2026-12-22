@@ -257,6 +257,48 @@
             <Button Grid.Row="1" Grid.Column="2" Content="Copy" Click="OnCopyStreamEnd" />
           </Grid>
         </StackPanel>
+
+        <!-- Add-ons: what's installed, and whether it loaded -->
+        <StackPanel Spacing="10" IsVisible="{Binding IsAddonsPage}">
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Add-ons are built with Playnite's SDK for .NET 10. Each goes in its own folder (with its extension.yaml) in the add-ons folder below, or install a packed one (.pext). Changes take effect the next time Playnite starts. Add-ons made for Windows Playnite load only if they don't use Windows' own UI; add-ons written as PowerShell scripts don't run here." />
+          <Grid ColumnDefinitions="150,*,Auto,Auto" ColumnSpacing="12">
+            <TextBlock Classes="label" Text="Add-ons folder" VerticalAlignment="Center" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).AddonsFolder}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Content="Open" Click="OnOpenAddonsFolder" />
+            <Button Grid.Column="3" Content="Install Add-on File…" Click="OnInstallAddon" />
+          </Grid>
+          <TextBlock Name="AddonsStatus" Classes="dim" TextWrapping="Wrap" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).AddonsStatus}"
+                     IsVisible="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).AddonsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Classes="dim" Text="No add-ons are installed." Margin="0,8,0,0"
+                     IsVisible="{Binding !$parent[Window].((vm:SettingsViewModel)DataContext).HasAddons}" />
+          <ItemsControl Name="AddonList" ItemsSource="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).AddonRows}" Margin="0,8,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AddonRow">
+                <Border Classes="addonrow" Padding="12,10" Margin="0,0,0,8" CornerRadius="4" Background="{DynamicResource PnListBackground}">
+                  <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding Status}" Classes="dim" Foreground="{DynamicResource PnAccent}" IsVisible="{Binding !IsProblem}" />
+                      <TextBlock Text="{Binding Status}" Foreground="#FFE57373" IsVisible="{Binding IsProblem}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Classes="dim" Text="{Binding Details}" />
+                    <TextBlock Grid.Row="2" Classes="dim" Text="{Binding Reason}" TextWrapping="Wrap" IsVisible="{Binding HasReason}" Margin="0,4,0,0" />
+                    <CheckBox Grid.Column="1" Grid.RowSpan="2" Content="On" IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Grid.RowSpan="2" Content="Folder" Click="OnOpenAddonFolder" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Classes="dim" Text="After a restart" IsVisible="{Binding RestartHint}" HorizontalAlignment="Right" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- One add-on's own settings view -->
+        <StackPanel Spacing="10" IsVisible="{Binding IsAddonPage}">
+          <ContentControl Name="AddonView" Content="{Binding Addon.View}" />
+          <TextBlock Classes="dim" Text="This add-on has settings but no settings view." IsVisible="{Binding Addon.HasNoView}" />
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

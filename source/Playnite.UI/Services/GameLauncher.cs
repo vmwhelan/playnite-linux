@@ -23,7 +23,13 @@ namespace Playnite.UI.Services
         private static readonly ILogger logger = LogManager.GetLogger();
         private readonly GameDatabase database;
         private readonly LibraryImporter libraries;
-        private readonly ConcurrentDictionary<Guid, GenericPlayController> running = new();
+        private readonly ConcurrentDictionary<Guid, PlayController> running = new();
+
+        /// <summary>Add-ons' ways to start a game that has no play action of its own (their play controllers).</summary>
+        public Func<Game, System.Collections.Generic.List<PlayController>> AddonPlayActions { get; set; }
+
+        /// <summary>Before a game starts (add-ons' OnGameStarting); false calls the start off.</summary>
+        public Func<Game, GameAction, bool> Starting { get; set; }
 
         /// <summary>Raised on the UI thread when starting a game fails: (game, error message).</summary>
         public event Action<Game, string> StartFailed;
@@ -126,7 +132,7 @@ namespace Playnite.UI.Services
         /// <summary>Games launching or running (tracked) right now.</summary>
         public int ActiveCount => running.Count;
 
-        public void Play(Game game)
+        public void Play(Game game, GameAction chosenAction = null)
         {
             if (game == null || running.ContainsKey(game.Id) || preparing.ContainsKey(game.Id))
             {
@@ -161,26 +167,53 @@ namespace Playnite.UI.Services
                         }
                         else
                         {
-                            Start(database.Games[game.Id] ?? game);
+                            Start(database.Games[game.Id] ?? game, chosenAction);
                         }
                     });
                 });
                 return;
             }
 
-            Start(game);
+            Start(game, chosenAction);
         }
 
-        private void Start(Game game)
+        private void Start(Game game, GameAction chosenAction)
         {
-
-            var action = game.GameActions?.FirstOrDefault(a => a.IsPlayAction);
+            var action = chosenAction ?? game.GameActions?.FirstOrDefault(a => a.IsPlayAction);
             var libraryController = action == null ? libraries?.GetPlayController(game) : null;
+            PlayController addonController = null;
             if (action == null && libraryController == null)
+            {
+                try
+                {
+                    addonController = AddonPlayActions?.Invoke(game)?.FirstOrDefault();
+                }
+                catch (Exception e) when (!PlayniteEnvironment.ThrowAllErrors)
+                {
+                    logger.Error(e, $"An add-on failed to give a way to start {game.Name}");
+                    Fail(game, $"its add-on failed: {e.Message}");
+                    return;
+                }
+            }
+
+            if (action == null && libraryController == null && addonController == null)
             {
                 Fail(game, game.IsInstalled || game.PluginId == Guid.Empty
                     ? ResourceProvider.GetString(LOC.ErrorNoPlayAction)
                     : "it isn't installed.");
+                return;
+            }
+
+            if (Starting?.Invoke(game, action) == false)
+            {
+                logger.Info($"An add-on called off starting {game.Name}");
+                addonController?.Dispose();
+                return;
+            }
+
+            if (addonController != null)
+            {
+                StartAddon(game, addonController);
                 return;
             }
 
@@ -205,6 +238,27 @@ namespace Playnite.UI.Services
                 {
                     controller.Start(action, true, startingArgs);
                 }
+            }
+            catch (Exception e) when (!PlayniteEnvironment.ThrowAllErrors)
+            {
+                logger.Error(e, $"Failed to start {game.Name}");
+                running.TryRemove(game.Id, out _);
+                controller.Dispose();
+                UpdateGame(game.Id, g => { g.IsLaunching = false; g.IsRunning = false; });
+                Fail(game, e.Message);
+            }
+        }
+
+        private void StartAddon(Game game, PlayController controller)
+        {
+            controller.Started += (_, _) => OnStarted(game);
+            controller.Stopped += (_, args) => OnStopped(game, controller, args);
+            running[game.Id] = controller;
+            UpdateGame(game.Id, g => g.IsLaunching = true);
+            try
+            {
+                logger.Info($"Starting {game.Name} through its add-on ({controller.Name ?? controller.GetType().Name})");
+                controller.Play(new PlayActionArgs());
             }
             catch (Exception e) when (!PlayniteEnvironment.ThrowAllErrors)
             {
@@ -264,7 +318,7 @@ namespace Playnite.UI.Services
             System.Threading.Tasks.Task.Run(controller.Dispose);
         }
 
-        private void OnStopped(Game game, GenericPlayController controller, GameStoppedEventArgs args)
+        private void OnStopped(Game game, PlayController controller, GameStoppedEventArgs args)
         {
             if (!running.TryRemove(game.Id, out _))
             {

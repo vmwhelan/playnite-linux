@@ -102,7 +102,7 @@ namespace Playnite.UI.Snapshots
         public override bool? IsGameInstalled(Game game) => Installed;
     }
 
-    internal static class Program
+    internal static partial class Program
     {
         private static readonly string[] genres = { "Action", "Adventure", "Puzzle", "Platformer", "Strategy", "Racing" };
         private static readonly string[] studios = { "Lantern Works", "Bluefin Games", "Northlight Studio", "Pocket Comet" };
@@ -229,6 +229,7 @@ namespace Playnite.UI.Snapshots
             ok &= ImageSearchTest(library, outDir);
             ok &= ToolsAndAboutTest(library, desktop, outDir);
             ok &= MiddleDragTest(desktopModel, desktop);
+            ok &= AddonsTest(session, library, desktop, outDir);
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
             var fullscreen = new FullscreenWindow { DataContext = fullscreenModel, Width = 1600, Height = 900 };

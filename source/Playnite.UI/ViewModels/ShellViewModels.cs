@@ -31,6 +31,9 @@ namespace Playnite.UI.ViewModels
 
         public LibraryViewModel Library { get; }
 
+        /// <summary>The session's add-ons (menus); null when none are hosted (tests).</summary>
+        public Playnite.UI.Services.AddonHost Addons { get; init; }
+
         /// <summary>Filter presets (filter panel).</summary>
         public FilterPresets Presets { get; }
 

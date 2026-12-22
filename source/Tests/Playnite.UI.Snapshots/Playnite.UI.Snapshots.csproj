@@ -16,7 +16,16 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Playnite.UI\Playnite.UI.csproj" />
+    <!-- Built first, copied next to the tests (SampleAddon/) for the add-on checks; not referenced. -->
+    <ProjectReference Include="..\..\Samples\SampleAddon\SampleAddon.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
+
+  <Target Name="CopySampleAddon" AfterTargets="Build">
+    <ItemGroup>
+      <SampleAddonFiles Include="..\..\Samples\SampleAddon\bin\$(Configuration)\net10.0\SampleAddon.dll;..\..\Samples\SampleAddon\bin\$(Configuration)\net10.0\extension.yaml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SampleAddonFiles)" DestinationFolder="$(OutDir)SampleAddon" SkipUnchangedFiles="true" />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless" Version="12.2.2" />

@@ -311,6 +311,7 @@ namespace Playnite.UI.Views
                 items.Add(download);
             }
 
+            AddAddonItems(items, new System.Collections.Generic.List<Playnite.SDK.Models.Game> { game.Game });
             items.Add(new Separator());
             items.Add(Item("Remove", () => Remove(game), "\uec53", "Delete", Brushes.OrangeRed));
             if (library.CanUninstallGame(game))
@@ -440,6 +441,7 @@ namespace Playnite.UI.Views
                 items.Add(download);
             }
 
+            AddAddonItems(items, games.Select(g => g.Game).ToList());
             items.Add(new Separator());
             items.Add(Item("Remove", () => RemoveGames(games), "\uec53", "Delete", Brushes.OrangeRed));
 
@@ -1080,6 +1082,91 @@ namespace Playnite.UI.Views
             var configure = new MenuItem { Header = "Software Tools…" };
             configure.Click += OnSoftwareTools;
             ToolsMenu.Items.Add(configure);
+        }
+
+        /// <summary>Add-ons' entries for the games' menu, after a separator.</summary>
+        private void AddAddonItems(System.Collections.Generic.List<Control> items, System.Collections.Generic.List<Playnite.SDK.Models.Game> games)
+        {
+            var addons = Model?.Addons;
+            if (addons == null)
+            {
+                return;
+            }
+
+            var entries = addons.GameMenuItems(games);
+            if (entries.Count > 0)
+            {
+                items.Add(new Separator());
+                items.AddRange(AddonMenuBuilder.Build(entries, entry => addons.RunGameMenuItem(entry, games)));
+            }
+        }
+
+        /// <summary>Upstream's main menu Extensions: the add-ons' entries, asked for each time it opens.</summary>
+        private void OnExtensionsMenuOpened(object sender, RoutedEventArgs e)
+        {
+            if (Model?.Addons is not { } addons || e.Source != ExtensionsMenu)
+            {
+                return;
+            }
+
+            ExtensionsMenu.Items.Clear();
+            foreach (var item in AddonMenuBuilder.Build(addons.MainMenuItems(), addons.RunMainMenuItem))
+            {
+                ExtensionsMenu.Items.Add(item);
+            }
+
+            if (ExtensionsMenu.Items.Count > 0)
+            {
+                ExtensionsMenu.Items.Add(new Separator());
+            }
+
+            var settings = new MenuItem { Header = "Add-on Settings…" };
+            settings.Click += (_, _) => OpenSettingsPage("Add-ons");
+            ExtensionsMenu.Items.Add(settings);
+        }
+
+        /// <summary>Opens Settings on a page (by title, sub-pages too).</summary>
+        public async void OpenSettingsPage(string title)
+        {
+            if (Model == null)
+            {
+                return;
+            }
+
+            var settings = Model.CreateSettings();
+            settings.SelectedPage = settings.AllPages.FirstOrDefault(a => a.Title == title) ?? settings.SelectedPage;
+            await new SettingsWindow { DataContext = settings }.ShowDialog(this);
+            Model.SettingsClosed();
+        }
+
+        /// <summary>The search window, with its box filled in.</summary>
+        public void OpenSearch(string text)
+        {
+            if (Model == null)
+            {
+                return;
+            }
+
+            var search = CreateSearch();
+            search.SearchTerm = text ?? string.Empty;
+            new SearchWindow { DataContext = search }.ShowDialog(this);
+        }
+
+        /// <summary>The editor for one game, or the bulk editor for several; true when saved.</summary>
+        public async Task<bool> EditGames(System.Collections.Generic.List<Guid> ids)
+        {
+            if (Model == null || ids == null || ids.Count == 0)
+            {
+                return false;
+            }
+
+            if (ids.Count == 1)
+            {
+                return await EditAndWait(ids[0]);
+            }
+
+            var games = ids.Select(id => Model.Library.Database.Games[id]).Where(a => a != null).ToList();
+            return await new BulkEditWindow { DataContext = new BulkEditViewModel(games, Model.Library.Database) }.ShowDialog<bool>(this);
         }
 
         /// <summary>Upstream's Open Client: the launchers found on this computer.</summary>

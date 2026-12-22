@@ -242,6 +242,12 @@ namespace Playnite.Metadata
 
         public static byte[] DownloadBytes(string url)
         {
+            // Add-ons give images as local files too.
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile)
+            {
+                return File.Exists(uri.LocalPath) ? File.ReadAllBytes(uri.LocalPath) : null;
+            }
+
             using var response = SharedClient.GetAsync(url).GetAwaiter().GetResult();
             return response.IsSuccessStatusCode ? response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult() : null;
         }

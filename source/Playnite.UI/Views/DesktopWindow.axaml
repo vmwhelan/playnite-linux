@@ -169,6 +169,10 @@
                   <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xf014;" /></MenuItem.Icon>
                   <MenuItem Header="Software Tools…" Click="OnSoftwareTools" />
                 </MenuItem>
+                <MenuItem Header="Extensions" x:Name="ExtensionsMenu" SubmenuOpened="OnExtensionsMenuOpened">
+                  <MenuItem.Icon><TextBlock Classes="icon" FontSize="15" Text="&#xefb0;" /></MenuItem.Icon>
+                  <MenuItem Header="Add-on Settings…" />
+                </MenuItem>
                 <MenuItem Header="View">
                   <MenuItem Header="Details" Command="{Binding ShowDetailsCommand}" />
                   <MenuItem Header="Grid" Command="{Binding ShowGridCommand}" />

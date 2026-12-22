@@ -59,6 +59,12 @@ namespace Playnite.Libraries
         /// <summary>Whether Playnite can close this launcher's client (upstream's "auto close clients").</summary>
         public virtual bool CanShutdownClient => false;
 
+        /// <summary>Whether an update marks the library's installed games it no longer finds as uninstalled.</summary>
+        public virtual bool MarksMissingUninstalled => true;
+
+        /// <summary>Whether the library is scanned again once a game it installs or uninstalls is done.</summary>
+        public virtual bool RescanAfterInstall => true;
+
         /// <summary>Upstream's main menu › Open Client: shows the launcher.</summary>
         public virtual bool CanOpenClient => false;
 

@@ -17,7 +17,7 @@ using System.Linq;
 
 namespace Playnite.UI
 {
-    public partial class App : Application, IAppShell
+    public partial class App : Application, IAppShell, Playnite.UI.Services.IAddonUi
     {
         private IClassicDesktopStyleApplicationLifetime lifetime;
         private PlayniteSession session;
@@ -147,7 +147,6 @@ namespace Playnite.UI
                 Playnite.Linux.EsDe.SyncEnabled = () => session.AppSettings.Linux.SyncEsDe;
                 library = new LibraryViewModel(session.Library, session.Launcher, session.Importer, session.Installer)
                 {
-                    Metadata = MetadataSourcesFor(session).CreateUpdater(session.Database),
                     DownloadMetadataAfterUpdate = () => session.AppSettings.Linux.DownloadMetadataForNewGames,
                     PinnedGroupsStore = () => session.AppSettings.Linux.PinnedGroups,
                     PinsChanged = () => session.AppSettings.SaveSettings(),
@@ -157,8 +156,12 @@ namespace Playnite.UI
                         {
                             SortingNames.FillMissing(session.Database, session.AppSettings.GameSortingNameRemovedArticles, result.AddedGames);
                         }
+
+                        addons?.LibraryUpdated();
                     }
                 };
+                StartAddons();
+                library.Metadata = MetadataSourcesFor(session).CreateUpdater(session.Database);
                 WatchThemes(session.AppSettings);
                 clientShutdown = new ClientShutdown(() => session.AppSettings.ClientAutoShutdown, session.Importer.GetLibrary, () => session.Launcher.ActiveCount);
                 controllers = new ControllerService();
@@ -210,8 +213,12 @@ namespace Playnite.UI
                     library.UpdateLibraryCommand.Execute(null);
                 }
 
+                Dispatcher.UIThread.Post(() => addons?.ApplicationStarted(), DispatcherPriority.Background);
+
                 desktop.Exit += (_, _) =>
                 {
+                    addons?.ApplicationStopped();
+                    addons?.Dispose();
                     controllers?.Dispose();
                     fullscreenModel?.Dispose();
                     session?.Dispose();
@@ -504,7 +511,7 @@ namespace Playnite.UI
             }
         }
 
-        public SettingsViewModel CreateSettings() => new SettingsViewModel(session.AppSettings, session.Importer, session.Database)
+        public SettingsViewModel CreateSettings() => new SettingsViewModel(session.AppSettings, session.Importer, session.Database, addons: addons)
         {
             Sources = MetadataSourcesFor(session)
         };
@@ -512,10 +519,119 @@ namespace Playnite.UI
         private Playnite.UI.Services.MetadataSources metadataSources;
 
         private Playnite.UI.Services.MetadataSources MetadataSourcesFor(PlayniteSession s) =>
-            metadataSources ??= new Playnite.UI.Services.MetadataSources(s.Database, () => s.AppSettings);
+            metadataSources ??= new Playnite.UI.Services.MetadataSources(s.Database, () => s.AppSettings, extra: addons?.MetadataSources);
 
         private WindowState stateBeforeGame = WindowState.Normal;
         private readonly List<System.Runtime.InteropServices.PosixSignalRegistration> stopSignals = new();
+
+        private Playnite.UI.Services.AddonHost addons;
+
+        /// <summary>Loads the add-ons (before the first library update, so theirs are part of it) and passes them Playnite's events.</summary>
+        private void StartAddons()
+        {
+            addons = new Playnite.UI.Services.AddonHost(session, library) { Ui = this };
+            try
+            {
+                addons.Load();
+            }
+            catch (Exception e)
+            {
+                Playnite.SDK.LogManager.GetLogger().Error(e, "Failed to load add-ons.");
+            }
+
+            session.Launcher.AddonPlayActions = addons.PlayActions;
+            session.Launcher.Starting = addons.GameStarting;
+            session.Launcher.GameStarted += game => Dispatcher.UIThread.Post(() => addons.GameStarted(game));
+            session.Launcher.GameStopped += (game, seconds) => Dispatcher.UIThread.Post(() => addons.GameStopped(game, seconds));
+            session.Installer.Finished += (game, installed) => Dispatcher.UIThread.Post(() =>
+            {
+                if (installed)
+                {
+                    addons.GameInstalled(game);
+                }
+                else
+                {
+                    addons.GameUninstalled(game);
+                }
+            });
+            var selected = new List<Playnite.SDK.Models.Game>();
+            library.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(LibraryViewModel.SelectedGames))
+                {
+                    var now = library.SelectedGames.Select(a => a.Game).ToList();
+                    if (!now.SequenceEqual(selected))
+                    {
+                        var old = selected;
+                        selected = now;
+                        addons.GameSelected(old, now);
+                    }
+                }
+            };
+        }
+
+        Window Playnite.UI.Services.IAddonUi.CurrentWindow => currentWindow;
+
+        DesktopViewModel Playnite.UI.Services.IAddonUi.Desktop => (currentWindow as DesktopWindow)?.DataContext as DesktopViewModel;
+
+        bool Playnite.UI.Services.IAddonUi.OpenPluginSettings(Guid pluginId)
+        {
+            if (currentWindow is not DesktopWindow window)
+            {
+                return false;
+            }
+
+            var plugin = addons.AllPlugins.FirstOrDefault(a => a.Id == pluginId);
+            window.OpenSettingsPage(plugin == null ? "Add-ons" : Playnite.UI.Services.AddonHost.NameOf(plugin) ?? addons.Installed.First(a => a.Plugins.Contains(plugin)).Name);
+            return true;
+        }
+
+        void Playnite.UI.Services.IAddonUi.OpenSearch(string text) => (currentWindow as DesktopWindow)?.OpenSearch(text);
+
+        bool? Playnite.UI.Services.IAddonUi.EditGames(List<Guid> ids) => currentWindow is DesktopWindow window
+            ? Playnite.UI.Services.AddonDialogs.Wait(() => window.EditGames(ids))
+            : null;
+
+        void Playnite.UI.Services.IAddonUi.ToggleFullscreen()
+        {
+            if (session.Mode == ApplicationMode.Fullscreen)
+            {
+                SwitchToDesktop();
+            }
+            else
+            {
+                SwitchToFullscreen();
+            }
+        }
+
+        void Playnite.UI.Services.IAddonUi.StartGame(Guid id, Playnite.SDK.Models.GameAction action)
+        {
+            var game = session.Database.Games[id];
+            if (game != null)
+            {
+                Dispatcher.UIThread.Post(() => session.Launcher.Play(game, action));
+            }
+        }
+
+        void Playnite.UI.Services.IAddonUi.InstallGame(Guid id)
+        {
+            var game = session.Database.Games[id];
+            if (game != null)
+            {
+                Dispatcher.UIThread.Post(() => session.Installer.Install(game));
+            }
+        }
+
+        void Playnite.UI.Services.IAddonUi.UninstallGame(Guid id)
+        {
+            var game = session.Database.Games[id];
+            if (game != null)
+            {
+                Dispatcher.UIThread.Post(() => session.Installer.Uninstall(game));
+            }
+        }
+
+        List<Playnite.SDK.Events.GamepadController> Playnite.UI.Services.IAddonUi.GetControllers() => new();
         private bool minimizedForGame;
 
         /// <summary>Upstream's "after launch" options: minimize or close Playnite once a game runs.</summary>
@@ -583,7 +699,7 @@ namespace Playnite.UI
         public void SwitchToDesktop()
         {
             session.SwitchMode(ApplicationMode.Desktop);
-            ReplaceWindow(new DesktopWindow { DataContext = new DesktopViewModel(library, this, session.AppSettings) });
+            ReplaceWindow(new DesktopWindow { DataContext = new DesktopViewModel(library, this, session.AppSettings) { Addons = addons } });
         }
 
         public void SwitchToFullscreen()

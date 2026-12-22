@@ -188,6 +188,11 @@ namespace Playnite.UI.ViewModels
         public bool IsExclusionsPage => Extra == "Exclusions";
         public bool IsAdvancedPage => Extra == "Advanced";
         public bool IsBackupPage => Extra == "Backup";
+        public bool IsAddonsPage => Extra == "Addons";
+        public bool IsAddonPage => Extra == "Addon";
+
+        /// <summary>On an add-on's own page: its settings and their view.</summary>
+        public AddonSettings Addon { get; init; }
 
         [ObservableProperty]
         private bool isExpanded = true;
@@ -498,7 +503,8 @@ namespace Playnite.UI.ViewModels
             }
         }
 
-        public SettingsViewModel(PlayniteSettings settings, LibraryImporter importer, GameDatabase database, IEnumerable<ProtonVersion> protonVersions = null)
+        public SettingsViewModel(PlayniteSettings settings, LibraryImporter importer, GameDatabase database, IEnumerable<ProtonVersion> protonVersions = null,
+            Playnite.UI.Services.AddonHost addons = null)
         {
             this.settings = settings;
             this.database = database;
@@ -848,6 +854,7 @@ namespace Playnite.UI.ViewModels
                 new SettingsPage("Import Exclusion List", null, "Exclusions"),
                 new SettingsPage("Input", inputItems.Select(a => a).ToList()),
                 new SettingsPage("Backup", backupItems, "Backup"),
+                AddonsPage(addons),
                 new SettingsPage("Advanced", null, "Advanced"),
             };
             // Appearance opens on its first sub-page.
@@ -930,6 +937,7 @@ namespace Playnite.UI.ViewModels
         /// <summary>Writes the settings to disk and applies the ones that live outside Playnite.</summary>
         public void Save()
         {
+            EachAddon("save", a => a.EndEdit());
             settings.Linux.Apply();
             settings.SaveSettings();
             try
@@ -987,10 +995,181 @@ namespace Playnite.UI.ViewModels
                 choices.Select(a => new SettingOption(a.Name, a.Id)).ToList(), selected.Id, v => apply((string)v));
         }
 
+        private readonly List<AddonSettings> addonSettings = new();
+
+        /// <summary>Settings › Add-ons: every add-on found, and a page for each one with settings.</summary>
+        public IReadOnlyList<AddonRow> AddonRows { get; private set; } = Array.Empty<AddonRow>();
+
+        public bool HasAddons => AddonRows.Count > 0;
+
+        public string AddonsFolder => Playnite.UI.Services.AddonHost.UserFolder;
+
+        [ObservableProperty]
+        private string addonsStatus;
+
+        private SettingsPage AddonsPage(Playnite.UI.Services.AddonHost addons)
+        {
+            var children = new List<SettingsPage>();
+            if (addons != null)
+            {
+                AddonRows = addons.Installed.Select(a => new AddonRow(a, settings)).ToList();
+                foreach (var plugin in addons.AllPlugins)
+                {
+                    if (addons.SettingsOf(plugin) is not var (pluginSettings, view))
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        pluginSettings.BeginEdit();
+                    }
+                    catch (Exception e)
+                    {
+                        LogManager.GetLogger().Error(e, $"{plugin.GetType().Name} failed to start editing its settings.");
+                        continue;
+                    }
+
+                    if (view != null)
+                    {
+                        view.DataContext = pluginSettings;
+                    }
+
+                    var info = addons.Installed.First(a => a.Plugins.Contains(plugin));
+                    var entry = new AddonSettings(plugin, pluginSettings, view);
+                    addonSettings.Add(entry);
+                    var title = Playnite.UI.Services.AddonHost.NameOf(plugin) ?? info.Name;
+                    children.Add(new SettingsPage(title, null, "Addon") { Addon = entry });
+                }
+            }
+
+            return new SettingsPage("Add-ons", null, "Addons", children.ToArray());
+        }
+
+        /// <summary>Asks each add-on whether its settings are valid; their complaints, empty when all are.</summary>
+        public List<string> VerifyAddons()
+        {
+            var errors = new List<string>();
+            foreach (var entry in addonSettings)
+            {
+                try
+                {
+                    if (!entry.Settings.VerifySettings(out var problems))
+                    {
+                        errors.AddRange((problems ?? new List<string>()).Select(a => $"{entry.Title}: {a}"));
+                    }
+                }
+                catch (Exception e)
+                {
+                    errors.Add($"{entry.Title}: {e.Message}");
+                }
+            }
+
+            return errors;
+        }
+
+        /// <summary>Installs an add-on package (.pext) into the add-ons folder; it's loaded the next time Playnite starts.</summary>
+        public void InstallAddonPackage(string path)
+        {
+            try
+            {
+                var result = Playnite.Plugins.ExtensionInstaller.InstallPackedExtension(path);
+                var name = result.InstalledManifest?.Name ?? System.IO.Path.GetFileNameWithoutExtension(path);
+                AddonsStatus = $"{name} {(result.Updated ? "updated" : "installed")}. Restart Playnite to load it.";
+            }
+            catch (Exception e)
+            {
+                LogManager.GetLogger().Error(e, $"Failed to install add-on package {path}");
+                AddonsStatus = $"Couldn't install {System.IO.Path.GetFileName(path)}: {e.Message}";
+            }
+        }
+
+        private void EachAddon(string what, Action<ISettings> action)
+        {
+            foreach (var entry in addonSettings)
+            {
+                try
+                {
+                    action(entry.Settings);
+                }
+                catch (Exception e)
+                {
+                    LogManager.GetLogger().Error(e, $"{entry.Title} failed to {what} its settings.");
+                }
+            }
+        }
+
         public void Cancel()
         {
+            EachAddon("cancel", a => a.CancelEdit());
             snapshot.CopyProperties(settings, diffOnly: false, acceptJsonIgnore: true);
             settings.Linux.Apply();
+        }
+    }
+
+    /// <summary>An add-on's settings in Settings › Add-ons.</summary>
+    public sealed class AddonSettings
+    {
+        public AddonSettings(Playnite.SDK.Plugins.Plugin plugin, ISettings settings, Avalonia.Controls.Control view)
+        {
+            Plugin = plugin;
+            Settings = settings;
+            View = view;
+        }
+
+        public Playnite.SDK.Plugins.Plugin Plugin { get; }
+        public ISettings Settings { get; }
+        /// <summary>The add-on's settings view; null when it has settings but no view.</summary>
+        public Avalonia.Controls.Control View { get; }
+        public bool HasNoView => View == null;
+        public string Title => Playnite.UI.Services.AddonHost.NameOf(Plugin) ?? Plugin.GetType().Name;
+    }
+
+    /// <summary>A row of Settings › Add-ons.</summary>
+    public partial class AddonRow : ObservableObject
+    {
+        private readonly PlayniteSettings settings;
+
+        public Playnite.Linux.Addons.AddonInfo Info { get; }
+
+        public AddonRow(Playnite.Linux.Addons.AddonInfo info, PlayniteSettings settings)
+        {
+            Info = info;
+            this.settings = settings;
+            isEnabled = settings.DisabledPlugins?.Contains(info.Id) != true;
+        }
+
+        public string Name => Info.Name;
+        public string Details => string.Join(" · ", new[] { Info.Manifest.Version, Info.Manifest.Author.IsNullOrWhiteSpace() ? null : $"by {Info.Manifest.Author}", Info.Manifest.Type.ToString() }.Where(a => !a.IsNullOrWhiteSpace()));
+        public string Status => Info.State switch
+        {
+            Playnite.Linux.Addons.AddonState.Loaded => "Loaded",
+            Playnite.Linux.Addons.AddonState.Disabled => "Turned off",
+            Playnite.Linux.Addons.AddonState.Unsupported => "Can't run here",
+            _ => "Failed to load"
+        };
+        public bool IsProblem => Info.State is Playnite.Linux.Addons.AddonState.Failed or Playnite.Linux.Addons.AddonState.Unsupported;
+        public string Reason => Info.Reason;
+        public bool HasReason => !Info.Reason.IsNullOrWhiteSpace();
+        public string Folder => Info.Manifest.DirectoryPath;
+
+        /// <summary>Takes effect the next time Playnite starts (add-ons can't be unloaded while running).</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(RestartHint))]
+        private bool isEnabled;
+
+        public bool RestartHint => IsEnabled != (Info.State != Playnite.Linux.Addons.AddonState.Disabled);
+
+        partial void OnIsEnabledChanged(bool value)
+        {
+            var list = new List<string>(settings.DisabledPlugins ?? new List<string>());
+            list.Remove(Info.Id);
+            if (!value)
+            {
+                list.Add(Info.Id);
+            }
+
+            settings.DisabledPlugins = list;
         }
     }
 

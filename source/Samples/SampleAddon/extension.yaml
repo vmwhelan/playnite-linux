@@ -1,0 +1,6 @@
+Id: PlayniteLinux_SampleAddon
+Name: Sample Add-on
+Author: Playnite for Linux
+Version: 1.0
+Module: SampleAddon.dll
+Type: GenericPlugin

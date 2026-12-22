@@ -242,7 +242,8 @@ Early. What works today:
   Wine/Proton (the `.exe` is identified from `/proc`, not the Wine loader).
 
 Not yet: more metadata sources (PCGamingWiki, HowLongToBeat),
-the addon browser.
+the addon browser (add-ons install from a folder or a `.pext` file, see
+[Add-ons](#add-ons)).
 
 ## Search window
 
@@ -370,6 +371,54 @@ Both: `SystemAccentColor` (and `SystemAccentColorDark1`–`3`, `Light1`–`3`)
 colour the standard controls (check boxes, sliders). A theme that fails to load
 leaves the default look and a notification with the reason.
 
+## Add-ons
+
+Add-ons are written against Playnite's SDK (`Playnite.SDK`), as on Windows,
+but built for .NET 10, with Avalonia where upstream uses WPF (a settings view is
+an Avalonia `UserControl`). Each one goes in its own folder in
+`~/.local/share/playnite/Extensions` with its `extension.yaml` (upstream's
+format: `Id`, `Name`, `Author`, `Version`, `Module`, `Type`), or install a
+packed one with Settings › Add-ons › Install Add-on File… (`.pext`). Add-ons
+load when Playnite starts, so changes take effect at the next start.
+
+What works:
+
+- **Library plugins** join the other libraries: they're updated with them
+  (Settings › Libraries can turn them off), and their games play, install and
+  uninstall through the add-on's play, install and uninstall controllers.
+- **Metadata plugins** are metadata sources, ordered and switched on in
+  Settings › Metadata with the built-in ones.
+- **Generic plugins** get the events (application started/stopped, library
+  updated, game selected, starting — they can call a start off —, started,
+  stopped, installed, uninstalled), add entries to the game menu and to the
+  main menu's Extensions submenu, and can add play actions.
+- **The API** (`IPlayniteAPI`): the database, notifications, paths, settings,
+  emulation, the main view (selected games, select, filter presets, edit,
+  search) and dialogs (messages, text input, file and folder pickers, item
+  search, background work with a progress window, `CreateWindow`).
+- **Settings**: Settings › Add-ons lists every add-on with its state, turns
+  them on or off and shows why one didn't load; an add-on with settings gets its
+  own page there (Save runs its `VerifySettings` first).
+
+What doesn't: web views (no embedded browser yet, so add-ons that log in
+through one can't), PowerShell script add-ons, sidebar and top panel items,
+custom theme elements, and global search commands. Add-ons made for Windows
+Playnite load only if they don't use WPF or Windows Forms; otherwise
+Settings › Add-ons says so, and the add-on needs a Linux build from its author.
+
+Each add-on gets its own assembly load context: its own libraries come from its
+folder, while the SDK, Avalonia and anything else Playnite ships are shared
+(whatever version the add-on was built against), so their types match.
+
+`source/Samples/SampleAddon` is a working example with all three kinds of plugin
+in one module (menus, events, settings with a view, a two-game library, a
+metadata source). Build it with
+`dotnet build source/Samples/SampleAddon` and copy
+`bin/Debug/net10.0/SampleAddon.dll` and `extension.yaml` into a folder in
+`Extensions`. Reference the SDK with `Private="false"` and set
+`CopyLocalLockFileAssemblies` to false, so the add-on doesn't ship copies of
+what Playnite provides.
+
 ## Install
 
 ```sh
@@ -439,6 +488,7 @@ uninstall is waiting on Steam, the same button reads *Stop waiting*.
 | `source/Playnite.UI` | Avalonia app, both modes (`Playnite.UI --fullscreen`) |
 | `source/Tests/Playnite.Core.Tests` | Upstream's core tests on Linux, plus Linux tests in `Linux/` |
 | `source/Tests/Playnite.UI.Snapshots` | Headless render of both modes and a real launch/tracking test |
+| `source/Samples/SampleAddon` | Sample add-on (generic, library and metadata plugin), also loaded by the snapshot tests |
 
 `Playnite.Core` compiles most of its sources in place from `source/Playnite`,
 upstream's WPF library, so diffs against upstream stay readable. The original

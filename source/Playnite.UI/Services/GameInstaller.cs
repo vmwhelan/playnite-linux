@@ -104,6 +104,12 @@ namespace Playnite.UI.Services
                     {
                         break;
                     }
+
+                    if (library is Playnite.Linux.Addons.AddonLibrary addon && addon.WasCancelled(game.Id))
+                    {
+                        Cancel(game.Id);
+                        return;
+                    }
                 }
             }
             catch (OperationCanceledException)
@@ -118,7 +124,10 @@ namespace Playnite.UI.Services
 
             try
             {
-                importer.ImportLibrary(library.Id);
+                if (library.RescanAfterInstall)
+                {
+                    importer.ImportLibrary(library.Id);
+                }
             }
             catch (Exception e) when (!PlayniteEnvironment.ThrowAllErrors)
             {

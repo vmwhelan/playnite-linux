@@ -31,7 +31,20 @@ namespace Playnite.Libraries
         private readonly GameDatabase database;
         private readonly Func<PlaytimeImportMode> playtimeMode;
 
-        public IReadOnlyList<LocalLibraryPlugin> Libraries { get; }
+        public IReadOnlyList<LocalLibraryPlugin> Libraries { get; private set; }
+
+        public void RemoveLibraries(IEnumerable<Guid> ids)
+        {
+            var remove = new HashSet<Guid>(ids);
+            Libraries = Libraries.Where(a => !remove.Contains(a.Id)).ToList();
+        }
+
+        /// <summary>Adds libraries (add-ons'), after the built-in ones.</summary>
+        public void AddLibraries(IEnumerable<LocalLibraryPlugin> added)
+        {
+            // A new list: an update running meanwhile keeps going over the old one.
+            Libraries = Libraries.Concat(added.Where(a => Libraries.All(b => b.Id != a.Id))).ToList();
+        }
 
         /// <summary>Whether a library (by plugin id) takes part in updates; all do by default.</summary>
         public Func<Guid, bool> IsEnabled { get; set; } = _ => true;
@@ -74,7 +87,7 @@ namespace Playnite.Libraries
 
                 try
                 {
-                    result.AddedGames.AddRange(database.ImportGames(library, cancelToken, playtimeMode()));
+                    result.AddedGames.AddRange(Import(library, cancelToken));
                     result.Uninstalled += MarkMissingUninstalled(library);
                     FillMissingPlatforms(library);
                     FillMissingIcons(library);
@@ -107,8 +120,18 @@ namespace Playnite.Libraries
         /// <summary>Whether updates also scan the emulated folders included in bulk updates (upstream: Update Game Library › Update All).</summary>
         public bool IncludeEmulated { get; set; } = true;
 
+        private List<Game> Import(LocalLibraryPlugin library, CancellationToken cancelToken) =>
+            library is Playnite.Linux.Addons.AddonLibrary { HasCustomImport: true } addon
+                ? addon.ImportCustom(cancelToken)
+                : database.ImportGames(library, cancelToken, playtimeMode());
+
         private int MarkMissingUninstalled(LocalLibraryPlugin library)
         {
+            if (!library.MarksMissingUninstalled)
+            {
+                return 0;
+            }
+
             var present = new HashSet<string>(library.LastScan.Where(a => a.IsInstalled).Select(a => a.GameId));
             var count = 0;
             using (database.BufferedUpdate())
@@ -226,7 +249,7 @@ namespace Playnite.Libraries
                 return result;
             }
 
-            result.AddedGames.AddRange(database.ImportGames(library, cancelToken, playtimeMode()));
+            result.AddedGames.AddRange(Import(library, cancelToken));
             result.Uninstalled += MarkMissingUninstalled(library);
             FillMissingPlatforms(library);
             FillMissingIcons(library);

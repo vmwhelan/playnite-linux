@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A sample Playnite add-on for Playnite for Linux: one module with a generic plugin (menus, events,
+    settings with an Avalonia view), a library plugin (games, play, install) and a metadata plugin.
+    Build it, then copy bin/<config>/net10.0 (SampleAddon.dll and extension.yaml) into a folder of
+    ~/.local/share/playnite/Extensions. The test harness loads it from there.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- Playnite gives add-ons its own SDK and Avalonia: don't ship copies. -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\PlayniteSDK\Playnite.SDK.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="extension.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

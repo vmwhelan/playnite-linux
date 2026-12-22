@@ -26,14 +26,51 @@ namespace Playnite.UI.Views
 
         private SettingsViewModel Model => DataContext as SettingsViewModel;
 
-        private void OnSave(object sender, RoutedEventArgs e)
+        private async void OnSave(object sender, RoutedEventArgs e)
         {
+            var problems = Model?.VerifyAddons() ?? new System.Collections.Generic.List<string>();
+            if (problems.Count > 0)
+            {
+                await MessageDialog.Show(this, "Add-on settings", "Some add-on settings need changing before they can be saved:\n\n" + string.Join("\n", problems), "OK");
+                return;
+            }
+
             saved = true;
             Model?.Save();
             Close();
         }
 
         private void OnCancel(object sender, RoutedEventArgs e) => Close();
+
+        private void OnOpenAddonsFolder(object sender, RoutedEventArgs e)
+        {
+            System.IO.Directory.CreateDirectory(Model.AddonsFolder);
+            OpenFolder(Model.AddonsFolder);
+        }
+
+        private void OnOpenAddonFolder(object sender, RoutedEventArgs e)
+        {
+            if ((sender as Control)?.DataContext is AddonRow row)
+            {
+                OpenFolder(row.Folder);
+            }
+        }
+
+        private static void OpenFolder(string path) => ProcessStarter.StartUrl(path);
+
+        private async void OnInstallAddon(object sender, RoutedEventArgs e)
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = "Install Add-on",
+                FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Playnite add-on") { Patterns = new[] { "*.pext" } } }
+            });
+            var path = Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files.FirstOrDefault());
+            if (path != null)
+            {
+                Model.InstallAddonPackage(path);
+            }
+        }
 
         private void OnAllowAgain(object sender, RoutedEventArgs e)
         {
