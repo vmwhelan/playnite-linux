@@ -1587,6 +1587,30 @@ namespace Playnite.UI.Snapshots
                 ok &= Check(emulated.Games.Single(a => a.Name == "Tiny Tower").PlatformText == "Nintendo Game Boy",
                     "an ES-DE system folder sets the platform, even when the core runs several");
 
+                // The result menu: exclude a ROM the user doesn't want, in the saved scanner too.
+                var rescan = new EmulatedGamesViewModel(library, home);
+                rescan.AddEsDeSystems();
+                WaitFor(rescan.StartScan());
+                var tiny = rescan.Games.SingleOrDefault(a => a.Name == "Tiny Tower");
+                ok &= Check(tiny != null && rescan.Games.Count == 1, $"a new scan finds only the game left out ({string.Join(", ", rescan.Games.Select(a => a.Name))})");
+                var rescanWindow = new EmulatedGamesWindow { DataContext = rescan, Width = 1000, Height = 720 };
+                rescanWindow.Show();
+                Pump(200);
+                var gameList = rescanWindow.FindControl<ListBox>("GameList");
+                var tinyRow = gameList.GetVisualDescendants().OfType<ListBoxItem>().FirstOrDefault(a => a.DataContext == tiny);
+                tinyRow?.RaiseEvent(new ContextRequestedEventArgs());
+                Pump(200);
+                ok &= Check(tinyRow != null && gameList.SelectedItem == tiny, "right-clicking a result selects it for the exclude menu");
+                rescan.Exclude(new List<ScannedGameRow> { tiny }, folders: false);
+                var gbScanner = session.Database.GameScanners.Single(a => a.Name == "ES-DE: gb");
+                ok &= Check(rescan.Games.Count == 0 && gbScanner.ExcludedFiles?.SingleOrDefault() == "Tiny Tower (Japan).gb"
+                    && rescan.StatusText.Contains("ES-DE: gb"), $"excluding a file takes it off the list and out of the saved scanner ({rescan.StatusText})");
+                rescanWindow.Close();
+                var third = new EmulatedGamesViewModel(library, home);
+                third.AddEsDeSystems();
+                WaitFor(third.StartScan());
+                ok &= Check(third.Games.Count == 0, "later scans skip it");
+
                 var quest = session.Database.Games.Single(a => a.Name == "Lantern Quest");
                 var action = quest.GameActions.Single();
                 ok &= Check(action.Type == GameActionType.Emulator && session.Database.Emulators[action.EmulatorId].Name == "Azahar"
@@ -1619,8 +1643,8 @@ namespace Playnite.UI.Snapshots
 
                 File(Path.Combine(roms, "snes", "Pixel Knights III (USA).zip"));
                 var updated = Playnite.Linux.EmulatedImport.UpdateAll(session.Database, CancellationToken.None, home: home);
-                ok &= Check(updated.Select(a => a.Name).OrderBy(a => a).SequenceEqual(new[] { "Pixel Knights III", "Tiny Tower" }),
-                    $"Update Game Library adds the ROMs not imported yet ({string.Join(", ", updated.Select(a => a.Name))})");
+                ok &= Check(updated.Select(a => a.Name).SequenceEqual(new[] { "Pixel Knights III" }),
+                    $"Update Game Library adds the ROMs not imported yet, but not excluded ones ({string.Join(", ", updated.Select(a => a.Name))})");
                 return ok;
             }
             finally

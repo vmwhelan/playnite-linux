@@ -100,7 +100,7 @@
               <TextBlock Grid.Column="4" Text="Files" Classes="dim" />
             </Grid>
           </Border>
-          <ListBox x:Name="GameList" ItemsSource="{Binding Games}" Background="Transparent">
+          <ListBox x:Name="GameList" ItemsSource="{Binding Games}" Background="Transparent" SelectionMode="Multiple">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:ScannedGameRow">
                 <Grid ColumnDefinitions="56,3*,2*,1*,3*" ColumnSpacing="6">

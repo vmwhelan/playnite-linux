@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Playnite.UI.ViewModels;
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Playnite.UI.Views
@@ -22,6 +23,33 @@ namespace Playnite.UI.Views
                 }
             };
             Closed += (_, _) => Model?.Cancel();
+            GameList.ContextRequested += OnGameContext;
+        }
+
+        /// <summary>Upstream's result menu: exclude the selected games' files, or the folders they're in, from later scans.</summary>
+        private void OnGameContext(object sender, ContextRequestedEventArgs e)
+        {
+            var clicked = (e.Source as Control)?.DataContext as ScannedGameRow;
+            var rows = GameList.SelectedItems?.OfType<ScannedGameRow>().ToList() ?? new System.Collections.Generic.List<ScannedGameRow>();
+            if (clicked != null && !rows.Contains(clicked))
+            {
+                rows = new System.Collections.Generic.List<ScannedGameRow> { clicked };
+                GameList.SelectedItem = clicked;
+            }
+
+            if (rows.Count == 0)
+            {
+                return;
+            }
+
+            var many = rows.Count > 1 || rows.Sum(a => a.Game.Roms?.Count ?? 0) > 1;
+            var files = new MenuItem { Header = many ? "Exclude these files from scans" : "Exclude this file from scans" };
+            files.Click += (_, _) => Model.Exclude(rows, folders: false);
+            var folders = new MenuItem { Header = many ? "Exclude their folders from scans" : "Exclude its folder from scans" };
+            folders.Click += (_, _) => Model.Exclude(rows, folders: true);
+            var menu = new ContextMenu { Items = { files, folders } };
+            menu.Open(GameList);
+            e.Handled = true;
         }
 
         private EmulatedGamesViewModel Model => DataContext as EmulatedGamesViewModel;

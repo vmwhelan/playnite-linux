@@ -17,6 +17,41 @@ namespace Playnite.Linux
     /// </summary>
     public static class EmulatedImport
     {
+        /// <summary>
+        /// Upstream's "Add file(s) to exclusion list" / "Add folder(s) to exclusion list" in the Emulated Game results: the
+        /// ROMs (or the folders holding them), relative to the scanned folder, go into the scanner's exclusions so later
+        /// scans skip them. Returns the entries added (already-listed ones and paths outside the folder are skipped; a
+        /// ROM directly in the scanned folder has no folder to exclude).
+        /// </summary>
+        public static List<string> AddExclusions(GameScannerConfig config, string scannedFolder, IEnumerable<string> romPaths, bool folders)
+        {
+            var added = new List<string>();
+            var list = folders ? (config.ExcludedDirectories ??= new List<string>()) : (config.ExcludedFiles ??= new List<string>());
+            var root = Path.GetFullPath(scannedFolder);
+            foreach (var rom in romPaths.Where(a => !string.IsNullOrWhiteSpace(a)))
+            {
+                var target = folders ? Path.GetDirectoryName(Path.GetFullPath(rom)) : Path.GetFullPath(rom);
+                if (target == null)
+                {
+                    continue;
+                }
+
+                var relative = Path.GetRelativePath(root, target);
+                if (relative == "." || relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
+                {
+                    continue;
+                }
+
+                if (!list.Contains(relative, StringComparer.OrdinalIgnoreCase))
+                {
+                    list.Add(relative);
+                    added.Add(relative);
+                }
+            }
+
+            return added;
+        }
+
         private static readonly ILogger logger = LogManager.GetLogger();
 
         /// <summary>Why a configuration can't be scanned, or null when it can.</summary>

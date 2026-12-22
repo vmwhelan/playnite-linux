@@ -859,7 +859,15 @@ namespace Playnite.UI.ViewModels
                 Scanners.Select(a => a.ToConfig()).ToList(), skipped, emulators.Select(a => a.Emulator).ToList());
             foreach (var config in configs)
             {
-                Scanners.Add(new ScanConfigItem(config, () => emulators, platforms) { ShowSave = true, IsExpanded = false, Save = Database.GameScanners.All(a => a.Directory != config.Directory) });
+                // A system already saved as a scanner keeps that scanner's exclusions.
+                var saved = Database.GameScanners.FirstOrDefault(a => a.Directory == config.Directory);
+                if (saved != null)
+                {
+                    config.ExcludedFiles = saved.ExcludedFiles?.ToList();
+                    config.ExcludedDirectories = saved.ExcludedDirectories?.ToList();
+                }
+
+                Scanners.Add(new ScanConfigItem(config, () => emulators, platforms) { ShowSave = true, IsExpanded = false, Save = saved == null });
             }
 
             StatusText = $"Added {configs.Count} ES-DE system{(configs.Count == 1 ? "" : "s")}."
@@ -953,6 +961,67 @@ namespace Playnite.UI.ViewModels
         }
 
         public void Cancel() => cancel?.Cancel();
+
+        /// <summary>
+        /// Upstream's "Add file(s)/folder(s) to exclusion list": the rows' ROMs (or their folders) join their scanner's
+        /// exclusions, in this window and in the saved scanner when there is one, and leave the list.
+        /// </summary>
+        public string Exclude(IList<ScannedGameRow> rows, bool folders)
+        {
+            var count = 0;
+            var savedNames = new List<string>();
+            var unsaved = false;
+            foreach (var group in rows.Where(a => a.Game.SourceConfig != null).GroupBy(a => a.Game.SourceConfig))
+            {
+                var config = group.Key;
+                var emulator = Database.Emulators[config.EmulatorId];
+                var folder = PlaynitePaths.ExpandVariables(config.Directory, emulator?.InstallDir, true);
+                var paths = group.SelectMany(a => a.Game.Roms ?? new ObservableCollection<ScannedRom>()).Select(a => a.Path).ToList();
+                var added = EmulatedImport.AddExclusions(config, folder, paths, folders);
+                count += added.Count;
+
+                // The scanner in this window (its exclusions list is what the next scan here uses).
+                var item = Scanners.FirstOrDefault(a => a.Config == config);
+                foreach (var entry in added)
+                {
+                    item?.Exclusions.Add((folders ? "Folder: " : "File: ") + entry);
+                }
+
+                // The saved scanner, matched as Save matches it.
+                var saved = Database.GameScanners.FirstOrDefault(c => c.Directory == config.Directory && c.EmulatorId == config.EmulatorId && c.EmulatorProfileId == config.EmulatorProfileId);
+                if (saved != null)
+                {
+                    if (EmulatedImport.AddExclusions(saved, folder, paths, folders).Count > 0)
+                    {
+                        Database.GameScanners.Update(saved);
+                    }
+
+                    savedNames.Add(saved.Name.IsNullOrWhiteSpace() ? saved.Directory : saved.Name);
+                }
+                else
+                {
+                    unsaved = true;
+                }
+
+                // Leave the list: these rows, and (for folders) every other row inside an excluded folder.
+                var excludedDirs = folders ? added.Select(a => System.IO.Path.Combine(folder, a) + System.IO.Path.DirectorySeparatorChar).ToList() : new List<string>();
+                foreach (var row in Games.Where(r => group.Contains(r)
+                    || (r.Game.SourceConfig == config && r.Game.Roms?.Any(rom => excludedDirs.Any(d => rom.Path.StartsWith(d, StringComparison.Ordinal))) == true)).ToList())
+                {
+                    row.Import = false;
+                    Games.Remove(row);
+                }
+            }
+
+            HasChecked = Games.Any(a => a.Import);
+            var what = folders ? (count == 1 ? "1 folder" : $"{count} folders") : (count == 1 ? "1 file" : $"{count} files");
+            StatusText = count == 0
+                ? (folders ? "Nothing to exclude: those files sit directly in the scanned folder (exclude the files instead)." : "Those files are already excluded.")
+                : savedNames.Count > 0 && !unsaved
+                    ? $"Excluded {what}; the saved scanner {string.Join(", ", savedNames.Distinct())} skips {(count == 1 ? "it" : "them")} from now on."
+                    : $"Excluded {what} from this scan. To keep {(count == 1 ? "it" : "them")} excluded, scan with Save on (Configure Emulators › Auto-scan configurations lists exclusions).";
+            return StatusText;
+        }
 
         public void BackToSetup()
         {

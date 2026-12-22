@@ -137,6 +137,11 @@ Early. What works today:
   - *Add Game › Emulated Game…* (Ctrl+Q) scans folders with upstream's scanner:
     multi-disc sets and `.cue`/`.bin` pairs become one game, names and regions
     come from the file names (`Game (USA).chd`). Choose the games and import.
+    Right-click results (several can be selected) to exclude their files, or
+    the folders they're in, from scans, as upstream: they leave the list and
+    go into the scanner's exclusions, in the saved scanner too, so later scans
+    and *Update Game Library* skip them. Configure Emulators › Auto-scan
+    configurations lists and removes exclusions.
   - **ES-DE**: if ES-DE is set up, *ES-DE Systems* adds a scan for each system
     folder with games in its ROM folder. Each uses the emulator chosen for
     that system in ES-DE if it's set up here; otherwise a standalone emulator,

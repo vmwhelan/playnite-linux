@@ -183,6 +183,45 @@ namespace Playnite.Tests.Linux
         }
 
         [Test]
+        public void ExcludedRomsAndFoldersAreSkippedByLaterScans()
+        {
+            using var temp = TempDirectory.Create();
+            var roms = Path.Combine(temp.TempPath, "ROMs", "psx");
+            Touch(Path.Combine(roms, "Keep (USA).chd"));
+            Touch(Path.Combine(roms, "Demo Disc (USA).chd"));
+            Touch(Path.Combine(roms, "Betas", "Proto One (USA).chd"));
+            Touch(Path.Combine(roms, "Betas", "Proto Two (USA).chd"));
+
+            using var db = new GameDatabase(Path.Combine(temp.TempPath, "db"));
+            db.OpenDatabase();
+            var emulator = LinuxEmulators.CreateEmulator(new DetectedEmulator
+            {
+                DefinitionId = "duckstation", Name = "DuckStation", Executable = "/usr/bin/duckstation-qt",
+                Profiles = { new DetectedEmulatorProfile { Name = "Default", Arguments = "\"{ImagePath}\"", Platforms = { "sony_playstation" }, ImageExtensions = { "chd" } } }
+            }, db);
+            db.Emulators.Add(emulator);
+            var config = new GameScannerConfig
+            {
+                Name = "psx", Directory = roms, EmulatorId = emulator.Id,
+                EmulatorProfileId = emulator.CustomProfiles[0].Id, ScanSubfolders = true
+            };
+
+            var scanned = EmulatedImport.Scan(new[] { config }, db, CancellationToken.None, out _, out _);
+            Assert.AreEqual(4, scanned.Count);
+            string Rom(string name) => scanned.Single(a => a.Name == name).Roms.Single().Path;
+
+            CollectionAssert.AreEqual(new[] { "Demo Disc (USA).chd" }, EmulatedImport.AddExclusions(config, roms, new[] { Rom("Demo Disc") }, folders: false));
+            CollectionAssert.AreEqual(new[] { "Betas" }, EmulatedImport.AddExclusions(config, roms, new[] { Rom("Proto One"), Rom("Proto Two") }, folders: true),
+                "one entry for a folder, however many of its ROMs");
+            CollectionAssert.IsEmpty(EmulatedImport.AddExclusions(config, roms, new[] { Rom("Keep") }, folders: true), "a ROM in the scanned folder itself has no folder to exclude");
+            CollectionAssert.IsEmpty(EmulatedImport.AddExclusions(config, roms, new[] { Rom("Demo Disc") }, folders: false), "already excluded");
+            CollectionAssert.IsEmpty(EmulatedImport.AddExclusions(config, roms, new[] { "/elsewhere/Other.chd" }, folders: false), "outside the scanned folder");
+
+            var again = EmulatedImport.Scan(new[] { config }, db, CancellationToken.None, out _, out _);
+            CollectionAssert.AreEqual(new[] { "Keep" }, again.Select(a => a.Name));
+        }
+
+        [Test]
         public void ImportsScannedRomsWithEsDeArtworkAndSkipsThemNextTime()
         {
             using var temp = TempDirectory.Create();
