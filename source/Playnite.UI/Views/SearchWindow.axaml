@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Playnite.UI.ViewModels"
+        x:Class="Playnite.UI.Views.SearchWindow"
+        x:DataType="vm:SearchViewModel"
+        Title="Search"
+        Width="680" Height="520" MinWidth="480" MinHeight="300"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PnPanel}">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="12,12,12,6">
+      <StackPanel Spacing="8">
+        <TextBox x:Name="SearchBox" Text="{Binding SearchTerm}" FontSize="17" Height="38"
+                 PlaceholderText="Search games, or # for commands" />
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <CheckBox Content="Uninstalled games" IsChecked="{Binding IncludeUninstalled}" Focusable="False" />
+          <CheckBox Content="Hidden games" IsChecked="{Binding IncludeHidden}" Focusable="False" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource PnSeparator}" BorderThickness="0,1,0,0" Padding="12,8">
+      <TextBlock Classes="dim" TextWrapping="Wrap"
+                 Text="Enter: go to game (or run the command) · Shift+Enter: play · Ctrl+Enter: edit · Esc: close" />
+    </Border>
+    <Grid RowDefinitions="Auto,*" Margin="12,0,12,8">
+      <TextBlock Classes="dim" Text="{Binding Heading}" Margin="2,0,0,4" />
+      <ListBox Grid.Row="1" x:Name="ResultList" ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult}"
+               Background="Transparent" Focusable="False" DoubleTapped="OnResultDoubleTapped">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:SearchResult">
+            <Grid ColumnDefinitions="36,*,Auto" Height="40">
+              <Image Source="{Binding Icon}" Width="28" Height="28" IsVisible="{Binding HasIcon}" HorizontalAlignment="Left" />
+              <TextBlock Text="›" FontSize="24" IsVisible="{Binding IsCommand}" VerticalAlignment="Center" HorizontalAlignment="Center" Opacity="0.6" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontSize="14" />
+                <TextBlock Text="{Binding Subtitle}" Classes="dim" FontSize="12" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <TextBlock Grid.Column="2" Text="{Binding PrimaryText}" Classes="dim" VerticalAlignment="Center" Margin="12,0,4,0" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Grid.Row="1" Classes="dim" Text="Nothing found." IsVisible="{Binding HasNoResults}" Margin="2,8" />
+    </Grid>
+  </DockPanel>
+</Window>

@@ -203,7 +203,7 @@ namespace Playnite.UI.ViewModels
             this.launcher = launcher;
             this.importer = importer;
             this.installer = installer;
-            Filters = new LibraryFilters(library.Database);
+            Filters = new LibraryFilters(library.Database, id => LibraryName(id));
             Grouping = new GameGrouping(library.Database, LibraryName);
             GameViewModel.LibraryNameLookup = id => id == Guid.Empty ? "Playnite" : LibraryName(id) ?? string.Empty;
             Filters.Changed += Refresh;
@@ -379,7 +379,9 @@ namespace Playnite.UI.ViewModels
             OnPropertyChanged(nameof(IsEmpty));
             OnPropertyChanged(nameof(TotalCount));
 
-            Filters.Rebuild(library.Games.Select(a => a.Game));
+            // Count only games the Hidden filter lets through: hidden games show only with it on (and then only they do),
+            // so counting them otherwise offers values that match nothing ("Macintosh (1)" for a hidden game).
+            Filters.Rebuild(library.Games.Select(a => a.Game).Where(g => g.Hidden == Filters.Hidden));
             IEnumerable<GameViewModel> query = library.Games.Where(a => Filters.Matches(a.Game));
             if (InstalledOnly)
             {
@@ -585,6 +587,15 @@ namespace Playnite.UI.ViewModels
         public Task DownloadMetadataForGame(GameViewModel game) => game == null ? Task.CompletedTask : DownloadMetadataFor(new List<GameViewModel> { game });
 
         public void CancelMetadataDownload() => metadataCancel?.Cancel();
+
+        /// <summary>"No games match": clears the search box, the filter panel and "installed only".</summary>
+        [RelayCommand]
+        public void ClearAllFilters()
+        {
+            SearchText = string.Empty;
+            InstalledOnly = false;
+            Filters.Clear();
+        }
 
         /// <summary>The games a Download Metadata window choice covers.</summary>
         public IReadOnlyList<GameViewModel> GamesFor(MetadataGamesChoice choice) => choice switch

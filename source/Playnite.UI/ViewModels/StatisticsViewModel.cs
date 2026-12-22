@@ -59,7 +59,7 @@ namespace Playnite.UI.ViewModels
         public StatisticsViewModel(LibraryViewModel library)
         {
             this.library = library;
-            FilterFields = new LibraryFilters(library.Database);
+            FilterFields = new LibraryFilters(library.Database, id => library.LibraryName(id));
         }
 
         [ObservableProperty]

@@ -153,12 +153,29 @@ namespace Playnite.UI.ViewModels
         /// <summary>Raised when any filter changes.</summary>
         public event Action Changed;
 
-        public LibraryFilters(GameDatabase db)
+        /// <summary>The Library filter's entry for games run with an emulator that no library imported (emulated folders, ES-DE).</summary>
+        public static readonly Guid EmulatedLibraryId = new Guid("e3a1a7d2-5b0c-4c8e-9a51-6f1d2c7b0e01");
+        /// <summary>The Library filter's entry for other games no library imported (upstream's "Playnite": added by you).</summary>
+        public static readonly Guid ManualLibraryId = new Guid("e3a1a7d2-5b0c-4c8e-9a51-6f1d2c7b0e02");
+
+        /// <summary>Which library a game came from, for the Library filter; games added in Playnite are emulated or manual.</summary>
+        public static Guid LibraryOf(Game game) =>
+            game.PluginId != Guid.Empty ? game.PluginId
+            : game.GameActions?.Any(a => a.Type == GameActionType.Emulator) == true ? EmulatedLibraryId
+            : ManualLibraryId;
+
+        public LibraryFilters(GameDatabase db, Func<Guid, string> libraryName = null)
         {
             static IEnumerable<Guid> One(Guid id) => id == Guid.Empty ? Enumerable.Empty<Guid>() : new[] { id };
+            string LibraryTitle(Guid id) =>
+                id == EmulatedLibraryId ? "Emulated"
+                : id == ManualLibraryId ? "Added manually"
+                : libraryName?.Invoke(id) ?? id.ToString();
             Groups = new List<FilterGroup>
             {
-                new("Library", g => One(g.SourceId), id => db.Sources[id]?.Name),
+                // Upstream's two lists: the library that imported a game, and its store (Source).
+                new("Library", g => new[] { LibraryOf(g) }, LibraryTitle),
+                new("Source", g => One(g.SourceId), id => db.Sources[id]?.Name),
                 new("Platform", g => g.PlatformIds, id => db.Platforms[id]?.Name),
                 new("Genre", g => g.GenreIds, id => db.Genres[id]?.Name),
                 new("Developer", g => g.DeveloperIds, id => db.Companies[id]?.Name),
@@ -235,7 +252,8 @@ namespace Playnite.UI.ViewModels
         /// <summary>Upstream's preset fields for each list here.</summary>
         private static readonly Dictionary<string, (Func<FilterPresetSettings, Playnite.SDK.Models.IdItemFilterItemProperties> Get, Action<FilterPresetSettings, Playnite.SDK.Models.IdItemFilterItemProperties> Set)> presetFields = new()
         {
-            ["Library"] = (a => a.Source, (a, v) => a.Source = v),
+            ["Library"] = (a => a.Library, (a, v) => a.Library = v),
+            ["Source"] = (a => a.Source, (a, v) => a.Source = v),
             ["Platform"] = (a => a.Platform, (a, v) => a.Platform = v),
             ["Genre"] = (a => a.Genre, (a, v) => a.Genre = v),
             ["Developer"] = (a => a.Developer, (a, v) => a.Developer = v),

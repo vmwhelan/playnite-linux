@@ -180,6 +180,26 @@ namespace Playnite.UI.Snapshots
             library.Filters.Hidden = true;
             ok &= Check(library.Games.Count == 1 && library.Games[0].Name == "Iron Meadow", "Hidden filter shows only hidden games");
             library.Filters.Clear();
+            Pump(100);
+            var ironPlatform = session.Database.Platforms[library.AllGames.First(a => a.Name == "Iron Meadow").Game.PlatformIds.First()].Name;
+            var platformGroup = library.Filters.Groups.First(a => a.Title == "Platform");
+            var visibleWithPlatform = library.Games.Count(g => g.Platforms.Contains(ironPlatform));
+            ok &= Check((platformGroup.Options.FirstOrDefault(a => a.Name == ironPlatform)?.Count ?? 0) == visibleWithPlatform,
+                $"platform counts leave hidden games out ({ironPlatform}: {platformGroup.Options.FirstOrDefault(a => a.Name == ironPlatform)?.Count} vs {visibleWithPlatform} shown)");
+
+            var libraryGroup = library.Filters.Groups.First(a => a.Title == "Library");
+            ok &= Check(libraryGroup.Options.Sum(a => a.Count) == library.Games.Count
+                && library.Filters.Groups.Any(a => a.Title == "Source"),
+                $"the Library filter has every game, added ones under Emulated or Added manually ({string.Join(", ", libraryGroup.Options.Select(a => $"{a.Name} {a.Count}"))}; {library.Games.Count} shown)");
+
+            // "No games match" › Clear filters really clears them (its button was bound to a command that didn't exist).
+            library.SearchText = "no game is called this";
+            Pump(100);
+            var clearButton = desktop.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Content as string == "Clear filters");
+            ok &= Check(library.IsFilteredEmpty && clearButton?.Command != null && clearButton.Command.CanExecute(null), "the Clear filters button is wired up");
+            clearButton?.Command?.Execute(null);
+            Pump(100);
+            ok &= Check(!library.IsFilteredEmpty && library.SearchText == string.Empty && library.Games.Count > 0, "Clear filters brings the games back");
             library.SetHidden(session.Library.Games.First(a => a.Name == "Iron Meadow"), false);
             Pump(300);
             desktopModel.IsFilterPanelVisible = false;
@@ -199,6 +219,8 @@ namespace Playnite.UI.Snapshots
             ok &= LibraryManagerTest(session, outDir);
             ok &= DownloadMetadataWindowTest(session, library, outDir);
             ok &= BackupTest(session, outDir);
+            ok &= SearchWindowTest(library, desktop, outDir);
+            ok &= MiddleDragTest(desktopModel, desktop);
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);
             var fullscreen = new FullscreenWindow { DataContext = fullscreenModel, Width = 1600, Height = 900 };
@@ -625,6 +647,78 @@ namespace Playnite.UI.Snapshots
         }
 
         /// <summary>Fullscreen backgrounds wait until the selection rests, then fade, as upstream.</summary>
+        /// <summary>Holding the middle button and dragging scrolls the library list without selecting anything.</summary>
+        private static bool MiddleDragTest(DesktopViewModel model, DesktopWindow window)
+        {
+            var oldType = model.ViewType;
+            var (oldWidth, oldHeight) = (window.Width, window.Height);
+            model.ViewType = SDK.DesktopView.Details;
+            window.Width = 1000;
+            var oldMin = window.MinHeight;
+            window.MinHeight = 0;
+            window.Height = 300;
+            window.Show();
+            Pump(200);
+            window.UpdateLayout();
+            var list = window.FindControl<ListBox>("DetailsList");
+            var scroller = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            scroller.Offset = default;
+            Pump(50);
+            var selected = model.Library.SelectedGame;
+            var origin = list.TranslatePoint(new Point(list.Bounds.Width / 2, list.Bounds.Height - 20), window) ?? default;
+            window.MouseDown(origin, MouseButton.Middle, RawInputModifiers.MiddleMouseButton);
+            window.MouseMove(origin - new Point(0, 120), RawInputModifiers.MiddleMouseButton);
+            Pump(50);
+            var moved = scroller.Offset.Y;
+            window.MouseUp(origin - new Point(0, 120), MouseButton.Middle, RawInputModifiers.None);
+            Pump(50);
+            var ok = Check(scroller.Extent.Height > scroller.Viewport.Height && moved > 0,
+                $"a middle-button drag scrolls the list (offset {moved:0}, extent {scroller.Extent.Height:0}, viewport {scroller.Viewport.Height:0}, list {list.Bounds.Height:0}, window {window.Bounds.Height:0})");
+            ok &= Check(model.Library.SelectedGame == selected, "and doesn't change the selection");
+            window.MouseMove(origin, RawInputModifiers.None);
+            Pump(50);
+            ok &= Check(scroller.Offset.Y == moved, "releasing the button stops it");
+            model.ViewType = oldType;
+            window.Width = oldWidth;
+            window.Height = oldHeight;
+            window.MinHeight = oldMin;
+            Pump(100);
+            return ok;
+        }
+
+        /// <summary>Ctrl+F: games by name or initials, commands with #, Enter goes to the game even when a filter hides it.</summary>
+        private static bool SearchWindowTest(LibraryViewModel library, DesktopWindow desktop, string outDir)
+        {
+            var model = desktop.CreateSearch();
+            var ok = Check(model.Heading == "Recently played", "with nothing typed it shows recently played games");
+            model.SearchTerm = "hollow lant";
+            ok &= Check(model.Results.FirstOrDefault()?.Title == "Hollow Lantern", $"a game is found by name ({string.Join(", ", model.Results.Select(a => a.Title))})");
+            model.SearchTerm = "nd";
+            ok &= Check(model.Results.Any(a => a.Title == "Nebula Drift"), "initials find a game");
+            model.SearchTerm = "#emul";
+            ok &= Check(model.Results.Count > 0 && model.Results.All(a => a.IsCommand) && model.Results.Any(a => a.Title == "Configure Emulators…"),
+                "# lists matching commands only");
+            model.SearchTerm = "Iron Meadow";
+            model.IncludeHidden = true;
+            var window = new SearchWindow { DataContext = model, Width = 680, Height = 520 };
+            model.SearchTerm = "";
+            model.SearchTerm = "o";
+            Snapshot(window, Path.Combine(outDir, "search.png"));
+
+            // Go to a game the current filter hides: the filter is cleared and the game selected.
+            library.Filters.Groups.First(a => a.Title == "Platform").Options.First(a => a.Name == "PC (Linux)").IsChecked = true;
+            Pump(100);
+            var hidden = library.AllGames.First(g => !library.Games.Contains(g) && !g.Game.Hidden);
+            model.SearchTerm = hidden.Name;
+            ok &= Check(model.SelectedResult?.Game?.Id == hidden.Id, $"the closest match is selected ({model.SelectedResult?.Title})");
+            model.Activate();
+            Pump(100);
+            ok &= Check(library.SelectedGame?.Id == hidden.Id && library.Games.Any(a => a.Id == hidden.Id), "Enter goes to the game, clearing the filter that hid it");
+            library.Filters.Clear();
+            window.Close();
+            return ok;
+        }
+
         /// <summary>Settings › Backup, and the window a backup or restore runs in at startup.</summary>
         private static bool BackupTest(PlayniteSession session, string outDir)
         {

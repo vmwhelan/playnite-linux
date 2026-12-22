@@ -201,13 +201,13 @@
           </StackPanel>
 
           <StackPanel Orientation="Horizontal" Spacing="2">
-            <TextBox Width="300" Height="30" PlaceholderText="Search library (Ctrl+F)" Text="{Binding Library.SearchText}" x:Name="SearchBox"
+            <TextBox Width="300" Height="30" PlaceholderText="Filter by name" Text="{Binding Library.SearchText}" x:Name="SearchBox"
                      VerticalContentAlignment="Center" Margin="0,0,6,0">
               <TextBox.InnerLeftContent>
                 <TextBlock Classes="icon" Text="&#xed11;" FontSize="13" Margin="8,0,2,0" Foreground="{StaticResource PnTextDim}" />
               </TextBox.InnerLeftContent>
             </TextBox>
-            <Button Classes="tool" ToolTip.Tip="Search (Ctrl+F)" Click="OnFocusSearch"><TextBlock Classes="icon" Text="&#xed12;" /></Button>
+            <Button Classes="tool" ToolTip.Tip="Search games and commands (Ctrl+F)" Click="OnFocusSearch"><TextBlock Classes="icon" Text="&#xed12;" /></Button>
 
             <Button Classes="tool" ToolTip.Tip="Group by">
               <TextBlock Classes="icon" Text="&#xee03;" />
@@ -428,7 +428,7 @@
         <!-- Nothing matches -->
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsVisible="{Binding Library.IsFilteredEmpty}">
           <TextBlock Text="No games match the search and filters." FontSize="18" HorizontalAlignment="Center" />
-          <Button Content="Clear filters" HorizontalAlignment="Center" Command="{Binding Library.Filters.ClearCommand}" />
+          <Button Content="Clear filters" HorizontalAlignment="Center" Command="{Binding Library.ClearAllFiltersCommand}" />
         </StackPanel>
 
         <!-- Details view: name list and the game overview -->

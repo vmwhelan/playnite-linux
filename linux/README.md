@@ -70,7 +70,10 @@ Early. What works today:
   a statistics page (overview, most played, completion status, libraries, also
   for one genre/platform/...), a filter panel (installed,
   favorites, hidden, library, platform, genre, developer, publisher, category,
-  features, tags, completion), search and sort, grouping (by library, source,
+  features, tags, completion; Library is the library that imported a game,
+  with games added in Playnite under *Emulated* or *Added manually*, and
+  Source is its store; counts leave out hidden games unless *Hidden* is on),
+  search and sort, middle-button drag to scroll the lists, grouping (by library, source,
   platform, genre, year, last played, time played, score, install drive and
   more, with collapsible groups; right-click a group header to pin it to the
   top of that grouping, e.g. PC (Windows) and PC (Linux) first), an explorer panel to browse by one field, and
@@ -207,6 +210,20 @@ Early. What works today:
 
 Not yet: more metadata sources (SteamGridDB, PCGamingWiki, HowLongToBeat), Bottles, themes,
 the addon browser.
+
+## Search window
+
+Ctrl+F (or the magnifier in the top bar) opens upstream's search window:
+
+- with nothing typed, the games played most recently;
+- games by name, forgiving typos and matching initials (`gtav` finds Grand
+  Theft Auto V), closest names first; uninstalled and hidden games can be
+  left out;
+- menu commands too, after the games; start with `#` to search only commands.
+
+Enter goes to the game (clearing filters that hide it) or runs the command,
+Shift+Enter plays or installs, Ctrl+Enter edits, Esc closes. The box in the top
+bar still filters the library by name.
 
 ## Backup and restore
 

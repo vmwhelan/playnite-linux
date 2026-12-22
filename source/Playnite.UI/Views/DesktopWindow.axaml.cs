@@ -38,13 +38,15 @@ namespace Playnite.UI.Views
                 // Group headers fold on the press itself, before the list selects the row or anything moves
                 // under the pointer (a Click needs press and release on the same, unmoved button).
                 list.AddHandler(PointerPressedEvent, OnGroupHeaderPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+                MiddleDragScroll.Attach(list);
             }
 
             KeyDown += (_, e) =>
             {
                 if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
                 {
-                    SearchBox.Focus();
+                    // Upstream: Ctrl+F opens the search window (the filter box is still a click away).
+                    OpenSearch();
                     e.Handled = true;
                 }
                 else if (e.Key == Key.F11)
@@ -999,6 +1001,93 @@ namespace Playnite.UI.Views
             return await window.ShowDialog<bool>(this);
         }
 
-        private void OnFocusSearch(object sender, RoutedEventArgs e) => SearchBox.Focus();
+        private void OnFocusSearch(object sender, RoutedEventArgs e) => OpenSearch();
+
+        /// <summary>The menu's commands, for the search window.</summary>
+        private List<SearchCommand> SearchCommands()
+        {
+            var none = new RoutedEventArgs();
+            void Run(System.Windows.Input.ICommand command)
+            {
+                if (command?.CanExecute(null) == true)
+                {
+                    command.Execute(null);
+                }
+            }
+
+            var library = Model.Library;
+            return new List<SearchCommand>
+            {
+                new("Add Game", "Manually…", () => OnAddGame(this, none)),
+                new("Add Game", "Scan Automatically…", () => OnScanAutomatically(this, none)),
+                new("Add Game", "Emulated Game…", () => OnAddEmulated(this, none)),
+                new("Add Game", "Flatpak Application…", () => OnAddFlatpak(this, none)),
+                new("Library", "Download Metadata…", () => OnDownloadMetadata(this, none)),
+                new("Library", "Library Manager…", () => OnLibraryManager(this, none)),
+                new("Library", "Configure Emulators…", () => OnConfigureEmulators(this, none)),
+                new("Library", "Sync with ES-DE", () => Run(library.SyncEsDeCommand)),
+                new("Backup", "Back Up Data…", () => OnBackupData(this, none)),
+                new("Backup", "Restore Data Backup…", () => OnRestoreData(this, none)),
+                new("Update Game Library", "Update All", () => Run(library.UpdateLibraryCommand)),
+                new("Update Game Library", "Emulated Folders", () => Run(library.UpdateEmulatedCommand)),
+                new(null, "Pick a Random Game", () => Run(Model.PickRandomGameCommand)),
+                new(null, "Settings…", () => OnSettings(this, none)),
+                new(null, "First-Time Setup…", () => OnFirstTimeSetup(this, none)),
+                new("View", "Details", () => Run(Model.ShowDetailsCommand)),
+                new("View", "Grid", () => Run(Model.ShowGridCommand)),
+                new("View", "List", () => Run(Model.ShowListCommand)),
+                new(null, "Switch to Fullscreen Mode", () => Run(Model.OpenFullscreenCommand)),
+                new(null, "Exit", () => Run(Model.ExitCommand)),
+            };
+        }
+
+        /// <summary>Upstream's search window (Ctrl+F).</summary>
+        public SearchViewModel CreateSearch()
+        {
+            var library = Model.Library;
+            return new SearchViewModel(library, SearchCommands(),
+                goTo: GoToGame,
+                play: game =>
+                {
+                    GoToGame(game);
+                    if (library.PlayCommand.CanExecute(null))
+                    {
+                        library.PlayCommand.Execute(null);
+                    }
+                },
+                edit: game => EditById(game.Id));
+        }
+
+        /// <summary>Selects a game in the library, clearing filters that hide it.</summary>
+        public void GoToGame(GameViewModel game)
+        {
+            var library = Model?.Library;
+            if (library == null || game == null)
+            {
+                return;
+            }
+
+            if (!library.Games.Contains(game))
+            {
+                library.SearchText = string.Empty;
+                library.Filters.Clear();
+                if (game.Game.Hidden)
+                {
+                    library.Filters.Hidden = true;
+                }
+            }
+
+            library.SelectedGame = library.Games.FirstOrDefault(a => a.Id == game.Id) ?? game;
+        }
+
+        private void OpenSearch()
+        {
+            if (Model == null)
+            {
+                return;
+            }
+
+            new SearchWindow { DataContext = CreateSearch() }.ShowDialog(this);
+        }
     }
 }
