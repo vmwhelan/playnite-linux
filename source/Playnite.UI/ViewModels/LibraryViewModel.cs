@@ -135,6 +135,12 @@ namespace Playnite.UI.ViewModels
         /// <summary>What the desktop lists show: games, with group headers when grouped.</summary>
         public ObservableCollection<object> DisplayItems { get; } = new();
 
+        /// <summary>
+        /// (true, _) before <see cref="DisplayItems"/> changes, (false, keepScroll) after: keepScroll is false
+        /// when the selected game was put back and the lists should scroll to it.
+        /// </summary>
+        public event Action<bool, bool> DisplayItemsUpdating;
+
         public GameGrouping Grouping { get; }
         public IReadOnlyList<GroupingOption> GroupingOptions => GameGrouping.Options;
 
@@ -405,16 +411,50 @@ namespace Playnite.UI.ViewModels
                 return;
             }
 
+            // Replace only the part that changed (a collapsed or expanded group is one run of rows), not the
+            // whole list: rebuilding it makes the list lose its scroll position, and putting the selection back
+            // scrolls to the selected game, so collapsing a group used to jump somewhere further down.
             var selected = SelectedGame;
-            DisplayItems.Clear();
-            foreach (var item in items)
+            var start = 0;
+            while (start < items.Count && start < DisplayItems.Count && ReferenceEquals(items[start], DisplayItems[start]))
             {
-                DisplayItems.Add(item);
+                start++;
             }
 
-            // Lists clear their selection when their items are replaced.
-            SelectedGame = null;
-            SelectedGame = selected;
+            var oldEnd = DisplayItems.Count;
+            var newEnd = items.Count;
+            while (oldEnd > start && newEnd > start && ReferenceEquals(items[newEnd - 1], DisplayItems[oldEnd - 1]))
+            {
+                oldEnd--;
+                newEnd--;
+            }
+
+            DisplayItemsUpdating?.Invoke(true, true);
+            var keepScroll = true;
+            try
+            {
+                for (var i = oldEnd - 1; i >= start; i--)
+                {
+                    DisplayItems.RemoveAt(i);
+                }
+
+                for (var i = start; i < newEnd; i++)
+                {
+                    DisplayItems.Insert(i, items[i]);
+                }
+
+                // Lists drop the selection of a row that was taken out; put it back if the game is still listed.
+                if (selected != null && SelectedGame != selected && items.Contains(selected))
+                {
+                    keepScroll = false;
+                    SelectedGame = null;
+                    SelectedGame = selected;
+                }
+            }
+            finally
+            {
+                DisplayItemsUpdating?.Invoke(false, keepScroll);
+            }
         }
         partial void OnSelectedGameChanged(GameViewModel value)
         {

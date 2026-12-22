@@ -1285,6 +1285,31 @@ namespace Playnite.UI.Snapshots
             ok &= Check(ClickHeader(action.Key) && !Collapsed(action.Key), "a second click expands it");
             ok &= Check(library.SelectedGame?.Name == "Nebula Drift", "clicking a header leaves the selected game alone");
 
+            // Collapsing a group keeps the list where it is, even when the selected game is further down.
+            {
+                var height = window.Height;
+                window.Height = 450; // so the list scrolls
+                Pump(300);
+                var list = window.FindControl<ListBox>("DetailsList");
+                var scroller = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+                var last = library.DisplayItems.OfType<GameViewModel>().Last();
+                library.SelectedGame = last;
+                Pump(300);
+                var canScroll = scroller.Extent.Height > scroller.Viewport.Height + 1;
+                scroller.Offset = new Vector(0, 0);
+                Pump(300);
+                var first = library.DisplayItems.OfType<GameGroupHeader>().First(a => a.Title == "Adventure");
+                var clicked = ClickHeader(first.Key);
+                var offset = scroller.Offset.Y;
+                ok &= Check(clicked && Collapsed(first.Key) && offset < 1 && canScroll,
+                    $"collapsing a group doesn't scroll to the selected game (offset {offset:0}, list scrolls: {canScroll})");
+                ok &= Check(library.SelectedGame == last, "and the selected game stays selected");
+                ClickHeader(first.Key);
+                window.Height = height;
+                library.SelectedGame = library.Games.First(a => a.Name == "Nebula Drift");
+                Pump(300);
+            }
+
             library.ToggleGroup(action);
             ok &= Check(action.IsCollapsed || library.DisplayItems.OfType<GameGroupHeader>().First(a => a.Key == action.Key).IsCollapsed, "header collapses");
             var afterCollapse = library.DisplayItems.SkipWhile(a => !(a is GameGroupHeader h && h.Key == action.Key)).Skip(1).FirstOrDefault();

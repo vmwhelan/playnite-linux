@@ -318,6 +318,23 @@ Playnite is already running, that start switches the running copy to
 fullscreen instead of opening a second one; `--desktop` switches back, for
 example as the "undo" of a Sunshine command preparation step.
 
+## Install
+
+```sh
+linux/install.sh              # build and install; run it again to update
+linux/install.sh --uninstall  # remove the program (the library is kept)
+```
+
+This builds a self-contained copy (the installed app doesn't need .NET) into
+`~/.local/opt/playnite` and adds **Playnite** to the start menu, with
+*Fullscreen Mode* and *Desktop Mode* in its right-click menu. Pin it to the
+taskbar or drag it to the desktop from there; `playnite` also works in a
+terminal (`~/.local/bin`). Building needs the .NET 10 SDK, see below. The
+library in `~/.local/share/playnite` isn't touched. Start-at-login, game
+shortcuts on the desktop and a Sunshine app that started the development build
+are switched to the installed copy (restart Sunshine to pick that up); the
+originals are kept in `~/.local/share/playnite-install-backup`.
+
 ## Build and run
 
 Needs the .NET 10 SDK (`sudo pacman -S dotnet-sdk` or Microsoft's

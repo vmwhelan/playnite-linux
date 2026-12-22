@@ -656,9 +656,73 @@ namespace Playnite.UI.Views
         private void OnMaximize(object sender, RoutedEventArgs e) => ToggleMaximized();
         private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();
 
+        private LibraryViewModel hookedLibrary;
+
+        private readonly System.Collections.Generic.Dictionary<ScrollViewer, Vector> scrollBeforeUpdate = new();
+
+        /// <summary>
+        /// Rows taken out or put in (a group folding) keep the list where it was. Avalonia's list keeps a row
+        /// that had focus and scrolls back to it when rows before it change, so with a game clicked further
+        /// down, folding a group above it jumped down to that game.
+        /// </summary>
+        private void OnDisplayItemsUpdating(bool updating, bool keepScroll)
+        {
+            if (updating)
+            {
+                scrollBeforeUpdate.Clear();
+                foreach (var list in new[] { GameGrid, DetailsList, GameTable })
+                {
+                    if (list.IsEffectivelyVisible && list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is ScrollViewer scroller)
+                    {
+                        scrollBeforeUpdate[scroller] = scroller.Offset;
+                    }
+                }
+
+                return;
+            }
+
+            if (!keepScroll)
+            {
+                scrollBeforeUpdate.Clear();
+                return;
+            }
+
+            foreach (var (scroller, offset) in scrollBeforeUpdate.ToList())
+            {
+                void Restore(object sender, ScrollChangedEventArgs e)
+                {
+                    if (scroller.Offset != offset)
+                    {
+                        scroller.Offset = offset;
+                    }
+                }
+
+                // The jump comes in the next layout pass; undo it there, before anything is drawn.
+                scroller.ScrollChanged += Restore;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    scroller.ScrollChanged -= Restore;
+                    Restore(null, null);
+                }, Avalonia.Threading.DispatcherPriority.Background);
+            }
+
+            scrollBeforeUpdate.Clear();
+        }
+
         protected override void OnDataContextChanged(EventArgs e)
         {
             base.OnDataContextChanged(e);
+            if (hookedLibrary != null)
+            {
+                hookedLibrary.DisplayItemsUpdating -= OnDisplayItemsUpdating;
+            }
+
+            hookedLibrary = Model?.Library;
+            if (hookedLibrary != null)
+            {
+                hookedLibrary.DisplayItemsUpdating += OnDisplayItemsUpdating;
+            }
+
             if (Model != null)
             {
                 ApplyTitleBar(Model.UseOwnTitleBar);
