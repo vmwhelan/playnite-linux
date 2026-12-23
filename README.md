@@ -19,7 +19,9 @@ desktop mode and controller-friendly fullscreen mode.
   systems, emulator choices, gamelists, collections and downloaded artwork.
 - **Windows games** added by hand run through umu-launcher/Proton or Wine.
 - **Fullscreen mode** for the couch and Steam Deck-style setups, driven by a
-  controller (SDL2), and usable from Sunshine/Moonlight.
+  controller (SDL2), usable from Sunshine/Moonlight, and as a gamescope
+  session from the login screen, like Steam Deck's Game Mode. Games can also
+  run in gamescope with upscaling, frame limits and HDR.
 - **Upstream's desktop features**: grid, details and list views, filters and
   presets, grouping with pinned groups, multi-select and bulk editing, Library
   Manager, search (Ctrl+F), game editing, metadata from IGDB, the Steam Store,

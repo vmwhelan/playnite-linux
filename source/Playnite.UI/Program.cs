@@ -20,6 +20,17 @@ namespace Playnite.UI
         {
             StartupOptions.Current = StartupOptions.Parse(args);
             var options = StartupOptions.Current;
+            if (options.GamescopeSession)
+            {
+                var code = Services.GamescopeSession.Run(options);
+                if (code >= 0)
+                {
+                    return code;
+                }
+
+                options.Fullscreen = true; // already inside gamescope: just fullscreen mode
+            }
+
             // Keyed on the data folder actually used, not the folder Playnite was started from: Sunshine,
             // autostart and a terminal start from different ones and must still find the running copy.
             Instance = new Services.SingleInstance(string.IsNullOrEmpty(options.UserDataDir) ? Playnite.PlaynitePaths.ConfigRootPath : options.UserDataDir);
@@ -32,6 +43,24 @@ namespace Playnite.UI
                 {
                     Console.Error.WriteLine("Playnite is still running; the backup or restore runs at its next start.");
                     return 1;
+                }
+            }
+            else if (Playnite.Linux.Gamescope.IsInside)
+            {
+                // Inside a gamescope session: a Playnite running on the desktop can't move its window in here,
+                // so it closes and this one takes over.
+                var reply = Instance.Ask("gamescope");
+                if (reply == "exit")
+                {
+                    if (!Instance.WaitForExit(TimeSpan.FromSeconds(30)))
+                    {
+                        Console.Error.WriteLine("The Playnite on the desktop didn't close.");
+                        return 1;
+                    }
+                }
+                else if (reply != null)
+                {
+                    return 0; // one is running in this session already: it came to the front
                 }
             }
             else if (Instance.TrySend(RequestFor(options)))

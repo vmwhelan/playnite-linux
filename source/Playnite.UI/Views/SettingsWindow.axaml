@@ -148,6 +148,23 @@
           </StackPanel>
         </StackPanel>
 
+        <!-- Gamescope: whether it's installed, the session from here or the login screen -->
+        <StackPanel Spacing="10" IsVisible="{Binding IsGamescopePage}" Margin="0,0,0,8">
+          <TextBlock Classes="dim" TextWrapping="Wrap"
+                     Text="Gamescope is Valve's compositor for games (Steam Deck's Game Mode runs in it). Playnite's gamescope session is fullscreen mode in gamescope: games show up in front while they run, Playnite comes back when they quit, and the Guide button switches between a running game and Playnite." />
+          <TextBlock Name="GamescopeStatus" TextWrapping="Wrap" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).GamescopeStatus}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Start the Gamescope Session" Click="OnStartGamescopeSession"
+                    IsEnabled="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).CanStartGamescopeSession}"
+                    ToolTip.Tip="Fullscreen mode in gamescope, over the desktop. Switch to Desktop Mode inside it comes back here." />
+            <Button Content="Add to Login Screen" Click="OnAddGamescopeLogin"
+                    IsVisible="{Binding !$parent[Window].((vm:SettingsViewModel)DataContext).IsGamescopeOnLoginScreen}" />
+            <Button Content="Remove from Login Screen" Click="OnRemoveGamescopeLogin"
+                    IsVisible="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).IsGamescopeOnLoginScreen}" />
+          </StackPanel>
+          <TextBlock Name="GamescopeLogin" Classes="dim" TextWrapping="Wrap" Text="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).GamescopeLoginStatus}" />
+        </StackPanel>
+
         <!-- The page's rows -->
         <ItemsControl ItemsSource="{Binding Items}">
           <ItemsControl.DataTemplates>

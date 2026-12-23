@@ -56,6 +56,44 @@ namespace Playnite.UI.Services
             }
         }
 
+        /// <summary>
+        /// Sends a request and reads the running Playnite's one-line reply: null if none is running, an empty string
+        /// if it didn't answer.
+        /// </summary>
+        public string Ask(string request)
+        {
+            if (!File.Exists(socketPath))
+            {
+                return null;
+            }
+
+            try
+            {
+                using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                socket.Connect(new UnixDomainSocketEndPoint(socketPath));
+                socket.Send(Encoding.UTF8.GetBytes(request + "\n"));
+                socket.ReceiveTimeout = 3000;
+                var buffer = new byte[256];
+                try
+                {
+                    var length = socket.Receive(buffer);
+                    return Encoding.UTF8.GetString(buffer, 0, length).Trim();
+                }
+                catch (SocketException)
+                {
+                    return string.Empty;
+                }
+            }
+            catch (SocketException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>The reply to a request that needs one (<see cref="Ask"/>); null for none.</summary>
+        public Func<string, string> ReplyTo { get; set; } = request =>
+            request == "gamescope" ? (Playnite.Linux.Gamescope.IsInside ? "stay" : "exit") : null;
+
         /// <summary>Whether a Playnite is listening (connects without sending anything).</summary>
         public bool IsRunning()
         {
@@ -132,6 +170,11 @@ namespace Playnite.UI.Services
                     var request = Encoding.UTF8.GetString(buffer, 0, length).Trim();
                     if (request.Length > 0)
                     {
+                        if (ReplyTo?.Invoke(request) is string reply)
+                        {
+                            await client.SendAsync(Encoding.UTF8.GetBytes(reply + "\n"), SocketFlags.None, token);
+                        }
+
                         RequestReceived?.Invoke(request);
                     }
                 }

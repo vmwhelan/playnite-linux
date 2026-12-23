@@ -167,6 +167,7 @@ namespace Playnite.UI
                 controllers = new ControllerService();
                 controllers.ButtonPressed += OnControllerButton;
                 addons?.WatchControllers(controllers);
+                StartGamescopeFocus();
                 session.Launcher.GameStarted += game => Dispatcher.UIThread.Post(() =>
                 {
                     clientShutdown.GameStarted();
@@ -221,6 +222,7 @@ namespace Playnite.UI
                     addons?.ApplicationStopped();
                     addons?.Dispose();
                     controllers?.Dispose();
+                    gamescopeFocus?.Dispose();
                     fullscreenModel?.Dispose();
                     session?.Dispose();
                 };
@@ -427,7 +429,14 @@ namespace Playnite.UI
                 return;
             }
 
-            if (request == "fullscreen" && session.Mode != ApplicationMode.Fullscreen)
+            if (request == "gamescope" && !Playnite.Linux.Gamescope.IsInside)
+            {
+                // A gamescope session is starting: its Playnite takes over (it waits for this one to close).
+                Exit();
+                return;
+            }
+
+            if ((request == "fullscreen" || request == "gamescope") && session.Mode != ApplicationMode.Fullscreen)
             {
                 SwitchToFullscreen();
             }
@@ -499,8 +508,60 @@ namespace Playnite.UI
             };
         }
 
+        private Playnite.Linux.GamescopeFocus gamescopeFocus;
+
+        /// <summary>
+        /// In a gamescope session: Playnite decides what gamescope shows. Games come to the front while they start
+        /// and run, Playnite when none is; the Guide button switches between a running game and Playnite.
+        /// </summary>
+        private void StartGamescopeFocus()
+        {
+            if (!Playnite.Linux.Gamescope.IsInside)
+            {
+                return;
+            }
+
+            gamescopeFocus = Playnite.Linux.GamescopeFocus.Start();
+            if (gamescopeFocus == null)
+            {
+                return;
+            }
+
+            session.Launcher.Launching += _ => gamescopeFocus.GameInFront = true;
+            session.Launcher.StartFailed += (_, _) => Dispatcher.UIThread.Post(() => gamescopeFocus.GameInFront = session.Launcher.ActiveCount > 0);
+        }
+
+        /// <summary>The Guide button in a gamescope session while a game runs: Playnite or the game in front.</summary>
+        private bool ToggleGamescopeFront()
+        {
+            if (gamescopeFocus == null || session.Launcher.ActiveCount == 0)
+            {
+                return false;
+            }
+
+            gamescopeFocus.GameInFront = !gamescopeFocus.GameInFront;
+            if (!gamescopeFocus.GameInFront && currentWindow != null)
+            {
+                minimizedForGame = false;
+                if (currentWindow.WindowState == WindowState.Minimized)
+                {
+                    currentWindow.WindowState = RestoredState(currentWindow);
+                }
+
+                currentWindow.Show();
+                currentWindow.Activate();
+            }
+
+            return true;
+        }
+
         private void OnControllerButton(ControllerInput input)
         {
+            if (input == ControllerInput.Guide && ToggleGamescopeFront())
+            {
+                return;
+            }
+
             if (currentWindow is FullscreenWindow && currentWindow.IsActive)
             {
                 fullscreenModel?.HandleInput(input);
@@ -643,6 +704,13 @@ namespace Playnite.UI
         private void OnGameStarted()
         {
             var settings = session.AppSettings;
+            if (gamescopeFocus != null)
+            {
+                // Gamescope shows the game; minimizing or closing would only leave nothing to come back to.
+                gamescopeFocus.GameInFront = true;
+                return;
+            }
+
             if (currentWindow is FullscreenWindow)
             {
                 if (settings.Fullscreen.MinimizeAfterGameStartup)
@@ -665,6 +733,13 @@ namespace Playnite.UI
             if (session.Launcher.ActiveCount > 0)
             {
                 return; // another game is still running
+            }
+
+            if (gamescopeFocus != null)
+            {
+                gamescopeFocus.GameInFront = false;
+                currentWindow?.Activate();
+                return;
             }
 
             var afterClose = session.AppSettings.AfterGameClose;
@@ -703,6 +778,13 @@ namespace Playnite.UI
 
         public void SwitchToDesktop()
         {
+            // A gamescope session started from the desktop: end it, and its launcher brings back desktop mode there.
+            if (currentWindow != null && GamescopeSession.RequestDesktop())
+            {
+                Exit();
+                return;
+            }
+
             session.SwitchMode(ApplicationMode.Desktop);
             var window = new DesktopWindow { DataContext = new DesktopViewModel(library, this, session.AppSettings) { Addons = addons } };
             var linux = session.AppSettings.Linux;

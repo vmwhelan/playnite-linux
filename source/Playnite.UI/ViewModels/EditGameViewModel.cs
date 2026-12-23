@@ -404,6 +404,7 @@ namespace Playnite.UI.ViewModels
             hidden = game.Hidden;
             favorite = game.Favorite;
             enableSystemHdr = game.EnableSystemHdr;
+            gamescopeChoice = Playnite.Linux.Gamescope.GetGameChoice(Playnite.Linux.Gamescope.Settings, game.Id) switch { true => 1, false => 2, _ => 0 };
             added = game.Added;
             ModifiedText = game.Modified?.ToString("d") ?? string.Empty;
             GameIdText = game.GameId ?? string.Empty;
@@ -520,6 +521,17 @@ namespace Playnite.UI.ViewModels
 
         [ObservableProperty]
         private bool enableSystemHdr;
+
+        /// <summary>Gamescope for this game: 0 follows Settings › Gamescope, 1 always, 2 never.</summary>
+        [ObservableProperty]
+        private int gamescopeChoice;
+
+        public string[] GamescopeChoices { get; } =
+        {
+            Playnite.Linux.Gamescope.Settings?.RunGamesInGamescope == true ? "As in Settings (on)" : "As in Settings (off)",
+            "Always",
+            "Never"
+        };
 
         [ObservableProperty]
         private DateTime? added;
@@ -842,6 +854,17 @@ namespace Playnite.UI.ViewModels
             game.Hidden = Hidden;
             game.Favorite = Favorite;
             game.EnableSystemHdr = EnableSystemHdr;
+            if (Playnite.Linux.Gamescope.Settings is { } linux)
+            {
+                var games = new Dictionary<Guid, bool>(linux.GamescopeGames);
+                games.Remove(game.Id);
+                if (GamescopeChoice != 0)
+                {
+                    games[game.Id] = GamescopeChoice == 1;
+                }
+
+                linux.GamescopeGames = games;
+            }
             game.Added = Added;
             game.Notes = Text(Notes);
 

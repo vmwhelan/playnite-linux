@@ -22,6 +22,9 @@ namespace Playnite.Common
     {
         private static ILogger logger = LogManager.GetLogger();
 
+        /// <summary>The file has an execute permission bit (a program, not a document).</summary>
+        public static bool IsExecutableFile(string path) => IsExecutable(path);
+
         private static bool IsExecutable(string path)
         {
             try

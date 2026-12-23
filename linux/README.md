@@ -327,6 +327,35 @@ Playnite is already running, that start switches the running copy to
 fullscreen instead of opening a second one; `--desktop` switches back, for
 example as the "undo" of a Sunshine command preparation step.
 
+## Gamescope
+
+[Gamescope](https://github.com/ValveSoftware/gamescope) is Valve's compositor
+for games (Steam Deck's Game Mode runs in it). Settings › Gamescope has both
+uses:
+
+- **Gamescope session**: fullscreen mode inside gamescope, like a game
+  console. Pick **Playnite (Gamescope)** on the login screen (Settings ›
+  Gamescope › Add to Login Screen, which asks for your password and writes
+  `/usr/local/share/wayland-sessions/playnite-gamescope.desktop`), or start it
+  over the desktop with Start Gamescope Session in the main menu or the search window, the start menu's
+  *Fullscreen Mode (Gamescope)*, or `playnite --gamescope-session`. A Playnite
+  already running on the desktop closes and the session's takes over.
+  Gamescope runs in Steam mode (`-e`): Playnite tags each window as its own or
+  a game's and decides which is in front. Games come to the front while they
+  start and run, Playnite comes back when they quit, and the **Guide button**
+  switches between a running game and Playnite. Exit ends the session; Switch
+  to Desktop Mode in a session started from the desktop brings back the desktop
+  window. Resolution, frame limit, HDR, variable refresh rate, the MangoHud
+  overlay and other gamescope options are in the settings.
+- **Games in gamescope**: games Playnite starts itself (Windows games,
+  emulators, programs) can open in their own gamescope, for all games or per
+  game (Edit Game › Advanced › Run in Gamescope), with window size, game
+  resolution, upscaling (FSR, NIS, pixel art), scaling, frame limit, HDR (also
+  turned on by a game's Enable HDR Support), variable refresh rate and the
+  MangoHud overlay. Steam, Lutris and Heroic games start through their
+  launcher, which has its own gamescope setting. Inside the gamescope session
+  games don't get a second one.
+
 ## Themes
 
 *Settings › Appearance › General › Theme* picks the desktop theme, *Settings ›

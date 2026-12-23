@@ -337,6 +337,13 @@ namespace Playnite.UI.ViewModels
         [RelayCommand]
         private void OpenFullscreen() => shell.SwitchToFullscreen();
 
+        /// <summary>Gamescope is installed and Playnite isn't in it already.</summary>
+        public bool CanStartGamescopeSession { get; } = Playnite.Linux.Gamescope.IsInstalled && !Playnite.Linux.Gamescope.IsInside;
+
+        /// <summary>Fullscreen mode in gamescope: its Playnite takes over from this one.</summary>
+        [RelayCommand]
+        private void StartGamescopeSession() => Playnite.UI.Services.GamescopeSession.StartFromDesktop();
+
         public SettingsViewModel CreateSettings() => shell.CreateSettings();
 
         [RelayCommand]

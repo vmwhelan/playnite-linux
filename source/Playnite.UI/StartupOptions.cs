@@ -21,6 +21,9 @@ namespace Playnite.UI
         /// <summary>--data-action: started to run a backup or restore (the running copy hands it over and exits).</summary>
         public bool DataAction { get; set; }
 
+        /// <summary>--gamescope-session: run fullscreen mode inside gamescope (the login screen's "Playnite (Gamescope)").</summary>
+        public bool GamescopeSession { get; set; }
+
         public static StartupOptions Parse(string[] args)
         {
             var options = new StartupOptions();
@@ -33,6 +36,9 @@ namespace Playnite.UI
                         break;
                     case "--desktop":
                         options.Desktop = true;
+                        break;
+                    case "--gamescope-session":
+                        options.GamescopeSession = true;
                         break;
                     case "--data-action":
                         options.DataAction = true;

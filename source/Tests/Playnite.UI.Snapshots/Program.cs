@@ -231,6 +231,7 @@ namespace Playnite.UI.Snapshots
             ok &= MiddleDragTest(desktopModel, desktop);
             ok &= AddonsTest(session, library, desktop, outDir);
             ok &= AddonBrowserTest(outDir);
+            ok &= GamescopeTest(session, library, outDir);
             ok &= WebViewTest();
 
             var fullscreenModel = new FullscreenViewModel(library, new NullShell(), session.AppSettings);

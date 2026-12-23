@@ -213,6 +213,54 @@ namespace Playnite.Linux
             }
         }
 
+        private GamescopeOptions gamescopeSession = new GamescopeOptions();
+        /// <summary>How the gamescope session (Playnite's fullscreen mode in gamescope) runs.</summary>
+        public GamescopeOptions GamescopeSession
+        {
+            get => gamescopeSession;
+            set
+            {
+                gamescopeSession = value ?? new GamescopeOptions();
+                OnPropertyChanged();
+            }
+        }
+
+        private bool runGamesInGamescope;
+        /// <summary>Start games Playnite runs itself (Windows games, emulators, programs) in gamescope.</summary>
+        public bool RunGamesInGamescope
+        {
+            get => runGamesInGamescope;
+            set
+            {
+                runGamesInGamescope = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private GamescopeOptions gamescopeGameOptions = new GamescopeOptions();
+        /// <summary>How games run in gamescope.</summary>
+        public GamescopeOptions GamescopeGameOptions
+        {
+            get => gamescopeGameOptions;
+            set
+            {
+                gamescopeGameOptions = value ?? new GamescopeOptions();
+                OnPropertyChanged();
+            }
+        }
+
+        private Dictionary<Guid, bool> gamescopeGames = new Dictionary<Guid, bool>();
+        /// <summary>Games with their own choice (Edit Game › Advanced): true always in gamescope, false never.</summary>
+        public Dictionary<Guid, bool> GamescopeGames
+        {
+            get => gamescopeGames;
+            set
+            {
+                gamescopeGames = value ?? new Dictionary<Guid, bool>();
+                OnPropertyChanged();
+            }
+        }
+
         public bool IsLibraryEnabled(Guid pluginId) => !DisabledLibraries.Contains(pluginId);
 
         public void SetLibraryEnabled(Guid pluginId, bool enabled)
@@ -232,6 +280,7 @@ namespace Playnite.Linux
         {
             WindowsCompat.Runner = WindowsRunner;
             WindowsCompat.ProtonPath = ProtonPath.IsNullOrWhiteSpace() ? WindowsCompat.DefaultProtonPath : ProtonPath;
+            Gamescope.Settings = this;
         }
     }
 }

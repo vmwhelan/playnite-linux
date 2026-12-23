@@ -8,6 +8,7 @@ using Playnite.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 
 using ObservableObject = CommunityToolkit.Mvvm.ComponentModel.ObservableObject;
@@ -189,6 +190,7 @@ namespace Playnite.UI.ViewModels
         public bool IsAdvancedPage => Extra == "Advanced";
         public bool IsBackupPage => Extra == "Backup";
         public bool IsAddonsPage => Extra == "Addons";
+        public bool IsGamescopePage => Extra == "Gamescope";
         public bool IsAddonPage => Extra == "Addon";
 
         /// <summary>On an add-on's own page: its settings and their view.</summary>
@@ -837,6 +839,8 @@ namespace Playnite.UI.ViewModels
                     settings.AutoBackupIncludeLibFiles, v => settings.AutoBackupIncludeLibFiles = v),
             };
 
+            var gamescopeItems = GamescopeItems(settings.Linux);
+
             Pages = new List<SettingsPage>
             {
                 new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, enableTray, closeToTray, minimizeToTray, quickLaunch, systemTitleBar, afterLaunch, afterClose, playtime, downloadMetadata }),
@@ -850,6 +854,7 @@ namespace Playnite.UI.ViewModels
                 new SettingsPage("Metadata", MetadataFields.Cast<SettingItem>().Concat(ImageSearchItems).ToList(), "Metadata"),
                 new SettingsPage("Sorting", sortingItems, "Sorting"),
                 new SettingsPage("Windows Games", new SettingItem[] { runner, proton }),
+                new SettingsPage("Gamescope", gamescopeItems, "Gamescope"),
                 new SettingsPage("Auto Close Clients", closeItems),
                 new SettingsPage("Import Exclusion List", null, "Exclusions"),
                 new SettingsPage("Input", inputItems.Select(a => a).ToList()),
@@ -1071,6 +1076,167 @@ namespace Playnite.UI.ViewModels
         }
 
         /// <summary>Installs an add-on package (.pext) into the add-ons folder; it's loaded the next time Playnite starts.</summary>
+        public const string SectionGamescopeSession = "Gamescope session";
+        public const string SectionGamescopeGames = "Games in gamescope";
+
+        /// <summary>Settings › Gamescope: how the session runs, and whether (and how) games run in gamescope.</summary>
+        private static List<SettingItem> GamescopeItems(LinuxSettings linux)
+        {
+            var session = linux.GamescopeSession ??= new GamescopeOptions();
+            var games = linux.GamescopeGameOptions ??= new GamescopeOptions();
+            var items = new List<SettingItem>
+            {
+                Resolution(SectionGamescopeSession, "Resolution", "What gamescope outputs. The display's own unless it's wrong for your TV.", "Display's own", session,
+                    o => (o.OutputWidth, o.OutputHeight), (o, w, h) => { o.OutputWidth = w; o.OutputHeight = h; }),
+                FrameLimit(SectionGamescopeSession, session),
+                ChoiceSetting.Toggle(SectionGamescopeSession, "HDR", "For HDR displays (games need HDR support too).", session.Hdr, v => session.Hdr = v),
+                ChoiceSetting.Toggle(SectionGamescopeSession, "Variable refresh rate", "Adaptive sync (FreeSync, G-Sync compatible) when the display supports it.", session.AdaptiveSync, v => session.AdaptiveSync = v),
+                ChoiceSetting.Toggle(SectionGamescopeSession, "Performance overlay", "MangoHud's frame rate and usage overlay (needs MangoHud).", session.MangoApp, v => session.MangoApp = v),
+                new TextSetting(SectionGamescopeSession, "Other gamescope options", "Added to gamescope's command line as typed (gamescope --help lists them).",
+                    session.ExtraArguments, "e.g. -O HDMI-A-1", v => session.ExtraArguments = v),
+            };
+
+            var runGames = ChoiceSetting.Toggle(SectionGamescopeGames, "Run games in gamescope",
+                "Games Playnite starts itself (Windows games, emulators, programs) open in their own gamescope window. Steam, Lutris and Heroic games start through their launcher, which has its own gamescope setting. Each game can choose otherwise in Edit Game › Advanced. Inside the gamescope session games never get their own.",
+                linux.RunGamesInGamescope, v => linux.RunGamesInGamescope = v);
+            items.Add(runGames);
+            items.Add(Resolution(SectionGamescopeGames, "Window size", "The size of the game's gamescope window or screen.", "Display's own", games,
+                o => (o.OutputWidth, o.OutputHeight), (o, w, h) => { o.OutputWidth = w; o.OutputHeight = h; }));
+            items.Add(Resolution(SectionGamescopeGames, "Game resolution", "What games render at, scaled up to the window. Lower is faster.", "Same as the window", games,
+                o => (o.GameWidth, o.GameHeight), (o, w, h) => { o.GameWidth = w; o.GameHeight = h; }));
+            items.Add(new ChoiceSetting(SectionGamescopeGames, "Upscaling", "How a lower game resolution is scaled up.",
+                new[]
+                {
+                    new SettingOption("Smooth (linear)", GamescopeFilter.Linear),
+                    new SettingOption("AMD FSR (sharp)", GamescopeFilter.Fsr),
+                    new SettingOption("NVIDIA Image Scaling", GamescopeFilter.Nis),
+                    new SettingOption("Sharp pixels (nearest)", GamescopeFilter.Nearest),
+                    new SettingOption("Pixel art", GamescopeFilter.Pixel)
+                }, games.Filter, v => games.Filter = (GamescopeFilter)v));
+            items.Add(new ChoiceSetting(SectionGamescopeGames, "Scaling", "How the picture fits the window.",
+                new[]
+                {
+                    new SettingOption("Automatic", GamescopeScaler.Auto),
+                    new SettingOption("Fit (keep the shape)", GamescopeScaler.Fit),
+                    new SettingOption("Fill (crop)", GamescopeScaler.Fill),
+                    new SettingOption("Stretch", GamescopeScaler.Stretch),
+                    new SettingOption("Whole multiples only", GamescopeScaler.Integer)
+                }, games.Scaler, v => games.Scaler = (GamescopeScaler)v));
+            items.Add(FrameLimit(SectionGamescopeGames, games));
+            items.Add(ChoiceSetting.Toggle(SectionGamescopeGames, "HDR", "For every game; a game with Enable HDR Support (Edit Game › Advanced) gets it anyway.", games.Hdr, v => games.Hdr = v));
+            items.Add(ChoiceSetting.Toggle(SectionGamescopeGames, "Variable refresh rate", null, games.AdaptiveSync, v => games.AdaptiveSync = v));
+            items.Add(ChoiceSetting.Toggle(SectionGamescopeGames, "Performance overlay", "MangoHud (needs MangoHud).", games.MangoApp, v => games.MangoApp = v));
+            items.Add(new TextSetting(SectionGamescopeGames, "Other gamescope options", "Added to gamescope's command line as typed.",
+                games.ExtraArguments, "e.g. -f", v => games.ExtraArguments = v));
+            foreach (var item in items)
+            {
+                if (item is ChoiceSetting choice)
+                {
+                    choice.InFullscreen = false;
+                }
+            }
+
+            return items;
+        }
+
+        private static ChoiceSetting Resolution(string section, string title, string description, string defaultName, GamescopeOptions options,
+            Func<GamescopeOptions, (int, int)> get, Action<GamescopeOptions, int, int> set)
+        {
+            var sizes = new List<(int, int)> { (0, 0), (1280, 720), (1280, 800), (1600, 900), (1920, 1080), (1920, 1200), (2560, 1440), (3440, 1440), (3840, 2160) };
+            var current = get(options);
+            if (!sizes.Contains(current))
+            {
+                sizes.Add(current);
+            }
+
+            return new ChoiceSetting(section, title, description,
+                sizes.Select(a => new SettingOption(a.Item1 == 0 ? defaultName : $"{a.Item1} × {a.Item2}", $"{a.Item1}x{a.Item2}")).ToList(),
+                $"{current.Item1}x{current.Item2}",
+                v =>
+                {
+                    var parts = ((string)v).Split('x');
+                    set(options, int.Parse(parts[0]), int.Parse(parts[1]));
+                });
+        }
+
+        private static ChoiceSetting FrameLimit(string section, GamescopeOptions options)
+        {
+            var limits = new List<int> { 0, 30, 40, 45, 60, 90, 120, 144, 165 };
+            if (!limits.Contains(options.FrameLimit))
+            {
+                limits.Add(options.FrameLimit);
+            }
+
+            return new ChoiceSetting(section, "Frame limit", "Caps the frame rate (saves power and heat).",
+                limits.Select(a => new SettingOption(a == 0 ? "None" : $"{a} fps", a)).ToList(), options.FrameLimit, v => options.FrameLimit = (int)v);
+        }
+
+        /// <summary>For Settings › Gamescope: whether gamescope is installed, and where Playnite runs.</summary>
+        public string GamescopeStatus
+        {
+            get
+            {
+                var version = Gamescope.GetVersion();
+                var installed = version == null
+                    ? "gamescope isn't installed. Install the gamescope package to use these."
+                    : $"gamescope {version} is installed.";
+                return Gamescope.IsInside ? installed + " Playnite is running in a gamescope session now." : installed;
+            }
+        }
+
+        public bool CanStartGamescopeSession => !Gamescope.IsInside && Gamescope.IsInstalled;
+
+        [ObservableProperty]
+        private string gamescopeLoginStatus = LoginStatus();
+
+        public bool IsGamescopeOnLoginScreen => File.Exists(Gamescope.SessionFile);
+
+        private static string LoginStatus() => File.Exists(Gamescope.SessionFile)
+            ? "Playnite (Gamescope) is on the login screen: pick it there (next to Plasma) to start straight into fullscreen mode."
+            : "Add Playnite (Gamescope) to the login screen to start straight into fullscreen mode, like a game console (asks for your password).";
+
+        /// <summary>Adds (or removes) the login screen's session entry, with the administrator password (pkexec).</summary>
+        public async System.Threading.Tasks.Task SetGamescopeOnLoginScreen(bool add)
+        {
+            var temp = Path.Combine(Path.GetTempPath(), $"playnite-gamescope-{Guid.NewGuid():N}.desktop");
+            try
+            {
+                var info = new System.Diagnostics.ProcessStartInfo("pkexec") { UseShellExecute = false, RedirectStandardError = true };
+                if (add)
+                {
+                    File.WriteAllText(temp, Gamescope.SessionEntry(Environment.ProcessPath));
+                    foreach (var arg in new[] { "install", "-D", "-m", "644", temp, Gamescope.SessionFile })
+                    {
+                        info.ArgumentList.Add(arg);
+                    }
+                }
+                else
+                {
+                    foreach (var arg in new[] { "rm", "-f", Gamescope.SessionFile })
+                    {
+                        info.ArgumentList.Add(arg);
+                    }
+                }
+
+                using var process = System.Diagnostics.Process.Start(info);
+                var error = await process.StandardError.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                GamescopeLoginStatus = process.ExitCode == 0
+                    ? LoginStatus()
+                    : process.ExitCode is 126 or 127 ? "Not changed: the password wasn't given." : $"Not changed: {error.Trim()}";
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException)
+            {
+                GamescopeLoginStatus = $"Not changed: {e.Message} (pkexec is needed).";
+            }
+            finally
+            {
+                File.Delete(temp);
+            }
+
+            OnPropertyChanged(nameof(IsGamescopeOnLoginScreen));
+        }
+
         /// <summary>The ids of the installed add-ons (loaded or not), for the add-on browser.</summary>
         public IEnumerable<string> InstalledAddonIds() => addons?.Installed.Select(a => a.Id) ?? Enumerable.Empty<string>();
 

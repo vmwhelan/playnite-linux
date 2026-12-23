@@ -241,7 +241,8 @@ namespace Playnite.Controllers
                 Process process = null;
                 try
                 {
-                    process = ProcessStarter.StartProcess(path, args, workDir);
+                    // Linux port: in gamescope when the game is set to.
+                    process = Playnite.Linux.GameProcess.Start(Game, path, args, workDir, false);
                 }
                 catch (Win32Exception exc)
                 {
@@ -518,10 +519,8 @@ namespace Playnite.Controllers
                 if (action.Type == GameActionType.File)
                 {
                     // Linux port: Windows programs run through umu/Proton or Wine in the
-                    // game's own prefix.
-                    proc = Playnite.Linux.WindowsCompat.IsWindowsProgram(action.Path)
-                        ? Playnite.Linux.WindowsCompat.Start(gameClone, action.Path, action.Arguments, action.WorkingDir)
-                        : ProcessStarter.StartProcess(action.Path, action.Arguments, action.WorkingDir);
+                    // game's own prefix, and in gamescope when the game is set to.
+                    proc = Playnite.Linux.GameProcess.Start(gameClone, action.Path, action.Arguments, action.WorkingDir, true);
                 }
                 else if (action.Type == GameActionType.URL)
                 {

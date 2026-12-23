@@ -1260,6 +1260,11 @@ namespace Playnite.UI.Views
                 new(null, "Switch to Fullscreen Mode", () => Run(Model.OpenFullscreenCommand)),
                 new(null, "Exit", () => Run(Model.ExitCommand)),
             };
+            if (Model.CanStartGamescopeSession)
+            {
+                commands.Add(new SearchCommand(null, "Start Gamescope Session", () => Run(Model.StartGamescopeSessionCommand)));
+            }
+
             if (Model.Addons is { } addons)
             {
                 foreach (var item in addons.SearchCommands().Where(a => a.PrimaryAction?.Action != null))

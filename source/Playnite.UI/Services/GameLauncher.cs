@@ -34,6 +34,9 @@ namespace Playnite.UI.Services
         /// <summary>Raised on the UI thread when starting a game fails: (game, error message).</summary>
         public event Action<Game, string> StartFailed;
         public event Action<Game> GameStarted;
+
+        /// <summary>A start is under way (before the game's process shows up).</summary>
+        public event Action<Game> Launching;
         public event Action<Game, ulong> GameStopped;
 
         private readonly ConcurrentDictionary<Guid, bool> preparing = new();
@@ -211,6 +214,7 @@ namespace Playnite.UI.Services
                 return;
             }
 
+            Launching?.Invoke(game);
             if (addonController != null)
             {
                 StartAddon(game, addonController);

@@ -101,6 +101,9 @@ mkdir -p "$(dirname "$LINK")" "$(dirname "$ENTRY")" "$(dirname "$ICON")"
 ln -sfn "$BIN" "$LINK"
 cp "$LOGO" "$ICON"
 
+# Gamescope's session gets its own entry when gamescope is installed.
+GAMESCOPE_ACTION=""
+command -v gamescope >/dev/null && GAMESCOPE_ACTION="gamescope;"
 cat > "$ENTRY" <<EOF
 [Desktop Entry]
 Type=Application
@@ -113,7 +116,7 @@ Terminal=false
 Categories=Game;
 Keywords=games;library;launcher;steam;lutris;
 StartupWMClass=Playnite.UI
-Actions=fullscreen;desktop;
+Actions=fullscreen;desktop;$GAMESCOPE_ACTION
 
 [Desktop Action fullscreen]
 Name=Fullscreen Mode
@@ -123,6 +126,14 @@ Exec="$BIN" --fullscreen
 Name=Desktop Mode
 Exec="$BIN" --desktop
 EOF
+if [ -n "$GAMESCOPE_ACTION" ]; then
+    cat >> "$ENTRY" <<EOF
+
+[Desktop Action gamescope]
+Name=Fullscreen Mode (Gamescope)
+Exec="$BIN" --gamescope-session
+EOF
+fi
 refresh_menus
 
 # Point entries that started the development build at the installed copy:

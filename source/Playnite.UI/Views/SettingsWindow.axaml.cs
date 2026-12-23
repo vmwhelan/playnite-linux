@@ -72,6 +72,12 @@ namespace Playnite.UI.Views
             }
         }
 
+        private void OnStartGamescopeSession(object sender, RoutedEventArgs e) => Services.GamescopeSession.StartFromDesktop();
+
+        private async void OnAddGamescopeLogin(object sender, RoutedEventArgs e) => await Model.SetGamescopeOnLoginScreen(true);
+
+        private async void OnRemoveGamescopeLogin(object sender, RoutedEventArgs e) => await Model.SetGamescopeOnLoginScreen(false);
+
         private async void OnBrowseAddons(object sender, RoutedEventArgs e)
         {
             if (await AddonBrowserWindow.Open(this, Model.InstalledAddonIds()))

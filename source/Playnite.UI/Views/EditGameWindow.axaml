@@ -149,7 +149,7 @@
       <!-- Advanced -->
       <TabItem Header="Advanced">
         <Grid Margin="10" ColumnDefinitions="*,*" ColumnSpacing="24" RowDefinitions="Auto,*">
-          <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,12,Auto,Auto,Auto,12,Auto,Auto" RowSpacing="6">
+          <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,12,Auto,Auto,Auto,Auto,12,Auto,Auto" RowSpacing="6">
             <TextBlock Classes="field" Text="Last Played" />
             <CalendarDatePicker Grid.Column="1" SelectedDate="{Binding LastActivity}" HorizontalAlignment="Stretch" />
             <TextBlock Grid.Row="1" Classes="field" Text="Time Played" />
@@ -169,11 +169,14 @@
             <CheckBox Grid.Row="7" Grid.Column="1" IsChecked="{Binding Favorite}" />
             <TextBlock Grid.Row="8" Classes="field" Text="Enable HDR Support" />
             <CheckBox Grid.Row="8" Grid.Column="1" IsChecked="{Binding EnableSystemHdr}"
-                      ToolTip.Tip="Kept for Windows Playnite; Linux doesn't switch HDR on for a game yet." />
-            <TextBlock Grid.Row="10" Classes="field" Text="Added" />
-            <CalendarDatePicker Grid.Row="10" Grid.Column="1" SelectedDate="{Binding Added}" HorizontalAlignment="Stretch" />
-            <TextBlock Grid.Row="11" Classes="field" Text="Modified" />
-            <TextBlock Grid.Row="11" Grid.Column="1" Classes="field" Text="{Binding ModifiedText}" />
+                      ToolTip.Tip="Turns HDR on when the game runs in gamescope; also kept for Windows Playnite." />
+            <TextBlock Grid.Row="9" Classes="field" Text="Run in Gamescope" />
+            <ComboBox Name="GamescopeChoice" Grid.Row="9" Grid.Column="1" ItemsSource="{Binding GamescopeChoices}" SelectedIndex="{Binding GamescopeChoice}" HorizontalAlignment="Stretch"
+                      ToolTip.Tip="For games Playnite starts itself (Windows games, emulators, programs). Settings › Gamescope has the window size, upscaling and the rest." />
+            <TextBlock Grid.Row="11" Classes="field" Text="Added" />
+            <CalendarDatePicker Grid.Row="11" Grid.Column="1" SelectedDate="{Binding Added}" HorizontalAlignment="Stretch" />
+            <TextBlock Grid.Row="12" Classes="field" Text="Modified" />
+            <TextBlock Grid.Row="12" Grid.Column="1" Classes="field" Text="{Binding ModifiedText}" />
           </Grid>
           <Grid Grid.Column="1" ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" VerticalAlignment="Top">
             <TextBlock Classes="field" Text="Game Id" />
