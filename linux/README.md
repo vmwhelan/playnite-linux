@@ -334,11 +334,13 @@ for games (Steam Deck's Game Mode runs in it). Settings › Gamescope has both
 uses:
 
 - **Gamescope session**: fullscreen mode inside gamescope, like a game
-  console. Pick **Playnite (Gamescope)** on the login screen (Settings ›
-  Gamescope › Add to Login Screen, which asks for your password and writes
-  `/usr/local/share/wayland-sessions/playnite-gamescope.desktop`), or start it
-  over the desktop with Start Gamescope Session in the main menu or the search window, the start menu's
-  *Fullscreen Mode (Gamescope)*, or `playnite --gamescope-session`. A Playnite
+  console. Start it on top of the desktop with Start Gamescope Session in the main menu or the search window, the start menu's
+  *Fullscreen Mode (Gamescope)*, or `playnite --gamescope-session` (the desktop keeps running underneath). For a
+  PC that should start like a console, Settings › Gamescope › Add to Login
+  Screen puts **Playnite (Gamescope)** in the login screen's list of sessions
+  (it asks for your password and writes
+  `/usr/local/share/wayland-sessions/playnite-gamescope.desktop`); a PC that
+  logs in by itself shows that list only after logging out. A Playnite
   already running on the desktop closes and the session's takes over.
   Gamescope runs in Steam mode (`-e`): Playnite tags each window as its own or
   a game's and decides which is in front. Games come to the front while they

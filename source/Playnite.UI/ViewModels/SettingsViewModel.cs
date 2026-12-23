@@ -1192,8 +1192,8 @@ namespace Playnite.UI.ViewModels
         public bool IsGamescopeOnLoginScreen => File.Exists(Gamescope.SessionFile);
 
         private static string LoginStatus() => File.Exists(Gamescope.SessionFile)
-            ? "Playnite (Gamescope) is on the login screen: pick it there (next to Plasma) to start straight into fullscreen mode."
-            : "Add Playnite (Gamescope) to the login screen to start straight into fullscreen mode, like a game console (asks for your password).";
+            ? "Playnite (Gamescope) is in the login screen's list of sessions (where you pick Plasma or another desktop). Pick it there to start straight into fullscreen mode. If your PC logs in by itself, you'll only see that list after logging out."
+            : "Optional: Add to Login Screen puts Playnite (Gamescope) in the login screen's list of sessions, next to Plasma or your other desktops, for a PC that starts like a game console. It asks for your password. If your PC logs in by itself you won't see the login screen; use Start the Gamescope Session instead.";
 
         /// <summary>Adds (or removes) the login screen's session entry, with the administrator password (pkexec).</summary>
         public async System.Threading.Tasks.Task SetGamescopeOnLoginScreen(bool add)

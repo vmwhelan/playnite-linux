@@ -156,7 +156,7 @@
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="Start the Gamescope Session" Click="OnStartGamescopeSession"
                     IsEnabled="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).CanStartGamescopeSession}"
-                    ToolTip.Tip="Fullscreen mode in gamescope, over the desktop. Switch to Desktop Mode inside it comes back here." />
+                    ToolTip.Tip="Fullscreen mode in gamescope, on top of the desktop. Switch to Desktop Mode inside it comes back here; the desktop keeps running underneath." />
             <Button Content="Add to Login Screen" Click="OnAddGamescopeLogin"
                     IsVisible="{Binding !$parent[Window].((vm:SettingsViewModel)DataContext).IsGamescopeOnLoginScreen}" />
             <Button Content="Remove from Login Screen" Click="OnRemoveGamescopeLogin"
