@@ -711,6 +711,25 @@ namespace Playnite.UI.Snapshots
             ok &= Check(AboutWindow.ReadContributors().Length > 10, $"About lists upstream's contributors ({AboutWindow.ReadContributors().Length})");
             about.Close();
 
+            // Check for Updates, with GitHub's answer faked: a newer release offers its download page.
+            string opened = null;
+            about = new AboutWindow { Width = 560, Height = 560, OpenUrl = url => opened = url };
+            about.CheckForUpdate = () => System.Threading.Tasks.Task.FromResult(new Playnite.Linux.ReleaseInfo { Version = "9.9.9", Url = "https://example.invalid/r", IsNewer = true });
+            about.Show();
+            var checkTask = about.RunCheck();
+            ok &= Check(checkTask.IsCompleted, "About's update check finished");
+            var updateText = about.FindControl<TextBlock>("UpdateText").Text;
+            var download = about.FindControl<Button>("DownloadButton");
+            ok &= Check(updateText.Contains("9.9.9") && download.IsVisible, $"a newer release is offered ({updateText})");
+            Snapshot(about, Path.Combine(outDir, "about-update.png"));
+            download.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ok &= Check(opened == "https://example.invalid/r", $"Download opens the release page ({opened})");
+            about.CheckForUpdate = () => System.Threading.Tasks.Task.FromResult(new Playnite.Linux.ReleaseInfo { Version = "0.0.1", Url = "x", IsNewer = false });
+            about.RunCheck();
+            updateText = about.FindControl<TextBlock>("UpdateText").Text;
+            ok &= Check(updateText.Contains("latest") && !download.IsVisible, $"an up-to-date build says so ({updateText})");
+            about.Close();
+
             foreach (var tool in library.Database.SoftwareApps.ToList())
             {
                 library.Database.SoftwareApps.Remove(tool);

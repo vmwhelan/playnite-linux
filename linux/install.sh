@@ -84,10 +84,18 @@ case "$(uname -m)" in
     *) echo "Unsupported processor: $(uname -m)" >&2; exit 1 ;;
 esac
 
+# The version from the latest release tag: "0.2.0" on the tag itself, "0.2.0-dev.3" three commits after it,
+# so the update check knows how new this build is.
+VERSION_ARG=()
+if DESCRIBE="$(git describe --tags --long --match 'v[0-9]*' 2>/dev/null)"; then
+    TAG="${DESCRIBE%-*-g*}"; AHEAD="${DESCRIBE#"$TAG"-}"; AHEAD="${AHEAD%%-*}"
+    VERSION="${TAG#v}"; [ "$AHEAD" = 0 ] || VERSION="$VERSION-dev.$AHEAD"
+    VERSION_ARG=(-p:InformationalVersion="$VERSION")
+fi
 echo "Building Playnite (release, $RID)..."
 # Upstream's code has warnings that a release build would otherwise treat as errors.
 dotnet publish source/Playnite.UI -c Release -r "$RID" --self-contained \
-    -p:TreatWarningsAsErrors=false -o "$STAGE" -v q -nologo | grep -v -e ': warning ' || true
+    -p:TreatWarningsAsErrors=false "${VERSION_ARG[@]}" -o "$STAGE" -v q -nologo | grep -v -e ': warning ' || true
 fi
 [ -x "$STAGE/Playnite.UI" ] || { echo "Build failed." >&2; exit 1; }
 
@@ -152,7 +160,7 @@ repoint() {
     sed -E -i "s#$DEV#$BIN#g" "$file"
     echo "  updated $file"
 }
-echo "Pointing existing entries at the installed copy:"
+echo "Old shortcuts that started the development build (autostart, Sunshine, desktop):"
 repoint "$CONFIG_HOME/autostart/playnite.desktop"
 repoint "$CONFIG_HOME/sunshine/apps.json"
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
@@ -164,7 +172,7 @@ fi
 if [ -d "$BACKUP" ]; then
     echo "  (the files as they were: $BACKUP)"
 else
-    echo "  nothing to change"
+    echo "  none found (that's fine)"
 fi
 
 echo

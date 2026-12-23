@@ -216,6 +216,11 @@ namespace Playnite.UI
                 }
 
                 Dispatcher.UIThread.Post(() => addons?.ApplicationStarted(), DispatcherPriority.Background);
+                if (session.AppSettings.ShouldCheckProgramUpdateStartup() && AppInfo.Version != null)
+                {
+                    session.AppSettings.LastProgramUpdateCheck = DateTime.Now;
+                    _ = CheckForUpdate();
+                }
 
                 desktop.Exit += (_, _) =>
                 {
@@ -471,6 +476,28 @@ namespace Playnite.UI
             if (library.PlayCommand.CanExecute(null))
             {
                 library.PlayCommand.Execute(null);
+            }
+        }
+
+        public const string UpdateNotificationId = "PlayniteLinuxUpdate";
+
+        /// <summary>The startup check: a release newer than this build shows up under the bell, linking to its page.</summary>
+        private async System.Threading.Tasks.Task CheckForUpdate()
+        {
+            try
+            {
+                var release = await UpdateChecker.CheckAsync();
+                if (release?.IsNewer == true)
+                {
+                    library?.Notifications.Add(UpdateNotificationId,
+                        $"Playnite for Linux {release.Version} is out (you have {AppInfo.Version}). Click to open the download page.",
+                        NotificationType.Info, () => ProcessStarter.StartUrl(release.Url));
+                }
+            }
+            catch (Exception e)
+            {
+                // Offline, or GitHub didn't answer: try again next time.
+                Playnite.SDK.LogManager.GetLogger().Warn($"Update check failed: {e.Message}");
             }
         }
 

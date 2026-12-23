@@ -563,6 +563,17 @@ namespace Playnite.UI.ViewModels
                 "Off: the window buttons sit in Playnite's top panel, as on Windows. Turn on if moving or resizing the window misbehaves on your desktop. Applies after a restart.",
                 settings.Linux.UseSystemTitleBar, v => settings.Linux.UseSystemTitleBar = v, inFullscreen: false);
 
+            var updateCheck = new ChoiceSetting(SectionGeneral, "Check for updates",
+                "Looks on GitHub for a newer release of Playnite for Linux and lets you know under the bell. About Playnite for Linux (main menu) can check any time.",
+                new[]
+                {
+                    new SettingOption("Every time Playnite starts", UpdateCheckFrequency.OnEveryStartup),
+                    new SettingOption("Once a day", UpdateCheckFrequency.OnceADay),
+                    new SettingOption("Once a week", UpdateCheckFrequency.OnceAWeek),
+                    new SettingOption("Off", UpdateCheckFrequency.Manually)
+                },
+                settings.CheckForProgramUpdates, v => settings.CheckForProgramUpdates = (UpdateCheckFrequency)v);
+
             // Fullscreen
             var fullscreenItems = new List<ChoiceSetting>
             {
@@ -843,7 +854,7 @@ namespace Playnite.UI.ViewModels
 
             Pages = new List<SettingsPage>
             {
-                new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, enableTray, closeToTray, minimizeToTray, quickLaunch, systemTitleBar, afterLaunch, afterClose, playtime, downloadMetadata }),
+                new SettingsPage("General", new SettingItem[] { startInFullscreen, startOnBoot, startMinimized, enableTray, closeToTray, minimizeToTray, quickLaunch, systemTitleBar, updateCheck, afterLaunch, afterClose, playtime, downloadMetadata }),
                 new SettingsPage("Appearance", Array.Empty<SettingItem>(), null,
                     new SettingsPage("General", new SettingItem[] { theme, font }),
                     new SettingsPage("Background", new SettingItem[] { showBackground, blur, blurAmount, darken, darkAmount, onGrid }),
